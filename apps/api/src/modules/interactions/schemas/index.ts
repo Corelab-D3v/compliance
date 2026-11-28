@@ -1,0 +1,64 @@
+import { z } from "zod";
+import {
+	DateTimeSchema,
+	PaginatedResponse,
+	PaginationQuerySchema,
+	UuidSchema,
+} from "@/shared/schemas/common.js";
+
+// Mesmo contrato do assistente (apps/assistant/src/modules/questions/schemas)
+export const AnswerActionSchema = z.enum([
+	"responder",
+	"abster_e_encaminhar",
+	"manter_fontes",
+]);
+
+export const SourceSchema = z.object({
+	document: z.string(),
+	version: z.string(),
+	item: z.string(),
+	excerpt: z.string(),
+});
+
+export const InteractionSchema = z.object({
+	id: UuidSchema,
+	question: z.string(),
+	referenceDate: z.iso.date(),
+	action: AnswerActionSchema,
+	answer: z.string(),
+	sources: z.array(SourceSchema),
+	reason: z.string(),
+	promptVersion: z.string(),
+	model: z.string().nullable(),
+	latencyMs: z.number().int(),
+	createdAt: DateTimeSchema,
+});
+
+export const CreateInteractionBodySchema = z.object({
+	question: z.string().trim().min(1).max(2000),
+	referenceDate: z.iso.date(),
+	action: AnswerActionSchema,
+	answer: z.string().min(1).max(5000),
+	sources: z.array(SourceSchema).max(20),
+	reason: z.string().min(1).max(50),
+	promptVersion: z.string().min(1).max(50),
+	model: z.string().max(120).nullable().default(null),
+	latencyMs: z.number().int().min(0),
+});
+
+export const CreatedInteractionSchema = InteractionSchema.extend({
+	/** Preenchido quando a resposta foi encaminhar para um humano. */
+	handoffId: UuidSchema.nullable(),
+});
+
+export const InteractionParamsSchema = z.object({ id: UuidSchema });
+
+export const ListInteractionsQuerySchema = PaginationQuerySchema.extend({
+	action: AnswerActionSchema.optional(),
+});
+
+export const PaginatedInteractionsSchema = PaginatedResponse(InteractionSchema);
+
+export type CreateInteractionBody = z.infer<typeof CreateInteractionBodySchema>;
+export type InteractionParams = z.infer<typeof InteractionParamsSchema>;
+export type ListInteractionsQuery = z.infer<typeof ListInteractionsQuerySchema>;

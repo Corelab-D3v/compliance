@@ -8,6 +8,20 @@
 			"when": 1782139840817,
 			"tag": "0000_classy_scream",
 			"breakpoints": true
+		},
+		{
+			"idx": 1,
+			"version": "7",
+			"when": 1795889464154,
+			"tag": "0001_drop_users",
+			"breakpoints": true
+		},
+		{
+			"idx": 2,
+			"version": "7",
+			"when": 1795889474303,
+			"tag": "0002_interactions_handoffs",
+			"breakpoints": true
 		}
 	]
 }

@@ -1,17 +1,15 @@
-import { eq } from "drizzle-orm";
 import fp from "fastify-plugin";
 import admin from "firebase-admin";
 import { env } from "@/core/config/env.js";
-import { NotFoundError, UnauthorizedError } from "@/core/errors/index.js";
-import { getDb } from "@/infra/db/client.js";
-import { users } from "@/infra/db/schema/index.js";
+import { UnauthorizedError } from "@/core/errors/index.js";
 
 declare module "fastify" {
 	interface FastifyRequest {
+		/** Dados do token do Firebase (sem tabela de usuários por enquanto). */
 		authUser: {
-			id: string;
+			uid: string;
 			email: string;
-			name: string;
+			name: string | null;
 		};
 	}
 	interface FastifyContextConfig {
@@ -45,8 +43,6 @@ function getFirebaseApp() {
 }
 
 export default fp(async (fastify) => {
-	const db = getDb();
-
 	// Adiciona o decorator para ser usado nas rotas
 	fastify.decorate("publicRoute", { isPublic: true });
 
@@ -78,16 +74,10 @@ export default fp(async (fastify) => {
 			throw new UnauthorizedError("Token does not contain an email address");
 		}
 
-		const [user] = await db
-			.select()
-			.from(users)
-			.where(eq(users.email, decoded.email))
-			.limit(1);
-
-		if (!user) {
-			throw new NotFoundError("User", decoded.email);
-		}
-
-		request.authUser = user;
+		request.authUser = {
+			uid: decoded.uid,
+			email: decoded.email,
+			name: typeof decoded.name === "string" ? decoded.name : null,
+		};
 	});
 });

@@ -1,0 +1,19 @@
+import type { Handoff, Interaction } from "@/infra/db/schema/index.js";
+import type {
+	HandoffStatus,
+	UpdateHandoffBody,
+} from "@/modules/handoffs/schemas/index.js";
+
+export type HandoffWithInteraction = Omit<Handoff, "interactionId"> & {
+	interaction: Interaction;
+};
+
+export interface IHandoffsRepository {
+	findAll(query: {
+		page: number;
+		limit: number;
+		status?: HandoffStatus;
+	}): Promise<{ rows: HandoffWithInteraction[]; total: number }>;
+	findById(id: string): Promise<HandoffWithInteraction | null>;
+	update(id: string, data: UpdateHandoffBody): Promise<boolean>;
+}

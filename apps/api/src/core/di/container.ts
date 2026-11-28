@@ -2,9 +2,12 @@ import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import { CacheService } from "@/infra/cache/cache.service.js";
 import { getRedis } from "@/infra/cache/client.js";
 import { getDb } from "@/infra/db/client.js";
-import { UsersController } from "@/modules/users/controllers/users.controller.js";
-import { UsersRepository } from "@/modules/users/repositories/users.repository.js";
-import { UsersService } from "@/modules/users/services/users.service.js";
+import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
+import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
+import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
+import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
+import { InteractionsRepository } from "@/modules/interactions/repositories/interactions.repository.js";
+import { InteractionsService } from "@/modules/interactions/services/interactions.service.js";
 
 export const container = createContainer({
 	injectionMode: InjectionMode.PROXY,
@@ -18,13 +21,16 @@ export function setupContainer() {
 		cache: asClass(CacheService).singleton(),
 
 		// Repositories
-		usersRepository: asClass(UsersRepository).singleton(),
+		interactionsRepository: asClass(InteractionsRepository).singleton(),
+		handoffsRepository: asClass(HandoffsRepository).singleton(),
 
 		// Services
-		usersService: asClass(UsersService).singleton(),
+		interactionsService: asClass(InteractionsService).singleton(),
+		handoffsService: asClass(HandoffsService).singleton(),
 
 		// Controllers
-		usersController: asClass(UsersController).singleton(),
+		interactionsController: asClass(InteractionsController).singleton(),
+		handoffsController: asClass(HandoffsController).singleton(),
 	});
 
 	return container;

@@ -8,7 +8,7 @@ Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: 
 |---|---|---|
 | `@compliance/web` | `apps/web` | Next.js 16 (App Router, Cache Components) + React 19 + Tailwind 4 + zod |
 | `@compliance/assistant` | `apps/assistant` | Assistente RAG: Fastify + Zod, modelos abertos da NVIDIA (Nemotron) e Qdrant. Ver `apps/assistant/README.md` |
-| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`, trocado de TypeBox para Zod). Ver `apps/api/CLAUDE.md` |
+| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`): registro das respostas (`/interactions`) e fila do humano (`/handoffs`). Rotas em `apps/api/CLAUDE.md` |
 
 ## Comandos (na raiz)
 

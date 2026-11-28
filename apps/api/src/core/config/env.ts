@@ -13,6 +13,8 @@ const envSchema = z.object({
 	FIREBASE_PROJECT_ID: z.string().optional(),
 	FIREBASE_CLIENT_EMAIL: z.string().optional(),
 	FIREBASE_PRIVATE_KEY: z.string().optional(),
+	// Chave que o assistente manda em x-internal-key para gravar interações. Sem ela, a gravação responde 401.
+	INTERNAL_API_KEY: z.string().min(32).optional(),
 	// Rate limit global
 	RATE_LIMIT_MAX: z.coerce.number().int().default(50),
 	RATE_LIMIT_WINDOW: z.string().default("1 minute"),

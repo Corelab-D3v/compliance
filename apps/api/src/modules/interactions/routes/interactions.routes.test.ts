@@ -1,0 +1,139 @@
+import { asValue } from "awilix";
+import Fastify, { type FastifyInstance } from "fastify";
+import {
+	serializerCompiler,
+	validatorCompiler,
+} from "fastify-type-provider-zod";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { container } from "@/core/di/container.js";
+import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
+import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
+import { appModules } from "@/modules/index.js";
+import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
+import type { IInteractionsService } from "@/modules/interactions/interfaces/interactions.service.interface.js";
+
+const KEY = "test-internal-key-0123456789abcdef";
+const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
+// O que o assistente manda (mesmo formato de resposta de apps/assistant + metadados)
+const payload = {
+	question: "Como declaro no IR?",
+	referenceDate: "2026-11-28",
+	action: "abster_e_encaminhar",
+	answer: "A base não tem essa regra. Vou encaminhar.",
+	sources: [
+		{
+			document: "faq-v1.md",
+			version: "1.0",
+			item: "4.3",
+			excerpt: "Não. Se a regra...",
+		},
+	],
+	reason: "model_abstained",
+	promptVersion: "compliance-v2",
+	model: "nvidia/nemotron-3-ultra-550b-a55b",
+	latencyMs: 1200,
+};
+const row = { id, ...payload, createdAt: new Date("2026-11-28T12:00:00Z") };
+
+describe("interactions routes", () => {
+	let fastify: FastifyInstance;
+	const service = { create: vi.fn(), list: vi.fn(), getById: vi.fn() };
+
+	beforeAll(async () => {
+		container.register({
+			interactionsController: asValue(
+				new InteractionsController({
+					interactionsService: service as unknown as IInteractionsService,
+				}),
+			),
+			handoffsController: asValue({
+				list: vi.fn(),
+				getById: vi.fn(),
+				update: vi.fn(),
+			}),
+		});
+		fastify = Fastify();
+		fastify.setValidatorCompiler(validatorCompiler);
+		fastify.setSerializerCompiler(serializerCompiler);
+		await fastify.register(swaggerPlugin);
+		await fastify.register(errorHandlerPlugin);
+		await fastify.register(appModules);
+		await fastify.ready();
+	});
+	afterAll(() => fastify.close());
+	beforeEach(() => vi.resetAllMocks());
+
+	it("POST exige a chave interna", async () => {
+		for (const headers of [{}, { "x-internal-key": "errada" }]) {
+			const res = await fastify.inject({
+				method: "POST",
+				url: "/interactions",
+				payload,
+				headers,
+			});
+			expect(res.statusCode).toBe(401);
+		}
+		expect(service.create).not.toHaveBeenCalled();
+	});
+
+	it("POST com a chave grava e devolve o handoff", async () => {
+		service.create.mockResolvedValue({ ...row, handoffId: id });
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/interactions",
+			payload,
+			headers: { "x-internal-key": KEY },
+		});
+		expect(res.statusCode).toBe(201);
+		expect(res.json()).toMatchObject({
+			handoffId: id,
+			createdAt: "2026-11-28T12:00:00.000Z",
+		});
+	});
+
+	it("POST rejeita ação fora do vocabulário do assistente", async () => {
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/interactions",
+			payload: { ...payload, action: "talvez" },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(res.statusCode).toBe(400);
+	});
+
+	it("GET lista com filtro e paginação convertidos da query", async () => {
+		service.list.mockResolvedValue({
+			data: [row],
+			meta: { total: 1, page: 2, limit: 5, totalPages: 1 },
+		});
+		const res = await fastify.inject({
+			url: "/interactions?action=responder&page=2&limit=5",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({
+			action: "responder",
+			page: 2,
+			limit: 5,
+		});
+	});
+
+	it("documenta as rotas no OpenAPI", () => {
+		const spec = fastify.swagger() as { paths: Record<string, unknown> };
+		expect(Object.keys(spec.paths)).toEqual(
+			expect.arrayContaining([
+				"/interactions/",
+				"/interactions/{id}",
+				"/handoffs/",
+				"/handoffs/{id}",
+			]),
+		);
+	});
+});

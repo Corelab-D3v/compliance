@@ -1,0 +1,43 @@
+import {
+	date,
+	integer,
+	jsonb,
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uuid,
+	varchar,
+} from "drizzle-orm/pg-core";
+
+// Mesmo vocabulário do assistente (apps/assistant) e do gabarito
+export const answerAction = pgEnum("answer_action", [
+	"responder",
+	"abster_e_encaminhar",
+	"manter_fontes",
+]);
+
+export type InteractionSource = {
+	document: string;
+	version: string;
+	item: string;
+	excerpt: string;
+};
+
+/** Registro de cada resposta do assistente, com a fonte usada (auditoria e métricas). */
+export const interactions = pgTable("interactions", {
+	id: uuid("id").primaryKey().defaultRandom(),
+	question: text("question").notNull(),
+	referenceDate: date("reference_date").notNull(),
+	action: answerAction("action").notNull(),
+	answer: text("answer").notNull(),
+	sources: jsonb("sources").$type<InteractionSource[]>().notNull(),
+	reason: varchar("reason", { length: 50 }).notNull(),
+	promptVersion: varchar("prompt_version", { length: 50 }).notNull(),
+	model: varchar("model", { length: 120 }),
+	latencyMs: integer("latency_ms").notNull(),
+	createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type Interaction = typeof interactions.$inferSelect;
+export type NewInteraction = typeof interactions.$inferInsert;

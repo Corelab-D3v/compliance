@@ -1,0 +1,24 @@
+import { pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { interactions } from "./interactions.js";
+
+export const handoffStatus = pgEnum("handoff_status", [
+	"pending",
+	"in_progress",
+	"resolved",
+]);
+
+/** Dúvida que o assistente não respondeu e foi para a fila da pessoa de compliance. */
+export const handoffs = pgTable("handoffs", {
+	id: uuid("id").primaryKey().defaultRandom(),
+	interactionId: uuid("interaction_id")
+		.notNull()
+		.unique()
+		.references(() => interactions.id, { onDelete: "cascade" }),
+	status: handoffStatus("status").notNull().default("pending"),
+	resolution: text("resolution"),
+	resolvedAt: timestamp("resolved_at"),
+	createdAt: timestamp("created_at").notNull().defaultNow(),
+	updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type Handoff = typeof handoffs.$inferSelect;

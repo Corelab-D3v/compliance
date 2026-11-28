@@ -1,0 +1,58 @@
+import { count, desc, eq } from "drizzle-orm";
+import type { Db } from "@/infra/db/client.js";
+import { handoffs, interactions } from "@/infra/db/schema/index.js";
+import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
+import type {
+	CreateInteractionBody,
+	ListInteractionsQuery,
+} from "@/modules/interactions/schemas/index.js";
+
+export class InteractionsRepository implements IInteractionsRepository {
+	private db: Db;
+	constructor({ db }: { db: Db }) {
+		this.db = db;
+	}
+
+	async create(data: CreateInteractionBody, withHandoff: boolean) {
+		return this.db.transaction(async (tx) => {
+			const [interaction] = await tx
+				.insert(interactions)
+				.values(data)
+				.returning();
+			if (!withHandoff) return { interaction, handoff: null };
+			const [handoff] = await tx
+				.insert(handoffs)
+				.values({ interactionId: interaction.id })
+				.returning();
+			return { interaction, handoff };
+		});
+	}
+
+	async findAll({
+		page,
+		limit,
+		action,
+	}: { page: number; limit: number } & Pick<ListInteractionsQuery, "action">) {
+		const where = action ? eq(interactions.action, action) : undefined;
+		const [rows, [{ value: total }]] = await Promise.all([
+			this.db
+				.select()
+				.from(interactions)
+				.where(where)
+				.orderBy(desc(interactions.createdAt))
+				.limit(limit)
+				.offset((page - 1) * limit),
+			this.db.select({ value: count() }).from(interactions).where(where),
+		]);
+		return { rows, total: Number(total) };
+	}
+
+	async findById(id: string) {
+		const [row] = await this.db
+			.select()
+			.from(interactions)
+			.where(eq(interactions.id, id))
+			.limit(1);
+		return row ?? null;
+	}
+}

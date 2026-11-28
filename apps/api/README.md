@@ -61,7 +61,8 @@ src/
 │   ├── sentry.ts       # init do Sentry
 │   └── plugins/        # error-handler, firebase-auth, health, swagger
 └── modules/
-    └── users/          # exemplo completo de módulo
+    ├── interactions/   # registro de cada resposta do assistente
+    └── handoffs/       # fila de dúvidas encaminhadas a um humano
         ├── schemas/
         ├── interfaces/
         ├── repositories/
@@ -104,7 +105,7 @@ Para rotas públicas, use `config: { isPublic: true }`.
 
 `CacheService` (injetado via DI como `cache`) expõe `get`/`set`/`del` com
 serialização JSON. Sem `REDIS_URL` configurado, vira no-op (sempre cache miss),
-então a app roda sem Redis. Veja o padrão cache-aside em `UsersService`.
+então a app roda sem Redis. O scaffolder gera services com o padrão cache-aside.
 
 ## Health checks
 

@@ -14,6 +14,7 @@ export default defineConfig({
 			FIREBASE_PROJECT_ID: "test-project",
 			FIREBASE_CLIENT_EMAIL: "test@test.iam.gserviceaccount.com",
 			FIREBASE_PRIVATE_KEY: "test-key",
+			INTERNAL_API_KEY: "test-internal-key-0123456789abcdef",
 		},
 		exclude: ["**/node_modules/**", "**/dist/**", "**/e2e/**"],
 		coverage: {

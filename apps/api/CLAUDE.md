@@ -10,7 +10,7 @@ Note: ESM is enforced (`"type": "module"`). Every import **must** use the `.js` 
 
 ### Import alias `@`
 
-`@/*` maps to `src/*` (`tsconfig.json` `paths`). Use it for any cross-area import instead of `../` traversal — e.g. `@/core/errors/index.js`, `@/infra/cache/cache.service.js`, `@/modules/users/schemas/index.js`. Same-directory sibling imports stay relative (`./foo.js`). The alias still requires the `.js` extension.
+`@/*` maps to `src/*` (`tsconfig.json` `paths`). Use it for any cross-area import instead of `../` traversal — e.g. `@/core/errors/index.js`, `@/infra/cache/cache.service.js`, `@/modules/interactions/schemas/index.js`. Same-directory sibling imports stay relative (`./foo.js`). The alias still requires the `.js` extension.
 
 This resolves across all toolchains: **tsx** (dev) reads `paths` natively; **build** runs `tsc && tsc-alias` (`tsc-alias` rewrites `@/` to relative paths in `dist/`, since `tsc` alone does not); **Vitest** uses the `vite-tsconfig-paths` plugin (`vitest.config.ts`).
 
@@ -28,7 +28,7 @@ npm run typecheck         # tsc --noEmit
 npm test                  # vitest run
 npm run test:watch        # vitest watch
 npm run test:coverage     # vitest with v8 coverage
-npx vitest run src/modules/users/services/users.service.test.ts   # single test file
+npx vitest run src/modules/interactions/services/interactions.service.test.ts   # single test file
 
 npm run db:generate       # drizzle-kit generate (create migration from schema)
 npm run db:migrate        # drizzle-kit migrate (apply migrations)
@@ -56,13 +56,13 @@ schemas → repositories → services → controllers → routes
 
 ### Dependency injection (awilix)
 
-`src/core/di/container.ts` uses `InjectionMode.PROXY` — dependencies are injected as a single destructured object (`constructor({ db, usersRepository })`), so the property name in `container.register({...})` must match the constructor parameter name. All services/repos/controllers are `.singleton()`. `setupContainer()` is called once in `bootstrap()` before routes register.
+`src/core/di/container.ts` uses `InjectionMode.PROXY` — dependencies are injected as a single destructured object (`constructor({ db, interactionsRepository })`), so the property name in `container.register({...})` must match the constructor parameter name. All services/repos/controllers are `.singleton()`. `setupContainer()` is called once in `bootstrap()` before routes register.
 
 ### Request lifecycle / plugins
 
 `src/server.ts` sets the Zod `validatorCompiler`/`serializerCompiler` on the root instance, then registers, in order: cors, helmet, rate-limit, swagger, error-handler, health, firebase-auth, then `appModules`. Plugins live in `src/infra/plugins/` and use `fastify-plugin` (`fp`) to escape encapsulation. The process also installs `uncaughtException`/`unhandledRejection` handlers that report to Sentry and exit.
 
-- **firebase-auth.plugin.ts** — `onRequest` hook on every route. Verifies the `Bearer` Firebase token, looks up the user by email in the DB, and populates `request.authUser`. Opt out per-route via `config: { isPublic: true }` (skip auth entirely). `/docs` and `/openapi.json` are always public.
+- **firebase-auth.plugin.ts** — `onRequest` hook on every route. Verifies the `Bearer` Firebase token and populates `request.authUser` from the token claims (`uid`, `email`, `name`; there is no users table yet). Without `FIREBASE_*` every non-public route answers 401, and the challenge demo cannot require login, so routes the demo uses must set `isPublic`. Opt out per-route via `config: { isPublic: true }` (skip auth entirely). `/docs` and `/openapi.json` are always public.
 - **error-handler.plugin.ts** — central error handler. `AppError` subclasses → their `statusCode`/`code`; Zod validation errors (`hasZodFastifySchemaValidationErrors`) → 400 `VALIDATION_ERROR`; everything else → 500 (and `Sentry.captureException`).
 - **health.plugin.ts** — public `GET /health` (liveness) and `GET /ready` (readiness: pings DB + Redis, returns 503 if a required dep is down).
 - **rate-limit** (`@fastify/rate-limit`) — global, configured via `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW`.
@@ -74,7 +74,7 @@ Use the typed errors in `src/core/errors/index.ts` (`AppError`, `NotFoundError`,
 ### Response conventions
 
 - Success: the object or array directly.
-- Paginated: `{ data: [], meta: { total, page, limit, totalPages } }` (see `users.service.ts` `list`).
+- Paginated: `{ data: [], meta: { total, page, limit, totalPages } }` (see `interactions.service.ts` `list`).
 - Error: `{ statusCode, error, message, details? }`.
 
 ### Database
@@ -83,11 +83,30 @@ Use the typed errors in `src/core/errors/index.ts` (`AppError`, `NotFoundError`,
 
 ### Cache (Redis)
 
-`src/infra/cache/` holds the Redis client (`getRedis()` singleton, `null` when `REDIS_URL` is unset) and `CacheService` (`get`/`set`/`del`, JSON-serialized). When Redis is not configured every cache op is a no-op (cache miss), so the app runs without Redis. `cache` is registered in the DI container; inject it via `constructor({ cache })`. `UsersService` shows the cache-aside pattern: cache `getById`, invalidate with `cache.del` on `update`/`remove`. The scaffolder wires `cache` into generated services.
+`src/infra/cache/` holds the Redis client (`getRedis()` singleton, `null` when `REDIS_URL` is unset) and `CacheService` (`get`/`set`/`del`, JSON-serialized). When Redis is not configured every cache op is a no-op (cache miss), so the app runs without Redis. `cache` is registered in the DI container; inject it via `constructor({ cache })`. No module uses it right now; the scaffolder wires `cache` into generated services (cache-aside: cache `getById`, `cache.del` on `update`/`remove`).
 
 ### Config
 
 `src/core/config/env.ts` validates `process.env` against a Zod schema at startup and **exits the process** on missing/invalid vars. `FIREBASE_*` are optional: without them protected routes answer 401 and only `isPublic` routes work. Add new env vars to this schema and consume `env` rather than reading `process.env` directly elsewhere. Numeric vars use `z.coerce.number()` (see `PORT`, `RATE_LIMIT_MAX`). Tests inject dummy values via `test.env` in `vitest.config.ts`, so any module importing `env.ts` works under Vitest.
+
+## Routes (domain of the compliance challenge)
+
+Interactive docs at `/docs` (OpenAPI generated from the Zod schemas).
+
+| Route                                 | Who calls                    | Access                                | What it does                                                                                                     |
+| ------------------------------------- | ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `POST /interactions`                  | assistant (`apps/assistant`) | `x-internal-key` = `INTERNAL_API_KEY` | Records one answer with its sources. If `action = abster_e_encaminhar`, opens a handoff in the same transaction. |
+| `GET /interactions?action&page&limit` | web, judges                  | public                                | Answer log, newest first.                                                                                        |
+| `GET /interactions/:id`               | web, judges                  | public                                | One answer.                                                                                                      |
+| `GET /handoffs?status&page&limit`     | compliance analyst UI        | public                                | Queue of questions sent to a human, oldest first, with the original interaction.                                 |
+| `GET /handoffs/:id`                   | analyst UI                   | public                                | One handoff.                                                                                                     |
+| `PATCH /handoffs/:id`                 | analyst UI                   | public                                | `{ status, resolution }`; `resolved` requires `resolution` and sets `resolvedAt`.                                |
+
+Public on purpose: the edital forbids login on the demo. `PATCH /handoffs/:id` being public is a known shortcut until there is an analyst login.
+
+Vocabulary shared with the assistant and the web: `action` ∈ `responder | abster_e_encaminhar | manter_fontes`; `sources: [{ document, version, item, excerpt }]`. Change it in all three apps together.
+
+Backlog (not built yet): `GET /interactions/stats` (answer/abstention rates for a dashboard), suggesting an FAQ entry from a resolved handoff, AI triage of the logs (hard tier), and wiring the assistant to call `POST /interactions`.
 
 ## Adding a module
 
@@ -95,7 +114,7 @@ Prefer the scaffolder: `npm run generate:module <name>` (interactive, asks for t
 
 ## Testing
 
-Vitest with globals enabled. Unit tests sit next to the code (`*.test.ts`). Pattern: instantiate the class directly, passing a mock of the awilix-injected dependency object (`new UsersService({ usersRepository: mock })`), cast via `as unknown as IUsersRepository`. Route tests use `Fastify()` + `fastify.inject()` with a controller built from a mock service; `users.zod.test.ts` registers the real routes with the Zod compilers to cover validation, coercion and serialization. `e2e/` is excluded from the default run.
+Vitest with globals enabled. Unit tests sit next to the code (`*.test.ts`). Pattern: instantiate the class directly, passing a mock of the awilix-injected dependency object (`new InteractionsService({ interactionsRepository: mock })`), cast via `as unknown as IInteractionsRepository`. Route tests use `Fastify()` + `fastify.inject()` with a controller built from a mock service; `interactions.routes.test.ts` and `handoffs.routes.test.ts` register the real routes with the Zod compilers, overriding the controller in the awilix container, to cover validation, coercion, the internal key and serialization. `e2e/` is excluded from the default run.
 
 ## Conventions
 

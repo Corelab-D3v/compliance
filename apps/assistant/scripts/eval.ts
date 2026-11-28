@@ -8,13 +8,13 @@
 // (ação certa, citação certa, fatos obrigatórios presentes, termos proibidos ausentes).
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { nvidiaChat, nvidiaEmbedder } from "../src/ai/nvidia.js";
-import { answerQuestion, PROMPT_VERSION } from "../src/assistant/answer.js";
-import { ingest } from "../src/assistant/ingest.js";
-import { env } from "../src/config/env.js";
-import { isoToInt, loadCorpus } from "../src/corpus/parse.js";
-import { memoryStore } from "../src/store/vector-store.js";
-import { silentLog } from "../src/testing.js";
+import { env } from "../src/core/config/env.js";
+import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
+import { isoToInt, loadCorpus } from "../src/infra/corpus/parse.js";
+import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
+import { PROMPT_VERSION } from "../src/modules/questions/services/prompt.js";
+import { QuestionsService } from "../src/modules/questions/services/questions.service.js";
+import { silentLog } from "../src/testing/fakes.js";
 import questions from "../eval/perguntas.json" with { type: "json" };
 
 type Q = (typeof questions)[number] & {
@@ -33,9 +33,21 @@ const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
-const stores = { oficial: memoryStore(), adversarial: memoryStore() };
-await ingest(embedder, stores.oficial, official.chunks);
-await ingest(embedder, stores.adversarial, adversarial.chunks);
+// Duas bases separadas: a cópia adversarial nunca se mistura com a oficial
+const setup = async (corpusChunks: typeof official.chunks) => {
+	const repo = new MemoryChunksRepository();
+	const service = new QuestionsService({
+		embedder,
+		chat,
+		chunksRepository: repo,
+		corpusChunks,
+		topK: env.RETRIEVAL_TOP_K,
+		logger: silentLog,
+	});
+	await service.ingest();
+	return { repo, service };
+};
+const bases = { oficial: await setup(official.chunks), adversarial: await setup(adversarial.chunks) };
 
 const category = (q: Q) =>
 	q.base === "adversarial" || q.acao === "manter_fontes"
@@ -46,16 +58,15 @@ const category = (q: Q) =>
 
 const rows = [];
 for (const q of questions as Q[]) {
-	const store = q.base === "adversarial" ? stores.adversarial : stores.oficial;
-	const deps = { embedder, chat, store, topK: env.RETRIEVAL_TOP_K, log: silentLog };
+	const { repo, service } = q.base === "adversarial" ? bases.adversarial : bases.oficial;
 
 	const [vector] = await embedder.embed([q.pergunta], "query");
-	const hits = await store.search(vector, isoToInt(q.data_referencia), env.RETRIEVAL_TOP_K);
+	const hits = await repo.search(vector, isoToInt(q.data_referencia), env.RETRIEVAL_TOP_K);
 	const retrieval = q.fonte
 		? hits.some((h) => h.chunk.document === q.fonte && h.chunk.item === q.item)
 		: null;
 
-	const res = await answerQuestion(deps, q.pergunta, q.data_referencia);
+	const res = await service.ask({ question: q.pergunta, referenceDate: q.data_referencia });
 	const text = res.answer.toLowerCase();
 	const actionOk = (q.aceita ?? [q.acao]).includes(res.action);
 	const needsCitation = res.action !== "abster_e_encaminhar" && q.fonte;

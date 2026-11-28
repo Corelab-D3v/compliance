@@ -10,6 +10,7 @@ export default defineConfig({
 		env: {
 			NODE_ENV: "test",
 			NVIDIA_API_KEY: "test-key",
+			ASK_RATE_LIMIT_MAX: "3",
 		},
 		exclude: ["**/node_modules/**", "**/dist/**"],
 		coverage: {

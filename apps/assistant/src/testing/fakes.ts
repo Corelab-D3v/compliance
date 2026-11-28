@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import type { ChatModel, Embedder } from "@/ai/nvidia.js";
+import type { ChatModel, Embedder } from "@/infra/ai/nvidia.js";
 
 // Fakes compartilhados pelos testes: nada sai para a rede.
 

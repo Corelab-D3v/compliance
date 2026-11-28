@@ -1,0 +1,36 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { env } from "@/core/config/env.js";
+import { container } from "@/core/di/container.js";
+import type { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
+import {
+	AnswerSchema,
+	AskBodySchema,
+} from "@/modules/questions/schemas/index.js";
+import { ErrorResponseSchema } from "@/shared/schemas/common.js";
+
+export async function questionsRoutes(app: FastifyInstance) {
+	const fastify = app.withTypeProvider<ZodTypeProvider>();
+	const controller = container.resolve<QuestionsController>(
+		"questionsController",
+	);
+
+	fastify.post(
+		"/",
+		{
+			// Cada pergunta gasta cota da NVIDIA: limite próprio, mais apertado que o global
+			config: {
+				rateLimit: { max: env.ASK_RATE_LIMIT_MAX, timeWindow: "1 minute" },
+			},
+			schema: {
+				tags: ["Questions"],
+				summary: "Pergunta ao assistente",
+				description:
+					"Responde só com os documentos vigentes na data de referência (padrão: hoje em São Paulo), citando o item. Sem evidência, encaminha para um humano.",
+				body: AskBodySchema,
+				response: { 200: AnswerSchema, 400: ErrorResponseSchema },
+			},
+		},
+		controller.ask,
+	);
+}

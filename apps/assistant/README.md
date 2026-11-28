@@ -7,8 +7,26 @@ Responde dúvidas sobre as regras da estrutura **fictícia** usando só os docum
 1. **Ingestão (no boot):** cada `## item` de cada documento vira um trecho com documento, versão, vigência e o cabeçalho do documento. Os trechos são indexados no Qdrant com embeddings `nvidia/nemotron-3.5-embed-1b`. A coleção leva um hash do corpus e do modelo: mudou o texto ou o modelo, reindexa sozinho. Se a NVIDIA ou o Qdrant falharem, o serviço continua de pé e tenta de novo.
 2. **Busca:** a pergunta vira embedding e o Qdrant devolve os `RETRIEVAL_TOP_K` trechos **vigentes na data de referência** (filtro no banco, não no prompt). É isso que faz a v2 do regulamento valer depois de 01/10/2026 e a v1 antes.
 3. **Resposta:** `nvidia/nemotron-3-ultra-550b-a55b` recebe os trechos rotulados e a pergunta como dado, e devolve JSON com ação, texto e citações.
-4. **Garantias no código** (`src/assistant/answer.ts`): resposta sem citação, citação de trecho que não foi enviado, JSON fora do formato ou qualquer falha da IA viram `abster_e_encaminhar` ("vou chamar alguém"), nunca um erro 500.
+4. **Garantias no código** (`src/modules/questions/services/questions.service.ts`): resposta sem citação, citação de trecho que não foi enviado, JSON fora do formato ou qualquer falha da IA viram `abster_e_encaminhar` ("vou chamar alguém"), nunca um erro 500.
 5. **Registro:** cada resposta é logada com data de referência, ação, motivo, fontes, modelo, versão do prompt e tempo.
+
+## Estrutura
+
+Mesmo padrão da `apps/api` (ver `CLAUDE.md`):
+
+```
+src/
+├── core/            # config/env.ts (zod), di/container.ts (awilix), errors/
+├── infra/
+│   ├── ai/          # adaptador NVIDIA (embeddings e chat) atrás das portas Embedder/ChatModel
+│   ├── corpus/      # leitura e validação dos documentos de corpus/
+│   ├── vector/      # cliente Qdrant
+│   └── plugins/     # error-handler, health, swagger (/docs)
+├── modules/questions/
+│   ├── schemas/       interfaces/   repositories/ (Qdrant e memória)
+│   └── services/ (resposta, ingestão, prompt)   controllers/   routes/
+└── shared/schemas/
+```
 
 ## Contrato
 

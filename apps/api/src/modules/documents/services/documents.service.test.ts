@@ -111,6 +111,47 @@ describe("DocumentsService.upload", () => {
 		}
 	});
 
+	// O parser aceita, mas o banco recusaria (data inválida, varchar curto): vira 422 legível, não 500
+	it.each([
+		[
+			"data impossível",
+			"regulamento-v3.md",
+			V3.replace("01/12/2026", "31/02/2026"),
+			/31\/02\/2026/,
+		],
+		[
+			"vigência que termina antes de começar",
+			"regulamento-v3.md",
+			V3.replace("a partir de 01/12/2026", "01/12/2026 a 30/11/2026"),
+			/termina antes de começar/,
+		],
+		[
+			"versão com mais de 20 caracteres",
+			"regulamento-v3.md",
+			V3.replace("Versão: 3.0.", `Versão: 3.${"0".repeat(20)}.`),
+			/[Vv]ersão/,
+		],
+		[
+			"título com mais de 255 caracteres",
+			"regulamento-v3.md",
+			V3.replace("Horizonte", "H".repeat(260)),
+			/[Tt]ítulo/,
+		],
+		[
+			"nome de arquivo com mais de 255 caracteres",
+			`${"a".repeat(253)}.md`,
+			V3,
+			/[Nn]ome do arquivo/,
+		],
+	])("%s é 422 e nada é gravado", async (_, filename, text, message) => {
+		const { service, repo, storage } = setup();
+		await expect(
+			service.upload({ filename, buffer: md(text), ip: null }),
+		).rejects.toMatchObject({ statusCode: 422, message });
+		expect(repo.createVersion).not.toHaveBeenCalled();
+		expect(storage.put).not.toHaveBeenCalled();
+	});
+
 	it("PDF sem texto é 422", async () => {
 		const { service, pdfText } = setup();
 		pdfText.mockResolvedValue("   ");

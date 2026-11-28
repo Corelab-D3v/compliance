@@ -21,6 +21,13 @@ const CONTENT_TYPE = {
 	pdf: "application/pdf",
 } as const;
 
+// Data que existe no calendário: 2026-02-31 não volta igual depois do Date
+const isRealDate = (iso: string) => {
+	const d = new Date(iso);
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
+};
+const toBr = (iso: string) => iso.split("-").reverse().join("/");
+
 export async function extractPdfText(buffer: Buffer) {
 	const { text } = await extractText(new Uint8Array(buffer), {
 		mergePages: true,
@@ -93,6 +100,10 @@ export class DocumentsService implements IDocumentsService {
 		const ext = filename.toLowerCase().split(".").pop();
 		if (ext !== "md" && ext !== "pdf")
 			throw new UnprocessableError("Envie um arquivo .md ou .pdf.");
+		if (filename.length > 255)
+			throw new UnprocessableError(
+				"Nome do arquivo longo demais (máximo 255 caracteres).",
+			);
 		if (buffer.length > LIMITS[ext])
 			throw new UnprocessableError(
 				`Arquivo grande demais (limite ${LIMITS[ext] / 1024} KB para .${ext}).`,
@@ -108,6 +119,26 @@ export class DocumentsService implements IDocumentsService {
 			);
 		}
 		const [{ title, version, validFrom, validTo }] = chunks;
+		// O parser aceita, mas o banco recusaria (virava 500)
+		if (title.length > 255)
+			throw new UnprocessableError(
+				"Título longo demais (máximo 255 caracteres).",
+			);
+		if (version.length > 20)
+			throw new UnprocessableError(
+				"Versão longa demais (máximo 20 caracteres).",
+			);
+		const from = intToIso(validFrom);
+		const to = validTo === OPEN_ENDED ? null : intToIso(validTo);
+		for (const iso of [from, to])
+			if (iso && !isRealDate(iso))
+				throw new UnprocessableError(
+					`Data de vigência inválida: ${toBr(iso)}.`,
+				);
+		if (to && to < from)
+			throw new UnprocessableError(
+				`Vigência termina antes de começar (${toBr(from)} a ${toBr(to)}).`,
+			);
 
 		const sha256 = createHash("sha256").update(buffer).digest("hex");
 		const existing = await this.repo.findActiveBySha(sha256);
@@ -119,8 +150,8 @@ export class DocumentsService implements IDocumentsService {
 				filename,
 				title,
 				version,
-				validFrom: intToIso(validFrom),
-				validTo: validTo === OPEN_ENDED ? null : intToIso(validTo),
+				validFrom: from,
+				validTo: to,
 				format: ext,
 				text,
 				sha256,

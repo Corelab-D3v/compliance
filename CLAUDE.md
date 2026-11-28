@@ -1,0 +1,65 @@
+# CLAUDE.md
+
+Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: assistente que responde dúvidas sobre regras de uma estrutura de investimento fictícia, citando a fonte de cada resposta e encaminhando a um humano quando não tem certeza. A documentação do desafio (enunciado, recursos, kit e regras do edital) está no projeto "Hacklab Glina · D-7 Compliance que fala português" no Scope AI.
+
+## Monorepo (npm workspaces)
+
+| Workspace | Caminho | Stack |
+|---|---|---|
+| `@compliance/web` | `apps/web` | Next.js 16 (App Router, Cache Components) + React 19 + Tailwind 4 + zod |
+| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + TypeBox (do `api-boilerplate`). Ver `apps/api/CLAUDE.md` |
+
+## Comandos (na raiz)
+
+```bash
+npm install
+npm run web          # Next em http://localhost:3001
+npm run api          # API em http://localhost:3000 (precisa de apps/api/.env)
+npm run lint         # biome em cada workspace
+npm run format       # biome --write
+npm run typecheck
+npm test             # testes da API (vitest)
+docker build -f apps/api/Dockerfile .   # imagem da API, contexto na raiz
+```
+
+Cada app tem seu `biome.json` (a API usa tabs, o web usa 2 espaços); o pre-commit (husky + lint-staged) roda o Biome dentro de cada workspace.
+
+## Front (`apps/web/src`)
+
+```
+app/                 # rotas: a página só compõe componentes das features
+components/ui/       # design system: Button, Textarea, Card, Badge
+features/<nome>/
+  types/             # schemas zod + tipos via z.infer (fonte única dos tipos)
+  services/          # chamadas à API (server-only) e server actions
+  hooks/             # hooks client que ligam a UI aos services
+  components/        # componentes da feature
+lib/                 # api-client (fetch + parse zod), env (zod), cn
+```
+
+- **Tipos vêm do zod.** Nada de `interface` solta para dados da API: defina o schema em `types/` e use `z.infer`. Toda resposta da API passa por `apiFetch(path, schema)`, que valida antes de devolver.
+- **A API só é chamada no servidor** (`services/*.service.ts` com `import "server-only"`, e server actions em `services/*.action.ts`). `API_URL` não tem prefixo `NEXT_PUBLIC_` e não vai para o navegador.
+- **Página fina:** `app/**/page.tsx` não tem lógica; importa o componente da feature.
+- **Design system:** cores e raio são tokens em `app/globals.css` (`bg-surface`, `text-muted`, `bg-primary`, `rounded-ds`…), com modo escuro. Componentes nunca usam cor crua do Tailwind. Componente novo e genérico vai para `components/ui/`; o que só serve a uma feature fica nela.
+- Importe direto do arquivo (`@/components/ui/button`), sem barrel `index.ts` de componentes.
+- Antes de escrever React/Next, siga a skill `.claude/skills/vercel-react-best-practices` e leia a doc do Next instalado em `node_modules/next/dist/docs/` (ver `apps/web/AGENTS.md`).
+
+## Regras do desafio que afetam o código
+
+- Só dados fictícios; nenhum segredo ou dado pessoal no repositório.
+- A demo precisa funcionar no navegador sem login, cadastro ou instalação.
+- Só dependências com licença permissiva (nada de GPL/AGPL).
+- O repositório precisa estar **público** até 04/12/2026 às 23h59.
+
+## Deploy (Coolify)
+
+Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfiles do repo (contexto na raiz), auto-deploy pela GitHub App da org.
+
+| Ambiente | Branch | Web | API |
+|---|---|---|---|
+| development | `dev` | https://compliance-web-dev.apps.spacego.store | https://compliance-api-dev.apps.spacego.store |
+| production | `main` | https://compliance-web.apps.spacego.store | https://compliance-api.apps.spacego.store |
+
+- A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
+- `FIREBASE_*` são opcionais: sem elas só as rotas públicas (`config: { isPublic: true }`) funcionam. A demo do desafio não pode exigir login, então rotas do assistente devem ser públicas.
+- O web lê `API_URL` em runtime (só no servidor).

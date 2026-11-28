@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Design system: tokens. Componentes usam só estes nomes (bg-surface, text-muted...), nunca cores cruas. */
+:root {
+  --background: #f7f8f8;
+  --surface: #ffffff;
+  --foreground: #14201f;
+  --muted: #5b6b69;
+  --border: #d9e0df;
+  --primary: #0f5c5a;
+  --primary-foreground: #ffffff;
+  --accent: #c2581c;
+  --success: #1f7a4a;
+  --warning: #9a6700;
+  --danger: #b42318;
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e1413;
+    --surface: #161e1d;
+    --foreground: #e8eeed;
+    --muted: #9aaba8;
+    --border: #2a3533;
+    --primary: #5fb8b4;
+    --primary-foreground: #0e1413;
+    --accent: #f08a4b;
+    --success: #4cc38a;
+    --warning: #e0b44c;
+    --danger: #f07167;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --radius-ds: var(--radius);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

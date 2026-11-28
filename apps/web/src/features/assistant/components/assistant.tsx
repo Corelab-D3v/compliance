@@ -1,0 +1,51 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { useAsk } from "../hooks/use-ask";
+import { AnswerCard } from "./answer-card";
+
+export function Assistant() {
+  const { state, formAction, isPending } = useAsk();
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <form action={formAction} className="space-y-3">
+          <label htmlFor="question" className="font-medium text-sm">
+            Sua dúvida sobre as regras da estrutura
+          </label>
+          <Textarea
+            id="question"
+            name="question"
+            rows={3}
+            required
+            minLength={3}
+            maxLength={500}
+            placeholder="Posso pedir resgate antes de 30 dias?"
+            defaultValue={state.status === "idle" ? undefined : state.question}
+            aria-describedby={
+              state.status === "error" ? "ask-error" : undefined
+            }
+          />
+          <div className="flex items-center justify-between gap-3">
+            {state.status === "error" ? (
+              <p id="ask-error" role="alert" className="text-danger text-sm">
+                {state.message}
+              </p>
+            ) : (
+              <span />
+            )}
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Consultando…" : "Perguntar"}
+            </Button>
+          </div>
+        </form>
+      </Card>
+      {state.status === "success" ? (
+        <AnswerCard question={state.question} answer={state.data} />
+      ) : null}
+    </div>
+  );
+}

@@ -36,10 +36,22 @@ const stableUuid = (seed: string) => {
  * Lê um documento do cenário. O desafio exige título, versão, vigência, itens numerados
  * e a marca FICTÍCIO; se faltar algum, falha em vez de indexar algo sem data.
  */
-export function parseDocument(document: string, markdown: string): Chunk[] {
-	const [head, ...sections] = markdown.split(/^## /m);
-	const title = head.match(/^# (.+)$/m)?.[1]?.trim();
-	if (!title) throw new Error(`${document}: sem título (# ...)`);
+export function parseDocument(document: string, text: string): Chunk[] {
+	const lines = text.split("\n");
+	// Item: "## 7.2 Resgate" (Markdown) ou "7.2 Resgate" (texto de PDF). O título do item começa
+	// com maiúscula, para "1.970 após a taxa" no corpo não virar item.
+	const ITEM = /^(?:##\s*)?(\d+(?:\.\d+)+)\s+(\p{Lu}.*)$/u;
+	const starts = lines.flatMap((line, i) =>
+		ITEM.test(line.trim()) ? [i] : [],
+	);
+	const head = lines.slice(0, starts[0] ?? lines.length).join("\n");
+
+	const title = head
+		.split("\n")
+		.find((l) => l.trim())
+		?.replace(/^#\s*/, "")
+		.trim();
+	if (!title) throw new Error(`${document}: sem título`);
 	if (!title.includes("FICTÍCIO"))
 		throw new Error(`${document}: título sem a marca FICTÍCIO`);
 
@@ -54,12 +66,15 @@ export function parseDocument(document: string, markdown: string): Chunk[] {
 	const validTo = range[3] ? toInt(range[3]) : OPEN_ENDED;
 
 	const header = head.trim();
-	const chunks = sections.map((section) => {
-		const [firstLine, ...body] = section.split("\n");
-		const match = firstLine.match(/^(\d+(?:\.\d+)*)\s+(.+)$/);
-		if (!match) throw new Error(`${document}: item sem número: "${firstLine}"`);
-		const [, item, heading] = match;
-		const excerpt = body.join("\n").trim();
+	const chunks = starts.map((start, k) => {
+		const [, item, rawHeading] = lines[start]
+			.trim()
+			.match(ITEM) as RegExpMatchArray;
+		const heading = rawHeading.trim();
+		const excerpt = lines
+			.slice(start + 1, starts[k + 1] ?? lines.length)
+			.join("\n")
+			.trim();
 		return {
 			id: stableUuid(`${document}|${version}|${item}|${excerpt}`),
 			document,
@@ -68,10 +83,10 @@ export function parseDocument(document: string, markdown: string): Chunk[] {
 			validFrom,
 			validTo,
 			item,
-			heading: heading.trim(),
+			heading,
 			excerpt,
 			// O cabeçalho vai em cada trecho: "qual versão vale hoje?" precisa citar a vigência
-			text: `${header}\n\n${item} ${heading.trim()}\n${excerpt}`,
+			text: `${header}\n\n${item} ${heading}\n${excerpt}`,
 		};
 	});
 	if (chunks.length === 0) throw new Error(`${document}: sem itens numerados`);

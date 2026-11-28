@@ -46,6 +46,33 @@ describe("parseDocument", () => {
 		).toThrow(/FICTÍCIO/);
 	});
 
+	it("lê texto extraído de PDF (sem # e ##)", () => {
+		const chunks = parseDocument(
+			"regulamento-v3.pdf",
+			"Regulamento — FICTÍCIO\nVersão: 3.0. Vigência no cenário: a partir de 01/12/2026.\n7.2 Resgate\nO pedido pode ser apresentado a partir de 15 dias.",
+		);
+		expect(chunks).toHaveLength(1);
+		expect(chunks[0]).toMatchObject({
+			title: "Regulamento — FICTÍCIO",
+			version: "3.0",
+			validFrom: 20261201,
+			item: "7.2",
+			heading: "Resgate",
+			excerpt: "O pedido pode ser apresentado a partir de 15 dias.",
+		});
+	});
+
+	it("linha de corpo com número não vira item", () => {
+		const chunks = parseDocument(
+			"taxas.md",
+			"# Taxas — FICTÍCIO\n\nVersão: 1.0. Vigência no cenário: a partir de 01/01/2026.\n\n## 2.2 Exemplo\nUS$ 1.970 após a taxa\n30 dias corridos\n1.5 vezes o valor",
+		);
+		expect(chunks).toHaveLength(1);
+		expect(chunks[0].excerpt).toBe(
+			"US$ 1.970 após a taxa\n30 dias corridos\n1.5 vezes o valor",
+		);
+	});
+
 	it("o corpus do repositório inteiro é válido e tem ids únicos", async () => {
 		const { chunks } = await loadCorpus(path.resolve("corpus"));
 		expect(chunks.length).toBeGreaterThan(5);

@@ -9,6 +9,7 @@ import {
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { setupContainer } from "./core/di/container.js";
+import { ingestLoop } from "./infra/corpus/ingest-loop.js";
 import type { CorpusSnapshot } from "./infra/corpus/source.js";
 import { clientIp } from "./infra/http/client-ip.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
@@ -48,27 +49,19 @@ async function bootstrap() {
 	// Ingestão depois do listen e sem derrubar o processo: se a NVIDIA ou o Qdrant falharem,
 	// o serviço continua de pé, as perguntas vão para um humano e tenta de novo.
 	const service = container.resolve<IQuestionsService>("questionsService");
-	const tryIngest = async (attempt = 1): Promise<void> => {
-		if (!service.model) {
-			fastify.log.warn(
-				"NVIDIA_API_KEY ausente: toda pergunta vai para um humano",
-			);
-			return;
-		}
-		try {
-			const result = await service.reindexFrom(
-				container.resolve<() => Promise<CorpusSnapshot>>("corpusSource"),
-			);
-			fastify.log.info(result, "corpus indexado");
-		} catch (error) {
-			fastify.log.error({ err: error, attempt }, "falha ao indexar o corpus");
-			setTimeout(
-				() => void tryIngest(attempt + 1),
-				Math.min(60_000, 5_000 * attempt),
-			);
-		}
-	};
-	void tryIngest();
+	if (!service.model) {
+		fastify.log.warn(
+			"NVIDIA_API_KEY ausente: toda pergunta vai para um humano",
+		);
+		return;
+	}
+	const source =
+		container.resolve<() => Promise<CorpusSnapshot>>("corpusSource");
+	void ingestLoop({
+		ingest: () => service.reindexFrom(source),
+		apiUrl: env.API_URL,
+		logger: fastify.log,
+	});
 }
 
 // Graceful Shutdown

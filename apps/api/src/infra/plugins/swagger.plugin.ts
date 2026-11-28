@@ -1,6 +1,7 @@
 import swagger from "@fastify/swagger";
 import scalarApiReference from "@scalar/fastify-api-reference";
 import fp from "fastify-plugin";
+import { jsonSchemaTransform } from "fastify-type-provider-zod";
 
 export default fp(async (fastify) => {
 	await fastify.register(swagger, {
@@ -21,6 +22,7 @@ export default fp(async (fastify) => {
 			},
 			security: [{ bearerAuth: [] }],
 		},
+		transform: jsonSchemaTransform,
 	});
 
 	await fastify.register(scalarApiReference, {

@@ -7,7 +7,7 @@ Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: 
 | Workspace | Caminho | Stack |
 |---|---|---|
 | `@compliance/web` | `apps/web` | Next.js 16 (App Router, Cache Components) + React 19 + Tailwind 4 + zod |
-| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + TypeBox (do `api-boilerplate`). Ver `apps/api/CLAUDE.md` |
+| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`, trocado de TypeBox para Zod). Ver `apps/api/CLAUDE.md` |
 
 ## Comandos (na raiz)
 

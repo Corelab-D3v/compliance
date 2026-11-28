@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Fastify 5 + TypeScript (ESM) · Drizzle ORM + PostgreSQL · Firebase Admin (JWT auth) · TypeBox validation · awilix DI · Biome · Vitest.
+Fastify 5 + TypeScript (ESM) · Drizzle ORM + PostgreSQL · Firebase Admin (JWT auth, optional) · Zod validation (`fastify-type-provider-zod`) · awilix DI · Biome · Vitest.
 
 Note: ESM is enforced (`"type": "module"`). Every import **must** use the `.js` extension even when importing `.ts` files (e.g. `import { x } from "@/core/errors/index.js"`).
 
@@ -47,7 +47,7 @@ Modular layered architecture. Each feature lives in `src/modules/<name>/` and is
 schemas → repositories → services → controllers → routes
 ```
 
-- **schemas/** — TypeBox schemas + derived TS types (`Static<typeof X>`). Schemas are reused for both Fastify request/response validation AND as the source of DTO types.
+- **schemas/** — Zod schemas + derived TS types (`z.infer<typeof X>`). Schemas are reused for Fastify request validation, response serialization, the OpenAPI doc (`jsonSchemaTransform` in `swagger.plugin.ts`) AND as the source of DTO types. Routes call `app.withTypeProvider<ZodTypeProvider>()` so handlers get typed `request.body/params/query`. Query strings arrive as strings: use `z.coerce.number()` (see `PaginationQuerySchema`). Dates in responses use `DateTimeSchema` (accepts `Date` from Drizzle or the ISO string that comes back from the cache).
 - **repositories/** — Drizzle queries only. Maps PG errors to domain errors (e.g. unique-violation code `23505` → `ConflictError`). Constructor takes `{ db }`.
 - **services/** — Business logic, throws domain errors from `core/errors`. Constructor takes `{ <name>Repository }`.
 - **controllers/** — Thin Fastify handlers; arrow-function class methods (so `this` binds for `container.resolve`). Constructor takes `{ <name>Service }`.
@@ -60,10 +60,10 @@ schemas → repositories → services → controllers → routes
 
 ### Request lifecycle / plugins
 
-`src/server.ts` registers, in order: cors, helmet, rate-limit, swagger, error-handler, health, firebase-auth, then `appModules`. Plugins live in `src/infra/plugins/` and use `fastify-plugin` (`fp`) to escape encapsulation. The process also installs `uncaughtException`/`unhandledRejection` handlers that report to Sentry and exit.
+`src/server.ts` sets the Zod `validatorCompiler`/`serializerCompiler` on the root instance, then registers, in order: cors, helmet, rate-limit, swagger, error-handler, health, firebase-auth, then `appModules`. Plugins live in `src/infra/plugins/` and use `fastify-plugin` (`fp`) to escape encapsulation. The process also installs `uncaughtException`/`unhandledRejection` handlers that report to Sentry and exit.
 
 - **firebase-auth.plugin.ts** — `onRequest` hook on every route. Verifies the `Bearer` Firebase token, looks up the user by email in the DB, and populates `request.authUser`. Opt out per-route via `config: { isPublic: true }` (skip auth entirely). `/docs` and `/openapi.json` are always public.
-- **error-handler.plugin.ts** — central error handler. `AppError` subclasses → their `statusCode`/`code`; Fastify validation errors → 400 `VALIDATION_ERROR`; everything else → 500 (and `Sentry.captureException`).
+- **error-handler.plugin.ts** — central error handler. `AppError` subclasses → their `statusCode`/`code`; Zod validation errors (`hasZodFastifySchemaValidationErrors`) → 400 `VALIDATION_ERROR`; everything else → 500 (and `Sentry.captureException`).
 - **health.plugin.ts** — public `GET /health` (liveness) and `GET /ready` (readiness: pings DB + Redis, returns 503 if a required dep is down).
 - **rate-limit** (`@fastify/rate-limit`) — global, configured via `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW`.
 
@@ -87,15 +87,15 @@ Use the typed errors in `src/core/errors/index.ts` (`AppError`, `NotFoundError`,
 
 ### Config
 
-`src/core/config/env.ts` validates `process.env` against a TypeBox schema at startup and **exits the process** on missing/invalid vars (including the required `FIREBASE_*` credentials). Add new env vars to this schema and consume `env` rather than reading `process.env` directly elsewhere. Numeric vars must be coerced in `envWithDefaults` (see `PORT`, `RATE_LIMIT_MAX`). Tests inject dummy values via `test.env` in `vitest.config.ts`, so any module importing `env.ts` works under Vitest.
+`src/core/config/env.ts` validates `process.env` against a Zod schema at startup and **exits the process** on missing/invalid vars. `FIREBASE_*` are optional: without them protected routes answer 401 and only `isPublic` routes work. Add new env vars to this schema and consume `env` rather than reading `process.env` directly elsewhere. Numeric vars use `z.coerce.number()` (see `PORT`, `RATE_LIMIT_MAX`). Tests inject dummy values via `test.env` in `vitest.config.ts`, so any module importing `env.ts` works under Vitest.
 
 ## Adding a module
 
-Prefer the scaffolder: `npm run generate:module <name>` (plural, e.g. `products`). It generates all 5 layers + interfaces + a service test + a routes test, and **auto-registers** the module in both `src/modules/index.ts` (route registration) and `src/core/di/container.ts` (DI). The generated repository methods are stubs — fill in the Drizzle queries and add the Drizzle table to `src/infra/db/schema/`. Singular/plural and capitalization are derived from the name automatically.
+Prefer the scaffolder: `npm run generate:module <name>` (interactive, asks for the fields) (plural, e.g. `products`). It generates all 5 layers + interfaces + a service test + a routes test, and **auto-registers** the module in both `src/modules/index.ts` (route registration) and `src/core/di/container.ts` (DI). The generated repository methods are stubs — fill in the Drizzle queries and add the Drizzle table to `src/infra/db/schema/`. Singular/plural and capitalization are derived from the name automatically.
 
 ## Testing
 
-Vitest with globals enabled. Unit tests sit next to the code (`*.test.ts`). Pattern: instantiate the class directly, passing a mock of the awilix-injected dependency object (`new UsersService({ usersRepository: mock })`), cast via `as unknown as IUsersRepository`. Route tests use `Fastify()` + `fastify.inject()` with a controller built from a mock service. `e2e/` is excluded from the default run.
+Vitest with globals enabled. Unit tests sit next to the code (`*.test.ts`). Pattern: instantiate the class directly, passing a mock of the awilix-injected dependency object (`new UsersService({ usersRepository: mock })`), cast via `as unknown as IUsersRepository`. Route tests use `Fastify()` + `fastify.inject()` with a controller built from a mock service; `users.zod.test.ts` registers the real routes with the Zod compilers to cover validation, coercion and serialization. `e2e/` is excluded from the default run.
 
 ## Conventions
 

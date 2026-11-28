@@ -2,6 +2,10 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
+import {
+	serializerCompiler,
+	validatorCompiler,
+} from "fastify-type-provider-zod";
 import { env } from "./core/config/env.js";
 import { setupContainer } from "./core/di/container.js";
 import { closeRedis } from "./infra/cache/client.js";
@@ -18,6 +22,10 @@ const fastify = Fastify({
 	logger: true,
 	disableRequestLogging: env.NODE_ENV === "production",
 });
+
+// Zod valida entrada (body, params, query) e serializa a saída de todas as rotas
+fastify.setValidatorCompiler(validatorCompiler);
+fastify.setSerializerCompiler(serializerCompiler);
 
 async function bootstrap() {
 	initSentry();

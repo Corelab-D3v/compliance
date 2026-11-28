@@ -1,6 +1,10 @@
-import { Type } from "@sinclair/typebox";
 import Fastify, { type FastifyInstance } from "fastify";
+import {
+	serializerCompiler,
+	validatorCompiler,
+} from "fastify-type-provider-zod";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { ConflictError, NotFoundError } from "@/core/errors/index.js";
 import errorHandlerPlugin from "./error-handler.plugin.js";
 
@@ -9,6 +13,8 @@ describe("errorHandlerPlugin", () => {
 
 	beforeEach(async () => {
 		fastify = Fastify();
+		fastify.setValidatorCompiler(validatorCompiler);
+		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(errorHandlerPlugin);
 
 		fastify.get("/not-found", async () => {
@@ -22,7 +28,7 @@ describe("errorHandlerPlugin", () => {
 		});
 		fastify.post(
 			"/validate",
-			{ schema: { body: Type.Object({ name: Type.String() }) } },
+			{ schema: { body: z.object({ name: z.string() }) } },
 			async () => ({ ok: true }),
 		);
 

@@ -167,35 +167,36 @@ function drizzleColumn(field: Field): string {
 	return `\t${field.name}: ${def},`;
 }
 
-function typeboxField(field: Field): string {
+function zodField(field: Field): string {
 	let typeStr: string;
 	switch (field.type) {
 		case "varchar":
 		case "text":
-			typeStr = "Type.String()";
+			typeStr = "z.string()";
 			break;
 		case "integer":
-			typeStr = "Type.Integer()";
+			typeStr = "z.number().int()";
 			break;
 		case "boolean":
-			typeStr = "Type.Boolean()";
+			typeStr = "z.boolean()";
 			break;
 		case "uuid":
 			typeStr = "UuidSchema";
 			break;
 		case "timestamp":
-			typeStr = 'Type.String({ format: "date-time" })';
+			typeStr = "DateTimeSchema";
 			break;
 		case "jsonb":
-			typeStr = "Type.Unknown()";
+			typeStr = "z.unknown()";
 			break;
 		case "numeric":
-			typeStr = "Type.Number()";
+			// Drizzle devolve numeric como string (preserva a precisão)
+			typeStr = "z.string()";
 			break;
 		default:
-			typeStr = "Type.String()";
+			typeStr = "z.string()";
 	}
-	if (field.nullable) typeStr = `Type.Optional(${typeStr})`;
+	if (field.nullable) typeStr = `${typeStr}.nullish()`;
 	return `    ${field.name}: ${typeStr},`;
 }
 
@@ -231,16 +232,16 @@ const refImportLines = referencedFiles
 	.join("\n");
 
 const customDrizzleColumns = fields.map(drizzleColumn).join("\n");
-const customTypeboxFields = fields.map((f) => typeboxField(f)).join("\n");
+const customZodFields = fields.map((f) => zodField(f)).join("\n");
 const customToDtoFields = fields.map(toDtoField).join("\n");
 
-const dtoFieldsBlock = customTypeboxFields ? `\n${customTypeboxFields}` : "";
+const dtoFieldsBlock = customZodFields ? `\n${customZodFields}` : "";
 const drizzleColumnsBlock = customDrizzleColumns
 	? `\n${customDrizzleColumns}`
 	: "";
 const toDtoFieldsBlock = customToDtoFields ? `\n${customToDtoFields}` : "";
 const createBodyBlock =
-	customTypeboxFields || "    // adicione campos de criação aqui";
+	customZodFields || "    // adicione campos de criação aqui";
 
 // --- Criação de pastas ---
 
@@ -262,34 +263,34 @@ if (!fs.existsSync(baseDir)) {
 
 // --- Templates ---
 
-// 1. Schema TypeBox
-const schemaContent = `import { Type, Static } from "@sinclair/typebox";
-import { UuidSchema, PaginationQuerySchema, PaginatedResponse } from "@/shared/schemas/common.js";
+// 1. Schema Zod
+const schemaContent = `import { z } from "zod";
+import { DateTimeSchema, UuidSchema, PaginationQuerySchema, PaginatedResponse } from "@/shared/schemas/common.js";
 
-export const ${singularCapitalized}Schema = Type.Object({
+export const ${singularCapitalized}Schema = z.object({
     id: UuidSchema,${dtoFieldsBlock}
-    createdAt: Type.String({ format: "date-time" }),
-    updatedAt: Type.String({ format: "date-time" }),
+    createdAt: DateTimeSchema,
+    updatedAt: DateTimeSchema,
 });
 
-export const Create${singularCapitalized}BodySchema = Type.Object({
+export const Create${singularCapitalized}BodySchema = z.object({
 ${createBodyBlock}
 });
 
-export const Update${singularCapitalized}BodySchema = Type.Partial(Create${singularCapitalized}BodySchema);
+export const Update${singularCapitalized}BodySchema = Create${singularCapitalized}BodySchema.partial();
 
-export const ${singularCapitalized}ParamsSchema = Type.Object({
+export const ${singularCapitalized}ParamsSchema = z.object({
     id: UuidSchema,
 });
 
 export const List${capitalizedName}QuerySchema = PaginationQuerySchema;
 export const Paginated${capitalizedName}Schema = PaginatedResponse(${singularCapitalized}Schema);
 
-export type ${singularCapitalized}Dto = Static<typeof ${singularCapitalized}Schema>;
-export type Create${singularCapitalized}Body = Static<typeof Create${singularCapitalized}BodySchema>;
-export type Update${singularCapitalized}Body = Static<typeof Update${singularCapitalized}BodySchema>;
-export type ${singularCapitalized}Params = Static<typeof ${singularCapitalized}ParamsSchema>;
-export type List${capitalizedName}Query = Static<typeof List${capitalizedName}QuerySchema>;
+export type ${singularCapitalized}Dto = z.infer<typeof ${singularCapitalized}Schema>;
+export type Create${singularCapitalized}Body = z.infer<typeof Create${singularCapitalized}BodySchema>;
+export type Update${singularCapitalized}Body = z.infer<typeof Update${singularCapitalized}BodySchema>;
+export type ${singularCapitalized}Params = z.infer<typeof ${singularCapitalized}ParamsSchema>;
+export type List${capitalizedName}Query = z.infer<typeof List${capitalizedName}QuerySchema>;
 `;
 
 // 2. Drizzle schema (sem alias @/ — drizzle-kit não resolve tsconfig paths)
@@ -427,6 +428,7 @@ export class ${capitalizedName}Controller {
 
 // 7. Routes
 const routesContent = `import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
 import type { ${capitalizedName}Controller } from "@/modules/${moduleName}/controllers/${moduleName}.controller.js";
 import {
@@ -435,7 +437,8 @@ import {
     ${singularCapitalized}ParamsSchema,
 } from "@/modules/${moduleName}/schemas/index.js";
 
-export async function ${moduleName}Routes(fastify: FastifyInstance) {
+export async function ${moduleName}Routes(app: FastifyInstance) {
+    const fastify = app.withTypeProvider<ZodTypeProvider>();
     const controller = container.resolve<${capitalizedName}Controller>("${moduleName}Controller");
 
     fastify.get(

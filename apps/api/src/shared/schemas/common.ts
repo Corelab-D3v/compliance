@@ -1,29 +1,30 @@
-import { Type } from "@sinclair/typebox";
+import { z } from "zod";
 
-export const UuidSchema = Type.String({ format: "uuid" });
+export const UuidSchema = z.uuid();
 
-export const PaginationQuerySchema = Type.Object({
-	page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
-	limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+// Date vindo do Drizzle ou string ISO vinda do cache (o Redis guarda JSON); os dois saem como ISO.
+export const DateTimeSchema = z.union([z.date(), z.iso.datetime()]);
+
+export const PaginationQuerySchema = z.object({
+	page: z.coerce.number().int().min(1).default(1),
+	limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export function PaginatedResponse<T extends ReturnType<typeof Type.Object>>(
-	itemSchema: T,
-) {
-	return Type.Object({
-		data: Type.Array(itemSchema),
-		meta: Type.Object({
-			total: Type.Integer(),
-			page: Type.Integer(),
-			limit: Type.Integer(),
-			totalPages: Type.Integer(),
+export function PaginatedResponse<T extends z.ZodType>(itemSchema: T) {
+	return z.object({
+		data: z.array(itemSchema),
+		meta: z.object({
+			total: z.number().int(),
+			page: z.number().int(),
+			limit: z.number().int(),
+			totalPages: z.number().int(),
 		}),
 	});
 }
 
-export const ErrorResponseSchema = Type.Object({
-	statusCode: Type.Integer(),
-	error: Type.String(),
-	message: Type.String(),
-	details: Type.Optional(Type.Array(Type.Any())),
+export const ErrorResponseSchema = z.object({
+	statusCode: z.number().int(),
+	error: z.string(),
+	message: z.string(),
+	details: z.array(z.unknown()).optional(),
 });

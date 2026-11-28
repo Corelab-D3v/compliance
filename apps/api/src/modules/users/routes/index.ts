@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
 import { container } from "@/core/di/container.js";
 import type { UsersController } from "@/modules/users/controllers/users.controller.js";
 import {
@@ -11,7 +13,8 @@ import {
 } from "@/modules/users/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-export async function usersRoutes(fastify: FastifyInstance) {
+export async function usersRoutes(app: FastifyInstance) {
+	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<UsersController>("usersController");
 
 	fastify.get(
@@ -84,7 +87,7 @@ export async function usersRoutes(fastify: FastifyInstance) {
 				summary: "Delete user",
 				params: UserParamsSchema,
 				response: {
-					204: { type: "null" },
+					204: z.null(),
 					404: ErrorResponseSchema,
 				},
 			},

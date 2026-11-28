@@ -1,60 +1,36 @@
-import { type Static, Type } from "@sinclair/typebox";
-import { Value } from "@sinclair/typebox/value";
 import "dotenv/config";
+import { z } from "zod";
 
-const envSchema = Type.Object({
-	NODE_ENV: Type.Optional(
-		Type.Union(
-			[
-				Type.Literal("development"),
-				Type.Literal("production"),
-				Type.Literal("test"),
-			],
-			{ default: "development" },
-		),
-	),
-	PORT: Type.Number({ default: 3000 }),
-	DATABASE_URL: Type.String(),
-	SENTRY_DSN: Type.Optional(Type.String()),
-	REDIS_URL: Type.Optional(Type.String()),
+const envSchema = z.object({
+	NODE_ENV: z
+		.enum(["development", "production", "test"])
+		.default("development"),
+	PORT: z.coerce.number().int().default(3000),
+	DATABASE_URL: z.string().min(1),
+	SENTRY_DSN: z.string().optional(),
+	REDIS_URL: z.string().optional(),
 	// Firebase Admin (auth). Opcionais: sem elas, só as rotas públicas funcionam (a demo do desafio não tem login)
-	FIREBASE_PROJECT_ID: Type.Optional(Type.String()),
-	FIREBASE_CLIENT_EMAIL: Type.Optional(Type.String()),
-	FIREBASE_PRIVATE_KEY: Type.Optional(Type.String()),
+	FIREBASE_PROJECT_ID: z.string().optional(),
+	FIREBASE_CLIENT_EMAIL: z.string().optional(),
+	FIREBASE_PRIVATE_KEY: z.string().optional(),
 	// Rate limit global
-	RATE_LIMIT_MAX: Type.Number({ default: 50 }),
-	RATE_LIMIT_WINDOW: Type.String({ default: "1 minute" }),
+	RATE_LIMIT_MAX: z.coerce.number().int().default(50),
+	RATE_LIMIT_WINDOW: z.string().default("1 minute"),
 	// Adicione outras variáveis conforme o projeto crescer
 });
 
-type Env = Static<typeof envSchema>;
+export type Env = z.infer<typeof envSchema>;
 
 function validateEnv(): Env {
-	try {
-		const envWithDefaults = {
-			...process.env,
-			PORT: process.env.PORT ? Number(process.env.PORT) : 3000,
-			RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX
-				? Number(process.env.RATE_LIMIT_MAX)
-				: 50,
-		};
-
-		const validated = Value.Cast(envSchema, envWithDefaults);
-
-		if (!Value.Check(envSchema, validated)) {
-			const errors = [...Value.Errors(envSchema, validated)];
-			console.error("❌ Invalid environment variables:");
-			for (const error of errors) {
-				console.error(`  - ${error.path}: ${error.message}`);
-			}
-			process.exit(1);
+	const result = envSchema.safeParse(process.env);
+	if (!result.success) {
+		console.error("❌ Invalid environment variables:");
+		for (const issue of result.error.issues) {
+			console.error(`  - ${issue.path.join(".")}: ${issue.message}`);
 		}
-
-		return validated;
-	} catch (error) {
-		console.error("❌ Error validating environment variables:", error);
 		process.exit(1);
 	}
+	return result.data;
 }
 
 export const env = validateEnv();

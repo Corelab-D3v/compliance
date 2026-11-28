@@ -9,7 +9,7 @@ Fastify 5 + TypeScript + Drizzle ORM + Firebase Auth
 - **ORM**: Drizzle ORM + PostgreSQL
 - **Cache**: Redis (opcional) via ioredis
 - **Auth**: Firebase Admin (JWT)
-- **Validation**: TypeBox
+- **Validation**: Zod (fastify-type-provider-zod)
 - **DI**: awilix
 - **Docs**: Swagger + Scalar UI (`/docs`)
 - **Observability**: Sentry (opcional) + health checks
@@ -20,7 +20,7 @@ Fastify 5 + TypeScript + Drizzle ORM + Firebase Auth
 
 ```bash
 cp .env.example .env
-# Preencha as variáveis de ambiente (FIREBASE_* e DATABASE_URL são obrigatórias)
+# Preencha as variáveis de ambiente (DATABASE_URL é obrigatória; FIREBASE_* são opcionais)
 
 docker compose up -d      # Postgres + Redis locais
 npm install
@@ -54,7 +54,7 @@ src/
 │   ├── config/         # env.ts (validação das envs no startup)
 │   ├── di/             # container awilix
 │   └── errors/         # AppError, NotFoundError, etc.
-├── shared/schemas/     # Schemas TypeBox reutilizáveis
+├── shared/schemas/     # Schemas Zod reutilizáveis
 ├── infra/
 │   ├── db/             # cliente Drizzle + schema
 │   ├── cache/          # cliente Redis + CacheService

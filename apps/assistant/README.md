@@ -1,0 +1,25 @@
+# Assistente (RAG)
+
+Responde dúvidas sobre as regras da estrutura **fictícia** usando só os documentos de `corpus/`, cita o item usado e encaminha para uma pessoa quando não há evidência.
+
+## Como funciona
+
+1. **Ingestão (no boot):** cada `## item` de cada documento vira um trecho com documento, versão, vigência e o cabeçalho do documento. Os trechos são indexados no Qdrant com embeddings `nvidia/nemotron-3.5-embed-1b`. A coleção leva um hash do corpus e do modelo: mudou o texto ou o modelo, reindexa sozinho. Se a NVIDIA ou o Qdrant falharem, o serviço continua de pé e tenta de novo.
+2. **Busca:** a pergunta vira embedding e o Qdrant devolve os `RETRIEVAL_TOP_K` trechos **vigentes na data de referência** (filtro no banco, não no prompt). É isso que faz a v2 do regulamento valer depois de 01/10/2026 e a v1 antes.
+3. **Resposta:** `nvidia/nemotron-3-ultra-550b-a55b` recebe os trechos rotulados e a pergunta como dado, e devolve JSON com ação, texto e citações.
+4. **Garantias no código** (`src/assistant/answer.ts`): resposta sem citação, citação de trecho que não foi enviado, JSON fora do formato ou qualquer falha da IA viram `abster_e_encaminhar` ("vou chamar alguém"), nunca um erro 500.
+5. **Registro:** cada resposta é logada com data de referência, ação, motivo, fontes, modelo, versão do prompt e tempo.
+
+## Contrato
+
+`POST /questions` `{ question, referenceDate? }` (data AAAA-MM-DD; padrão hoje em São Paulo) → `{ action, answer, sources: [{ document, version, item, excerpt }] }`. Limite de `ASK_RATE_LIMIT_MAX` perguntas por minuto por IP. `GET /health` e `GET /ready`.
+
+## Avaliação
+
+```bash
+NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
+```
+
+Roda o gabarito `eval/perguntas.json` (as 12 perguntas do kit mais casos próprios) com o banco vetorial em memória e grava `eval/RESULTADOS.md`. Mede separado a recuperação (o item esperado está no top-k?) e a resposta (ação, citação, fatos obrigatórios, termos proibidos), por categoria (respondível, abstenção, manipulação) e com um conjunto **holdout** que não foi usado para ajustar o prompt. Os casos `A*` usam `eval/corpus-adversarial/`, uma cópia separada com uma ordem maliciosa escondida num trecho; ela nunca entra no índice oficial. Nenhuma defesa contra prompt injection é garantida: o resultado mostra o comportamento observado nestes casos.
+
+`eval/` nunca é indexado: só `corpus/` entra no Qdrant.

@@ -13,6 +13,11 @@ export const askInputSchema = z.object({
     .trim()
     .min(3, "Escreva a pergunta.")
     .max(500, "Use no máximo 500 caracteres."),
+  // A regra que vale depende da data (o regulamento muda de versão). Vazio = hoje, decidido pelo assistente.
+  referenceDate: z.preprocess(
+    (v) => v || undefined,
+    z.iso.date("Informe uma data válida.").optional(),
+  ),
 });
 
 export const sourceSchema = z.object({
@@ -35,5 +40,5 @@ export type Answer = z.infer<typeof answerSchema>;
 
 export type AskState =
   | { status: "idle" }
-  | { status: "error"; message: string; question?: string }
-  | { status: "success"; question: string; data: Answer };
+  | { status: "error"; message: string; input?: AskInput }
+  | { status: "success"; input: AskInput; data: Answer };

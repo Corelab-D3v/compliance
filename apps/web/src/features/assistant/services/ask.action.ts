@@ -10,6 +10,7 @@ export async function askAction(
 ): Promise<AskState> {
   const parsed = askInputSchema.safeParse({
     question: formData.get("question"),
+    referenceDate: formData.get("referenceDate"),
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0].message };
@@ -17,12 +18,12 @@ export async function askAction(
 
   try {
     const data = await askQuestion(parsed.data);
-    return { status: "success", question: parsed.data.question, data };
+    return { status: "success", input: parsed.data, data };
   } catch (error) {
     const message =
       error instanceof ApiError
         ? error.message
         : "Não foi possível falar com o assistente agora.";
-    return { status: "error", message, question: parsed.data.question };
+    return { status: "error", message, input: parsed.data };
   }
 }

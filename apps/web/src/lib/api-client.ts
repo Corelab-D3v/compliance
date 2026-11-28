@@ -16,8 +16,9 @@ export async function apiFetch<T extends z.ZodType>(
   path: string,
   schema: T,
   init?: RequestInit,
+  baseUrl: string = env.API_URL,
 ): Promise<z.infer<T>> {
-  const res = await fetch(new URL(path, env.API_URL), {
+  const res = await fetch(new URL(path, baseUrl), {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });

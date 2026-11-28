@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAsk } from "../hooks/use-ask";
 import { AnswerCard } from "./answer-card";
@@ -24,11 +25,26 @@ export function Assistant() {
             minLength={3}
             maxLength={500}
             placeholder="Posso pedir resgate antes de 30 dias?"
-            defaultValue={state.status === "idle" ? undefined : state.question}
+            defaultValue={
+              state.status === "idle" ? undefined : state.input?.question
+            }
             aria-describedby={
               state.status === "error" ? "ask-error" : undefined
             }
           />
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <label htmlFor="referenceDate" className="text-muted">
+              Data de referência (vazio = hoje)
+            </label>
+            <Input
+              id="referenceDate"
+              name="referenceDate"
+              type="date"
+              defaultValue={
+                state.status === "idle" ? undefined : state.input?.referenceDate
+              }
+            />
+          </div>
           <div className="flex items-center justify-between gap-3">
             {state.status === "error" ? (
               <p id="ask-error" role="alert" className="text-danger text-sm">
@@ -44,7 +60,7 @@ export function Assistant() {
         </form>
       </Card>
       {state.status === "success" ? (
-        <AnswerCard question={state.question} answer={state.data} />
+        <AnswerCard question={state.input.question} answer={state.data} />
       ) : null}
     </div>
   );

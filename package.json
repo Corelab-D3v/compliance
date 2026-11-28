@@ -14,11 +14,14 @@
     "format": "npm run format --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "prepare": "husky || exit 0"
+    "prepare": "husky || exit 0",
+    "assistant": "npm run dev --workspace @compliance/assistant",
+    "eval": "npm run eval --workspace @compliance/assistant"
   },
   "lint-staged": {
     "apps/api/**/*.ts": "npm exec --workspace @compliance/api -- biome check --write --no-errors-on-unmatched",
-    "apps/web/**/*.{ts,tsx,css,json}": "npm exec --workspace @compliance/web -- biome check --write --no-errors-on-unmatched"
+    "apps/web/**/*.{ts,tsx,css,json}": "npm exec --workspace @compliance/web -- biome check --write --no-errors-on-unmatched",
+    "apps/assistant/**/*.ts": "npm exec --workspace @compliance/assistant -- biome check --write --no-errors-on-unmatched"
   },
   "devDependencies": {
     "husky": "^9.1.7",

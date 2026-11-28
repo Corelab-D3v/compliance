@@ -7,6 +7,7 @@ Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: 
 | Workspace | Caminho | Stack |
 |---|---|---|
 | `@compliance/web` | `apps/web` | Next.js 16 (App Router, Cache Components) + React 19 + Tailwind 4 + zod |
+| `@compliance/assistant` | `apps/assistant` | Assistente RAG: Fastify + Zod, modelos abertos da NVIDIA (Nemotron) e Qdrant. Ver `apps/assistant/README.md` |
 | `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`, trocado de TypeBox para Zod). Ver `apps/api/CLAUDE.md` |
 
 ## Comandos (na raiz)
@@ -15,6 +16,8 @@ Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: 
 npm install
 npm run web          # Next em http://localhost:3001
 npm run api          # API em http://localhost:3000 (precisa de apps/api/.env)
+npm run assistant    # assistente em http://localhost:3002 (precisa de Qdrant e apps/assistant/.env)
+npm run eval         # avaliação do assistente contra o gabarito (gasta cota da NVIDIA; fora do CI)
 npm run lint         # biome em cada workspace
 npm run format       # biome --write
 npm run typecheck
@@ -62,4 +65,4 @@ Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfi
 
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
 - `FIREBASE_*` são opcionais: sem elas só as rotas públicas (`config: { isPublic: true }`) funcionam. A demo do desafio não pode exigir login, então rotas do assistente devem ser públicas.
-- O web lê `API_URL` em runtime (só no servidor).
+- O web lê `API_URL` e `ASSISTANT_URL` em runtime (só no servidor).

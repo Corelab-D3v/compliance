@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
 import { handoffs, interactions } from "@/infra/db/schema/index.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
@@ -66,7 +66,7 @@ export class InteractionsRepository implements IInteractionsRepository {
 			to
 				? lt(
 						interactions.createdAt,
-						sql`${`${to}T00:00:00Z`}::timestamp + interval '1 day'`,
+						new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000),
 					)
 				: undefined,
 		);

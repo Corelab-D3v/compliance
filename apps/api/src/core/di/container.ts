@@ -11,7 +11,10 @@ import { getDb } from "@/infra/db/client.js";
 import { r2Storage } from "@/infra/storage/r2.js";
 import { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
 import { DocumentsRepository } from "@/modules/documents/repositories/documents.repository.js";
-import { DocumentsService } from "@/modules/documents/services/documents.service.js";
+import {
+	DocumentsService,
+	extractPdfText,
+} from "@/modules/documents/services/documents.service.js";
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
 import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
@@ -53,6 +56,8 @@ export function setupContainer(logger: FastifyBaseLogger) {
 					})
 				: noopReindexNotifier,
 		),
+
+		pdfText: asValue(extractPdfText),
 
 		// Repositories
 		interactionsRepository: asClass(InteractionsRepository).singleton(),

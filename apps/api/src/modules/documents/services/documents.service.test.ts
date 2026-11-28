@@ -149,6 +149,7 @@ describe("DocumentsService.upload", () => {
 			documentsRepository: {} as IDocumentsRepository,
 			storage: null,
 			reindexNotifier: { reindex: vi.fn() },
+			pdfText: vi.fn(),
 		});
 		await expect(
 			s.upload({ filename: "a.md", buffer: md(V3), ip: null }),

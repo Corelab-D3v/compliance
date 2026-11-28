@@ -21,7 +21,7 @@ const CONTENT_TYPE = {
 	pdf: "application/pdf",
 } as const;
 
-async function unpdfText(buffer: Buffer) {
+export async function extractPdfText(buffer: Buffer) {
 	const { text } = await extractText(new Uint8Array(buffer), {
 		mergePages: true,
 	});
@@ -43,12 +43,12 @@ export class DocumentsService implements IDocumentsService {
 		documentsRepository: IDocumentsRepository;
 		storage: IStorage | null;
 		reindexNotifier: IReindexNotifier;
-		pdfText?: (buffer: Buffer) => Promise<string>;
+		pdfText: (buffer: Buffer) => Promise<string>;
 	}) {
 		this.repo = documentsRepository;
 		this.storage = storage;
 		this.notifier = reindexNotifier;
-		this.pdfText = pdfText ?? unpdfText;
+		this.pdfText = pdfText;
 	}
 
 	private requireStorage() {

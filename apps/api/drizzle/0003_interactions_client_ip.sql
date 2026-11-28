@@ -1,0 +1,1 @@
+ALTER TABLE "interactions" ADD COLUMN "client_ip" varchar(45);

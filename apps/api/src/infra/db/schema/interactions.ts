@@ -36,6 +36,8 @@ export const interactions = pgTable("interactions", {
 	promptVersion: varchar("prompt_version", { length: 50 }).notNull(),
 	model: varchar("model", { length: 120 }),
 	latencyMs: integer("latency_ms").notNull(),
+	/** IP de quem perguntou (repassado pelo assistente), para regras de incidente. */
+	clientIp: varchar("client_ip", { length: 45 }),
 	createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

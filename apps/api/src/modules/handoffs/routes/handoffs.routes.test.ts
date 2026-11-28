@@ -40,6 +40,7 @@ const handoff = {
 		promptVersion: "compliance-v2",
 		model: null,
 		latencyMs: 900,
+		clientIp: null,
 		createdAt: now,
 	},
 };

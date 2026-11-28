@@ -41,7 +41,12 @@ const payload = {
 	model: "nvidia/nemotron-3-ultra-550b-a55b",
 	latencyMs: 1200,
 };
-const row = { id, ...payload, createdAt: new Date("2026-11-28T12:00:00Z") };
+const row = {
+	id,
+	...payload,
+	clientIp: null,
+	createdAt: new Date("2026-11-28T12:00:00Z"),
+};
 
 describe("interactions routes", () => {
 	let fastify: FastifyInstance;
@@ -107,6 +112,31 @@ describe("interactions routes", () => {
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.statusCode).toBe(400);
+	});
+
+	it("POST aceita clientIp e rejeita IP inválido", async () => {
+		service.create.mockResolvedValue({
+			...row,
+			clientIp: "200.1.2.3",
+			handoffId: id,
+		});
+		const ok = await fastify.inject({
+			method: "POST",
+			url: "/interactions",
+			payload: { ...payload, clientIp: "200.1.2.3" },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(ok.statusCode).toBe(201);
+		expect(service.create).toHaveBeenCalledWith(
+			expect.objectContaining({ clientIp: "200.1.2.3" }),
+		);
+		const bad = await fastify.inject({
+			method: "POST",
+			url: "/interactions",
+			payload: { ...payload, clientIp: "abc" },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(bad.statusCode).toBe(400);
 	});
 
 	it("GET lista com filtro e paginação convertidos da query", async () => {

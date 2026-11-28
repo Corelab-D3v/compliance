@@ -31,6 +31,7 @@ export const InteractionSchema = z.object({
 	promptVersion: z.string(),
 	model: z.string().nullable(),
 	latencyMs: z.number().int(),
+	clientIp: z.string().nullable(),
 	createdAt: DateTimeSchema,
 });
 
@@ -44,6 +45,7 @@ export const CreateInteractionBodySchema = z.object({
 	promptVersion: z.string().min(1).max(50),
 	model: z.string().max(120).nullable().default(null),
 	latencyMs: z.number().int().min(0),
+	clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
 });
 
 export const CreatedInteractionSchema = InteractionSchema.extend({

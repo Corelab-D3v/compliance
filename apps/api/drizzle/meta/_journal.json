@@ -22,6 +22,13 @@
 			"when": 1795889474303,
 			"tag": "0002_interactions_handoffs",
 			"breakpoints": true
+		},
+		{
+			"idx": 3,
+			"version": "7",
+			"when": 1795906482526,
+			"tag": "0003_interactions_client_ip",
+			"breakpoints": true
 		}
 	]
 }

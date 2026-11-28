@@ -18,6 +18,8 @@ import { initSentry, Sentry } from "./infra/sentry.js";
 import { appModules } from "./modules/index.js";
 
 const fastify = Fastify({
+	// Atrás do proxy do Coolify: o IP real vem do X-Forwarded-For
+	trustProxy: true,
 	logger: true,
 	disableRequestLogging: env.NODE_ENV === "production",
 });

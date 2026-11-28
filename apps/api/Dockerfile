@@ -25,6 +25,8 @@ RUN npm ci --workspace @compliance/api --include-workspace-root=false --omit=dev
 COPY --from=builder /repo/apps/api/dist ./apps/api/dist
 # Migrations aplicadas pelo próprio servidor ao subir (src/infra/db/migrate.ts)
 COPY apps/api/drizzle ./apps/api/drizzle
+# Documentos do kit para a carga inicial (CORPUS_SEED_DIR=../assistant/corpus)
+COPY apps/assistant/corpus ./apps/assistant/corpus
 
 # The .env file should be provided by the deployment environment
 # or mounted as a volume for development. Do NOT copy it directly into the image.

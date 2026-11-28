@@ -1,3 +1,4 @@
+import path from "node:path";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import multipart from "@fastify/multipart";
@@ -9,7 +10,7 @@ import {
 } from "fastify-type-provider-zod";
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
-import { setupContainer } from "./core/di/container.js";
+import { container, setupContainer } from "./core/di/container.js";
 import { closeRedis } from "./infra/cache/client.js";
 import { closeDb, getDb } from "./infra/db/client.js";
 import { runMigrations } from "./infra/db/migrate.js";
@@ -17,6 +18,7 @@ import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
 import { initSentry, Sentry } from "./infra/sentry.js";
+import { seedDocuments } from "./modules/documents/services/seed.js";
 import { appModules } from "./modules/index.js";
 
 const fastify = Fastify({
@@ -57,6 +59,16 @@ async function bootstrap() {
 
 	await fastify.ready();
 	await fastify.listen({ port: env.PORT, host: "0.0.0.0" });
+
+	// Carga inicial do kit em segundo plano: falha (R2 fora, por exemplo) não derruba a API
+	seedDocuments({
+		dir: path.resolve(process.cwd(), env.CORPUS_SEED_DIR),
+		service: container.resolve("documentsService"),
+		repo: container.resolve("documentsRepository"),
+		logger: fastify.log,
+	}).catch((err) =>
+		fastify.log.error(err, "falha na carga inicial dos documentos"),
+	);
 }
 
 // Graceful Shutdown

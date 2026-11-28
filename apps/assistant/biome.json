@@ -8,11 +8,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": [
-			"**",
-			"!scripts",
-			"!eval/RESULTADOS.md"
-		]
+		"includes": ["**", "!scripts", "!eval/RESULTADOS.md"]
 	},
 	"formatter": {
 		"enabled": true,

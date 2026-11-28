@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { ApiError } from "@/lib/api-client";
 import { type AskState, askInputSchema } from "../types";
 import { askQuestion } from "./assistant.service";
@@ -17,7 +18,12 @@ export async function askAction(
   }
 
   try {
-    const data = await askQuestion(parsed.data);
+    // Primeiro IP do X-Forwarded-For: o visitante, antes dos proxies
+    const clientIp = (await headers())
+      .get("x-forwarded-for")
+      ?.split(",")[0]
+      ?.trim();
+    const data = await askQuestion(parsed.data, clientIp || undefined);
     return { status: "success", input: parsed.data, data };
   } catch (error) {
     const message =

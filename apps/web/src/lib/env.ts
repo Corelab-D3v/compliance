@@ -5,6 +5,8 @@ import { z } from "zod";
 const envSchema = z.object({
   API_URL: z.url().default("http://localhost:3000"),
   ASSISTANT_URL: z.url().default("http://localhost:3002"),
+  // Assina o repasse do IP do visitante ao assistente (x-client-ip só vale com ela)
+  INTERNAL_API_KEY: z.string().min(32).optional(),
 });
 
 export const env = envSchema.parse(process.env);

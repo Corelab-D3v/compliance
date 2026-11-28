@@ -1,7 +1,9 @@
 import type { Handoff, Interaction } from "@/infra/db/schema/index.js";
 import type {
+	AnswerAction,
 	CreateInteractionBody,
 	ListInteractionsQuery,
+	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
 
 export interface IInteractionsRepository {
@@ -15,4 +17,9 @@ export interface IInteractionsRepository {
 			Pick<ListInteractionsQuery, "action">,
 	): Promise<{ rows: Interaction[]; total: number }>;
 	findById(id: string): Promise<Interaction | null>;
+	countByAction(
+		range: StatsQuery,
+	): Promise<Partial<Record<AnswerAction, number>>>;
+	/** Estado atual da fila (sem filtro de data). */
+	countHandoffsByStatus(): Promise<Partial<Record<Handoff["status"], number>>>;
 }

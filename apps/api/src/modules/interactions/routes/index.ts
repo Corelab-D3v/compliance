@@ -10,6 +10,8 @@ import {
 	InteractionSchema,
 	ListInteractionsQuerySchema,
 	PaginatedInteractionsSchema,
+	StatsQuerySchema,
+	StatsSchema,
 } from "@/modules/interactions/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
@@ -52,6 +54,21 @@ export async function interactionsRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.list,
+	);
+
+	fastify.get(
+		"/stats",
+		{
+			schema: {
+				tags: ["Interactions"],
+				summary: "Totais por ação, taxa de abstenção e fila",
+				description:
+					"Período opcional (from/to inclusivos, AAAA-MM-DD) sobre a data da resposta. A fila é o estado atual.",
+				querystring: StatsQuerySchema,
+				response: { 200: StatsSchema },
+			},
+		},
+		controller.stats,
 	);
 
 	fastify.get(

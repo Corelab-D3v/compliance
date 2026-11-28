@@ -59,8 +59,29 @@ export const ListInteractionsQuerySchema = PaginationQuerySchema.extend({
 	action: AnswerActionSchema.optional(),
 });
 
+export const StatsQuerySchema = z.object({
+	from: z.iso.date().optional(),
+	to: z.iso.date().optional(),
+});
+
+const count = z.number().int();
+export const StatsSchema = z.object({
+	total: count,
+	byAction: z.object({
+		responder: count,
+		abster_e_encaminhar: count,
+		manter_fontes: count,
+	}),
+	/** Encaminhadas ÷ total; null quando não há interações. */
+	abstentionRate: z.number().nullable(),
+	handoffs: z.object({ pending: count, in_progress: count, resolved: count }),
+});
+
 export const PaginatedInteractionsSchema = PaginatedResponse(InteractionSchema);
 
 export type CreateInteractionBody = z.infer<typeof CreateInteractionBodySchema>;
 export type InteractionParams = z.infer<typeof InteractionParamsSchema>;
+export type StatsQuery = z.infer<typeof StatsQuerySchema>;
+export type Stats = z.infer<typeof StatsSchema>;
+export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type ListInteractionsQuery = z.infer<typeof ListInteractionsQuerySchema>;

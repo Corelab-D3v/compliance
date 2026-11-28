@@ -50,3 +50,39 @@ describe("InteractionsService.create", () => {
 		expect(repo.create).toHaveBeenNthCalledWith(2, expect.anything(), false);
 	});
 });
+
+describe("InteractionsService.stats", () => {
+	const setup = (
+		byAction: Record<string, number>,
+		byStatus: Record<string, number>,
+	) => {
+		const repo = {
+			countByAction: vi.fn().mockResolvedValue(byAction),
+			countHandoffsByStatus: vi.fn().mockResolvedValue(byStatus),
+		};
+		const service = new InteractionsService({
+			interactionsRepository: repo as unknown as IInteractionsRepository,
+		});
+		return { repo, service };
+	};
+
+	it("stats calcula a taxa e preenche zeros", async () => {
+		const { service } = setup(
+			{ responder: 3, abster_e_encaminhar: 1 },
+			{ pending: 1 },
+		);
+		expect(await service.stats({})).toEqual({
+			total: 4,
+			byAction: { responder: 3, abster_e_encaminhar: 1, manter_fontes: 0 },
+			abstentionRate: 0.25,
+			handoffs: { pending: 1, in_progress: 0, resolved: 0 },
+		});
+	});
+
+	it("stats sem interações tem taxa null", async () => {
+		const { service } = setup({}, {});
+		const res = await service.stats({});
+		expect(res.total).toBe(0);
+		expect(res.abstentionRate).toBeNull();
+	});
+});

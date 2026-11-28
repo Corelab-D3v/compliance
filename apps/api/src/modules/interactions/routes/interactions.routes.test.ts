@@ -50,7 +50,12 @@ const row = {
 
 describe("interactions routes", () => {
 	let fastify: FastifyInstance;
-	const service = { create: vi.fn(), list: vi.fn(), getById: vi.fn() };
+	const service = {
+		create: vi.fn(),
+		list: vi.fn(),
+		getById: vi.fn(),
+		stats: vi.fn(),
+	};
 
 	beforeAll(async () => {
 		container.register({
@@ -153,6 +158,28 @@ describe("interactions routes", () => {
 			page: 2,
 			limit: 5,
 		});
+	});
+
+	it("GET /interactions/stats repassa o período", async () => {
+		service.stats.mockResolvedValue({
+			total: 0,
+			byAction: { responder: 0, abster_e_encaminhar: 0, manter_fontes: 0 },
+			abstentionRate: null,
+			handoffs: { pending: 0, in_progress: 0, resolved: 0 },
+		});
+		const res = await fastify.inject({
+			url: "/interactions/stats?from=2026-11-01&to=2026-11-30",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.stats).toHaveBeenCalledWith({
+			from: "2026-11-01",
+			to: "2026-11-30",
+		});
+		expect(service.getById).not.toHaveBeenCalled();
+		const bad = await fastify.inject({
+			url: "/interactions/stats?from=01/11/2026",
+		});
+		expect(bad.statusCode).toBe(400);
 	});
 
 	it("documenta as rotas no OpenAPI", () => {

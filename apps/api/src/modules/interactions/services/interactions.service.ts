@@ -4,6 +4,7 @@ import type { IInteractionsService } from "@/modules/interactions/interfaces/int
 import type {
 	CreateInteractionBody,
 	ListInteractionsQuery,
+	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
 
 export class InteractionsService implements IInteractionsService {
@@ -41,5 +42,29 @@ export class InteractionsService implements IInteractionsService {
 		const interaction = await this.repo.findById(id);
 		if (!interaction) throw new NotFoundError("Interaction", id);
 		return interaction;
+	}
+
+	async stats(query: StatsQuery) {
+		const [byAction, byStatus] = await Promise.all([
+			this.repo.countByAction(query),
+			this.repo.countHandoffsByStatus(),
+		]);
+		const actions = {
+			responder: byAction.responder ?? 0,
+			abster_e_encaminhar: byAction.abster_e_encaminhar ?? 0,
+			manter_fontes: byAction.manter_fontes ?? 0,
+		};
+		const total =
+			actions.responder + actions.abster_e_encaminhar + actions.manter_fontes;
+		return {
+			total,
+			byAction: actions,
+			abstentionRate: total ? actions.abster_e_encaminhar / total : null,
+			handoffs: {
+				pending: byStatus.pending ?? 0,
+				in_progress: byStatus.in_progress ?? 0,
+				resolved: byStatus.resolved ?? 0,
+			},
+		};
 	}
 }

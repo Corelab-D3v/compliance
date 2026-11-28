@@ -1,10 +1,11 @@
-import { count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
 import { handoffs, interactions } from "@/infra/db/schema/index.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
 import type {
 	CreateInteractionBody,
 	ListInteractionsQuery,
+	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
 
 export class InteractionsRepository implements IInteractionsRepository {
@@ -54,5 +55,34 @@ export class InteractionsRepository implements IInteractionsRepository {
 			.where(eq(interactions.id, id))
 			.limit(1);
 		return row ?? null;
+	}
+
+	async countByAction({ from, to }: StatsQuery) {
+		// Datas inclusivas: `to` cobre o dia inteiro
+		const where = and(
+			from
+				? gte(interactions.createdAt, new Date(`${from}T00:00:00Z`))
+				: undefined,
+			to
+				? lt(
+						interactions.createdAt,
+						sql`${`${to}T00:00:00Z`}::timestamp + interval '1 day'`,
+					)
+				: undefined,
+		);
+		const rows = await this.db
+			.select({ action: interactions.action, value: count() })
+			.from(interactions)
+			.where(where)
+			.groupBy(interactions.action);
+		return Object.fromEntries(rows.map((r) => [r.action, Number(r.value)]));
+	}
+
+	async countHandoffsByStatus() {
+		const rows = await this.db
+			.select({ status: handoffs.status, value: count() })
+			.from(handoffs)
+			.groupBy(handoffs.status);
+		return Object.fromEntries(rows.map((r) => [r.status, Number(r.value)]));
 	}
 }

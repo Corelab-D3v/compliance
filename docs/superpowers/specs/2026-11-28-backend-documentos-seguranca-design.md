@@ -77,7 +77,7 @@ E deixar o backend pronto para o dashboard que o João vai construir: uma págin
 11. **A avaliação continua usando os arquivos do repositório** (`apps/assistant/corpus`), que são a base de testes publicada que o desafio exige. Assim o resultado não muda se alguém subir algo pelo site.
 12. **Os 5 documentos do kit entram como carga inicial** da API (idempotente).
 13. **Lina** só no front.
-14. **Promover para produção ao fim de cada bloco** testado em development.
+14. **Tudo vai só para development.** Produção só depois que o time validar em development e pedir (decidido depois do bloco 1).
 
 ## Achado que muda o design: IP do usuário
 
@@ -186,9 +186,9 @@ Script `apps/api/scripts/simulate-attack.ts`: dispara varredura, chaves erradas 
 
 O `npm run eval` passa a enviar, ao final, `{ promptVersion, chatModel, embedModel, topK, corpusHash, summary, report }` para `POST /evaluations` (com `API_URL` e `INTERNAL_API_KEY` do ambiente de quem roda). Sem essas variáveis, só grava o `eval/RESULTADOS.md` como hoje.
 
-## Ordem de entrega (cada bloco: testes, deploy em development, verificação real, promoção)
+## Ordem de entrega (cada bloco: testes, deploy em development, verificação real; produção só com validação do time)
 
-1. IP real (`trustProxy`, repasse pelo web), assistente gravando interações, `GET /interactions/stats`. Promover produção com `INTERNAL_API_KEY` própria.
+1. IP real (`trustProxy`, repasse pelo web), assistente gravando interações, `GET /interactions/stats`. (Feito e já em produção.)
 2. R2, documentos, carga inicial, corpus vindo da API, `/reindex`, parser aceitando PDF.
 3. Checagens de malware (formato), anexos de encaminhamento.
 4. Avaliações na API.

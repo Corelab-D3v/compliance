@@ -63,6 +63,7 @@ Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfi
 | development | `dev` | https://compliance-web-dev.apps.spacego.store | https://compliance-api-dev.apps.spacego.store |
 | production | `main` | https://compliance-web.apps.spacego.store | https://compliance-api.apps.spacego.store |
 
+- **Fluxo:** tudo vai primeiro para `dev`. Produção (`main`) só depois de validado em development e combinado com o time.
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
 - Sem login: a API é aberta. Só `POST /interactions` exige `x-internal-key` (`INTERNAL_API_KEY`), porque só o assistente grava.
 - O web lê `API_URL`, `ASSISTANT_URL` e `INTERNAL_API_KEY` em runtime (só no servidor). A mesma `INTERNAL_API_KEY` vale para web, assistente e API em cada ambiente: o web assina o repasse do IP do visitante (`x-client-ip`) e o assistente assina a gravação em `POST /interactions`.

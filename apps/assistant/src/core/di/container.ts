@@ -2,6 +2,10 @@ import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
 import { nvidiaChat, nvidiaEmbedder } from "@/infra/ai/nvidia.js";
+import {
+	apiInteractionsRecorder,
+	noopInteractionsRecorder,
+} from "@/infra/api/interactions-recorder.js";
 import type { Chunk } from "@/infra/corpus/parse.js";
 import { getQdrant } from "@/infra/vector/qdrant.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
@@ -43,6 +47,16 @@ export function setupContainer({
 		topK: asValue(env.RETRIEVAL_TOP_K),
 		collection: asValue(collection),
 		collectionBase: asValue(env.QDRANT_COLLECTION),
+
+		interactionsRecorder: asValue(
+			env.API_URL && env.INTERNAL_API_KEY
+				? apiInteractionsRecorder({
+						apiUrl: env.API_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopInteractionsRecorder,
+		),
 
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),

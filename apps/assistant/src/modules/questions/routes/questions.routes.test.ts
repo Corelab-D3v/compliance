@@ -6,7 +6,7 @@ import {
 	serializerCompiler,
 	validatorCompiler,
 } from "fastify-type-provider-zod";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { container } from "@/core/di/container.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
@@ -36,6 +36,12 @@ const webAnswerSchema = z.object({
 // Rotas e plugins reais, com IA e banco vetorial falsos no container
 describe("POST /questions", () => {
 	let fastify: FastifyInstance;
+	// Grava devagar de propósito: a resposta não pode esperar a API
+	const recorder = {
+		record: vi.fn(
+			() => new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+		),
+	};
 
 	beforeAll(async () => {
 		const { chunks } = await loadCorpus(path.resolve("corpus"));
@@ -57,7 +63,10 @@ describe("POST /questions", () => {
 			chunksRepository: asValue(chunksRepository),
 			questionsService: asValue(questionsService),
 			questionsController: asValue(
-				new QuestionsController({ questionsService }),
+				new QuestionsController({
+					questionsService,
+					interactionsRecorder: recorder,
+				}),
 			),
 		});
 
@@ -72,6 +81,28 @@ describe("POST /questions", () => {
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
+
+	it("grava a interação sem atrasar a resposta", async () => {
+		recorder.record.mockClear();
+		const started = Date.now();
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/questions",
+			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
+			remoteAddress: "10.0.0.31",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(Date.now() - started).toBeLessThan(1000);
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				question: "Qual a taxa fixa?",
+				action: "responder",
+				sources: expect.any(Array),
+				promptVersion: expect.any(String),
+				clientIp: "10.0.0.31",
+			}),
+		);
+	});
 
 	it("responde no formato que o front espera", async () => {
 		const res = await fastify.inject({

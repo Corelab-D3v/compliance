@@ -11,6 +11,15 @@ const envSchema = z.object({
 	REDIS_URL: z.string().optional(),
 	// Chave que o assistente manda em x-internal-key para gravar interações. Sem ela, a gravação responde 401.
 	INTERNAL_API_KEY: z.string().min(32).optional(),
+	// R2 (Cloudflare) para documentos e anexos. Sem os quatro, upload e download respondem 503.
+	R2_ENDPOINT: z.url().optional(),
+	R2_ACCESS_KEY_ID: z.string().optional(),
+	R2_SECRET_ACCESS_KEY: z.string().optional(),
+	R2_BUCKET: z.string().optional(),
+	// Assistente, avisado para reindexar quando os documentos mudam
+	ASSISTANT_URL: z.url().optional(),
+	// Documentos do kit carregados na primeira subida (tabela vazia)
+	CORPUS_SEED_DIR: z.string().default("../assistant/corpus"),
 	// Rate limit global
 	RATE_LIMIT_MAX: z.coerce.number().int().default(50),
 	RATE_LIMIT_WINDOW: z.string().default("1 minute"),

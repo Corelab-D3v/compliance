@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 import { ConflictError } from "@/core/errors/index.js";
 import type { Db } from "@/infra/db/client.js";
 import { documents, type NewDocumentRow } from "@/infra/db/schema/index.js";
@@ -23,7 +23,10 @@ export class DocumentsRepository implements IDocumentsRepository {
 	async createVersion(row: NewDocumentRow, write: () => Promise<void>) {
 		try {
 			return await this.db.transaction(async (tx) => {
-				// Trava as versões ativas do mesmo título: dois uploads simultâneos não encerram a mesma
+				// Serializa uploads do mesmo título, mesmo sem linha existente (título novo): o FOR UPDATE sozinho não basta
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtext(${row.title}))`,
+				);
 				const [previous] = await tx
 					.select()
 					.from(documents)

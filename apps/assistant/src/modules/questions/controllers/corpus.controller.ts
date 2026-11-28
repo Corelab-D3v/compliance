@@ -22,8 +22,8 @@ export class CorpusController {
 	reindex = async (request: FastifyRequest, reply: FastifyReply) => {
 		if (!hasInternalKey(request))
 			throw new UnauthorizedError("Invalid internal key");
-		void this.source()
-			.then((corpus) => this.service.reindex(corpus))
+		void this.service
+			.reindexFrom(this.source)
 			.then((r) => request.log.info(r, "corpus reindexado"))
 			.catch((err) => request.log.error({ err }, "falha ao reindexar"));
 		return reply.status(202).send({ status: "accepted" });

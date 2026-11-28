@@ -56,12 +56,10 @@ async function bootstrap() {
 			return;
 		}
 		try {
-			const corpus =
-				await container.resolve<() => Promise<CorpusSnapshot>>(
-					"corpusSource",
-				)();
-			const result = await service.reindex(corpus);
-			fastify.log.info({ ...result, origin: corpus.origin }, "corpus indexado");
+			const result = await service.reindexFrom(
+				container.resolve<() => Promise<CorpusSnapshot>>("corpusSource"),
+			);
+			fastify.log.info(result, "corpus indexado");
 		} catch (error) {
 			fastify.log.error({ err: error, attempt }, "falha ao indexar o corpus");
 			setTimeout(

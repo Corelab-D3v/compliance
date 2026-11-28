@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import type { ChatModel, Embedder } from "@/infra/ai/nvidia.js";
 import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
+import type { CorpusSnapshot } from "@/infra/corpus/source.js";
 import type {
 	Hit,
 	IChunksRepository,
@@ -45,6 +46,7 @@ export class QuestionsService implements IQuestionsService {
 	private ingested = false;
 	// Reindexações em fila: a última chamada define o corpus final
 	private queue: Promise<unknown> = Promise.resolve();
+	private waiting: ReturnType<IQuestionsService["reindexFrom"]> | null = null;
 
 	constructor({
 		embedder,
@@ -83,6 +85,23 @@ export class QuestionsService implements IQuestionsService {
 	 */
 	reindex(corpus: { chunks: Chunk[]; hash: string }) {
 		const run = this.queue.then(() => this.doReindex(corpus));
+		this.queue = run.catch(() => {});
+		return run;
+	}
+
+	/**
+	 * Busca o corpus dentro da fila, logo antes de indexar: uma busca lenta e antiga não termina
+	 * depois de uma nova. Chamadas que chegam enquanto outra ainda espera na fila viram uma só
+	 * (a fonte devolve o estado atual, então a busca da que espera já pega a mudança).
+	 */
+	reindexFrom(source: () => Promise<CorpusSnapshot>) {
+		if (this.waiting) return this.waiting;
+		const run = this.queue.then(async () => {
+			this.waiting = null;
+			const corpus = await source();
+			return { ...(await this.doReindex(corpus)), origin: corpus.origin };
+		});
+		this.waiting = run;
 		this.queue = run.catch(() => {});
 		return run;
 	}

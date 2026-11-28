@@ -21,6 +21,17 @@ type R2Config = {
 	presign?: typeof getSignedUrl;
 };
 
+/** RFC 6266: fallback ASCII para clientes antigos e filename* em UTF-8 para o nome com acento. */
+const contentDisposition = (filename: string) => {
+	const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "");
+	// encodeURIComponent deixa ' ( ) * passarem; em filename* o ' é separador
+	const utf8 = encodeURIComponent(filename).replace(
+		/['()*]/g,
+		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+	);
+	return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+};
+
 export function r2Storage(c: R2Config): IStorage {
 	const client = new S3Client({
 		region: "auto",
@@ -47,7 +58,7 @@ export function r2Storage(c: R2Config): IStorage {
 			const cmd = new GetObjectCommand({
 				Bucket: c.bucket,
 				Key: key,
-				ResponseContentDisposition: `attachment; filename="${filename.replaceAll('"', "")}"`,
+				ResponseContentDisposition: contentDisposition(filename),
 			});
 			return presign(client, cmd, { expiresIn: 300 });
 		},

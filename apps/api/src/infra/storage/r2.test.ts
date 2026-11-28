@@ -36,8 +36,25 @@ describe("r2Storage", () => {
 		const [, cmd, opts] = presign.mock.calls[0];
 		expect(cmd).toBeInstanceOf(GetObjectCommand);
 		expect(cmd.input.ResponseContentDisposition).toBe(
-			'attachment; filename="regulamento-v2.md"',
+			"attachment; filename=\"regulamento-v2.md\"; filename*=UTF-8''regulamento-v2.md",
 		);
 		expect(opts).toEqual({ expiresIn: 300 });
+	});
+
+	it("signedUrl com acento manda fallback ASCII e filename* em UTF-8", async () => {
+		const presign = vi.fn().mockResolvedValue("https://signed");
+		const storage = r2Storage({ ...config, presign });
+		await storage.signedUrl("documents/abc.pdf", "política-ação.pdf");
+		await storage.signedUrl("documents/abc.pdf", 'política-"ação".pdf');
+		const [first, quoted] = presign.mock.calls.map(
+			([, cmd]) => cmd.input.ResponseContentDisposition,
+		);
+		expect(first).toBe(
+			"attachment; filename=\"pol_tica-a__o.pdf\"; filename*=UTF-8''pol%C3%ADtica-a%C3%A7%C3%A3o.pdf",
+		);
+		// Aspas saem do fallback e vão codificadas no filename*
+		expect(quoted).toBe(
+			"attachment; filename=\"pol_tica-a__o.pdf\"; filename*=UTF-8''pol%C3%ADtica-%22a%C3%A7%C3%A3o%22.pdf",
+		);
 	});
 });

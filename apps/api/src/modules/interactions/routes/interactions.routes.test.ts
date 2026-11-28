@@ -69,6 +69,14 @@ describe("interactions routes", () => {
 				getById: vi.fn(),
 				update: vi.fn(),
 			}),
+			documentsController: asValue({
+				upload: vi.fn(),
+				list: vi.fn(),
+				getById: vi.fn(),
+				corpus: vi.fn(),
+				download: vi.fn(),
+				setActive: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

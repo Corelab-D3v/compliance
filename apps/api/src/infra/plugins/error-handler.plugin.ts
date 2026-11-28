@@ -22,6 +22,16 @@ export default fp(async (fastify) => {
 			});
 		}
 
+		// Erros do Fastify e de plugins com status de cliente (429 do rate limit, 413 do upload...)
+		const status = (error as { statusCode?: number }).statusCode;
+		if (status && status >= 400 && status < 500) {
+			return reply.status(status).send({
+				statusCode: status,
+				error: (error as { code?: string }).code ?? "CLIENT_ERROR",
+				message: (error as Error).message,
+			});
+		}
+
 		Sentry.captureException(error);
 		fastify.log.error(error);
 		return reply.status(500).send({

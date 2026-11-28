@@ -1,5 +1,6 @@
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import {
@@ -31,7 +32,7 @@ fastify.setSerializerCompiler(serializerCompiler);
 async function bootstrap() {
 	initSentry();
 	await runMigrations(getDb());
-	setupContainer();
+	setupContainer(fastify.log);
 	await fastify.register(cors, {
 		origin: true,
 		methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -44,6 +45,10 @@ async function bootstrap() {
 		timeWindow: env.RATE_LIMIT_WINDOW,
 	});
 
+	// Upload de documentos: um arquivo por requisição, até 10 MB (PDF); o service aplica o limite por tipo
+	await fastify.register(multipart, {
+		limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+	});
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);
 	await fastify.register(healthPlugin);

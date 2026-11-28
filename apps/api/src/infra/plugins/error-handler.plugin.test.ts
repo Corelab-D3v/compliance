@@ -23,6 +23,11 @@ describe("errorHandlerPlugin", () => {
 		fastify.get("/conflict", async () => {
 			throw new ConflictError("Email already in use");
 		});
+		fastify.get("/limited", async () => {
+			throw Object.assign(new Error("Rate limit exceeded, retry in 1 minute"), {
+				statusCode: 429,
+			});
+		});
 		fastify.get("/boom", async () => {
 			throw new Error("unexpected");
 		});
@@ -65,6 +70,15 @@ describe("errorHandlerPlugin", () => {
 		const body = res.json();
 		expect(body.error).toBe("VALIDATION_ERROR");
 		expect(body.details).toBeDefined();
+	});
+
+	it("erro do Fastify/plugin com status 4xx mantém o status (ex.: 429 do rate limit)", async () => {
+		const res = await fastify.inject({ method: "GET", url: "/limited" });
+		expect(res.statusCode).toBe(429);
+		expect(res.json()).toMatchObject({
+			statusCode: 429,
+			message: "Rate limit exceeded, retry in 1 minute",
+		});
 	});
 
 	it("transforma erro inesperado em 500 genérico", async () => {

@@ -1,9 +1,17 @@
 import { asClass, asValue, createContainer, InjectionMode } from "awilix";
+import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
+import {
+	assistantReindexNotifier,
+	noopReindexNotifier,
+} from "@/infra/assistant/reindex-notifier.js";
 import { CacheService } from "@/infra/cache/cache.service.js";
 import { getRedis } from "@/infra/cache/client.js";
 import { getDb } from "@/infra/db/client.js";
 import { r2Storage } from "@/infra/storage/r2.js";
+import { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
+import { DocumentsRepository } from "@/modules/documents/repositories/documents.repository.js";
+import { DocumentsService } from "@/modules/documents/services/documents.service.js";
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
 import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
@@ -15,7 +23,7 @@ export const container = createContainer({
 	injectionMode: InjectionMode.PROXY,
 });
 
-export function setupContainer() {
+export function setupContainer(logger: FastifyBaseLogger) {
 	container.register({
 		// Infra
 		db: asValue(getDb()),
@@ -36,16 +44,29 @@ export function setupContainer() {
 				: null,
 		),
 
+		reindexNotifier: asValue(
+			env.ASSISTANT_URL && env.INTERNAL_API_KEY
+				? assistantReindexNotifier({
+						assistantUrl: env.ASSISTANT_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopReindexNotifier,
+		),
+
 		// Repositories
 		interactionsRepository: asClass(InteractionsRepository).singleton(),
+		documentsRepository: asClass(DocumentsRepository).singleton(),
 		handoffsRepository: asClass(HandoffsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
+		documentsService: asClass(DocumentsService).singleton(),
 		handoffsService: asClass(HandoffsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
+		documentsController: asClass(DocumentsController).singleton(),
 		handoffsController: asClass(HandoffsController).singleton(),
 	});
 

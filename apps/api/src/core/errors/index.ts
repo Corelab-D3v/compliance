@@ -36,3 +36,9 @@ export class ForbiddenError extends AppError {
 		super(message, 403, "FORBIDDEN");
 	}
 }
+
+export class UnprocessableError extends AppError {
+	constructor(message: string) {
+		super(message, 422, "UNPROCESSABLE");
+	}
+}

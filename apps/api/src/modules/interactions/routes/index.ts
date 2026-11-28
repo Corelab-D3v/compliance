@@ -13,7 +13,7 @@ import {
 } from "@/modules/interactions/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Leituras públicas: o edital proíbe login na demo e a banca precisa ver o registro.
+// Sem login: a API é aberta (decisão do projeto). Só a gravação exige a chave interna.
 export async function interactionsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<InteractionsController>(
@@ -24,7 +24,7 @@ export async function interactionsRoutes(app: FastifyInstance) {
 		"/",
 		{
 			// Só o assistente grava (x-internal-key). Todo tráfego vem do IP dele, então sem rate limit por IP.
-			config: { isPublic: true, rateLimit: false },
+			config: { rateLimit: false },
 			preHandler: requireInternalKey,
 			schema: {
 				tags: ["Interactions"],
@@ -44,7 +44,6 @@ export async function interactionsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"/",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Interactions"],
 				summary: "Lista respostas registradas (mais recentes primeiro)",
@@ -58,7 +57,6 @@ export async function interactionsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"/:id",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Interactions"],
 				summary: "Detalhe de uma resposta registrada",

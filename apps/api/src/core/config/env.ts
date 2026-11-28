@@ -9,10 +9,6 @@ const envSchema = z.object({
 	DATABASE_URL: z.string().min(1),
 	SENTRY_DSN: z.string().optional(),
 	REDIS_URL: z.string().optional(),
-	// Firebase Admin (auth). Opcionais: sem elas, só as rotas públicas funcionam (a demo do desafio não tem login)
-	FIREBASE_PROJECT_ID: z.string().optional(),
-	FIREBASE_CLIENT_EMAIL: z.string().optional(),
-	FIREBASE_PRIVATE_KEY: z.string().optional(),
 	// Chave que o assistente manda em x-internal-key para gravar interações. Sem ela, a gravação responde 401.
 	INTERNAL_API_KEY: z.string().min(32).optional(),
 	// Rate limit global

@@ -12,7 +12,6 @@ import { closeRedis } from "./infra/cache/client.js";
 import { closeDb, getDb } from "./infra/db/client.js";
 import { runMigrations } from "./infra/db/migrate.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
-import firebaseAuthPlugin from "./infra/plugins/firebase-auth.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
 import { initSentry, Sentry } from "./infra/sentry.js";
@@ -46,7 +45,6 @@ async function bootstrap() {
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);
 	await fastify.register(healthPlugin);
-	await fastify.register(firebaseAuthPlugin);
 
 	await fastify.register(appModules);
 

@@ -1,6 +1,6 @@
 # API Boilerplate
 
-Fastify 5 + TypeScript + Drizzle ORM + Firebase Auth
+Fastify 5 + TypeScript + Drizzle ORM + Zod. Sem login: a API é aberta.
 
 ## Stack
 
@@ -8,7 +8,6 @@ Fastify 5 + TypeScript + Drizzle ORM + Firebase Auth
 - **Framework**: Fastify 5
 - **ORM**: Drizzle ORM + PostgreSQL
 - **Cache**: Redis (opcional) via ioredis
-- **Auth**: Firebase Admin (JWT)
 - **Validation**: Zod (fastify-type-provider-zod)
 - **DI**: awilix
 - **Docs**: Swagger + Scalar UI (`/docs`)
@@ -20,7 +19,7 @@ Fastify 5 + TypeScript + Drizzle ORM + Firebase Auth
 
 ```bash
 cp .env.example .env
-# Preencha as variáveis de ambiente (DATABASE_URL é obrigatória; FIREBASE_* são opcionais)
+# Preencha as variáveis de ambiente (DATABASE_URL é obrigatória)
 
 docker compose up -d      # Postgres + Redis locais
 npm install
@@ -59,7 +58,7 @@ src/
 │   ├── db/             # cliente Drizzle + schema
 │   ├── cache/          # cliente Redis + CacheService
 │   ├── sentry.ts       # init do Sentry
-│   └── plugins/        # error-handler, firebase-auth, health, swagger
+│   └── plugins/        # error-handler, health, swagger, internal-key
 └── modules/
     ├── interactions/   # registro de cada resposta do assistente
     └── handoffs/       # fila de dúvidas encaminhadas a um humano
@@ -95,11 +94,10 @@ npm run generate:module products
 Depois, adicione a tabela Drizzle em `src/infra/db/schema/` e implemente as queries
 do repositório (os métodos vêm como stub).
 
-## Auth
+## Acesso
 
-Toda rota exige `Authorization: Bearer <firebase-token>`.
-
-Para rotas públicas, use `config: { isPublic: true }`.
+Não há login: todas as rotas são abertas. A única exceção é `POST /interactions`, que só o assistente chama:
+ele manda o header `x-internal-key` com o valor de `INTERNAL_API_KEY` (preHandler `requireInternalKey`).
 
 ## Cache
 

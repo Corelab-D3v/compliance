@@ -11,9 +11,6 @@ export default defineConfig({
 		env: {
 			NODE_ENV: "test",
 			DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
-			FIREBASE_PROJECT_ID: "test-project",
-			FIREBASE_CLIENT_EMAIL: "test@test.iam.gserviceaccount.com",
-			FIREBASE_PRIVATE_KEY: "test-key",
 			INTERNAL_API_KEY: "test-internal-key-0123456789abcdef",
 		},
 		exclude: ["**/node_modules/**", "**/dist/**", "**/e2e/**"],

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Fastify 5 + TypeScript (ESM) · Drizzle ORM + PostgreSQL · Firebase Admin (JWT auth, optional) · Zod validation (`fastify-type-provider-zod`) · awilix DI · Biome · Vitest.
+Fastify 5 + TypeScript (ESM) · Drizzle ORM + PostgreSQL · No auth (open API) · Zod validation (`fastify-type-provider-zod`) · awilix DI · Biome · Vitest.
 
 Note: ESM is enforced (`"type": "module"`). Every import **must** use the `.js` extension even when importing `.ts` files (e.g. `import { x } from "@/core/errors/index.js"`).
 
@@ -60,9 +60,9 @@ schemas → repositories → services → controllers → routes
 
 ### Request lifecycle / plugins
 
-`src/server.ts` sets the Zod `validatorCompiler`/`serializerCompiler` on the root instance, then registers, in order: cors, helmet, rate-limit, swagger, error-handler, health, firebase-auth, then `appModules`. Plugins live in `src/infra/plugins/` and use `fastify-plugin` (`fp`) to escape encapsulation. The process also installs `uncaughtException`/`unhandledRejection` handlers that report to Sentry and exit.
+`src/server.ts` sets the Zod `validatorCompiler`/`serializerCompiler` on the root instance, then registers, in order: cors, helmet, rate-limit, swagger, error-handler, health, then `appModules`. Plugins live in `src/infra/plugins/` and use `fastify-plugin` (`fp`) to escape encapsulation. The process also installs `uncaughtException`/`unhandledRejection` handlers that report to Sentry and exit.
 
-- **firebase-auth.plugin.ts** — `onRequest` hook on every route. Verifies the `Bearer` Firebase token and populates `request.authUser` from the token claims (`uid`, `email`, `name`; there is no users table yet). Without `FIREBASE_*` every non-public route answers 401, and the challenge demo cannot require login, so routes the demo uses must set `isPublic`. Opt out per-route via `config: { isPublic: true }` (skip auth entirely). `/docs` and `/openapi.json` are always public.
+- **No login.** The project decided the API is open (the challenge demo cannot require login), so routes need no auth config. The only exception is `POST /interactions`, written only by the assistant: `preHandler: requireInternalKey` (`infra/plugins/internal-key.ts`) checks `x-internal-key` against `INTERNAL_API_KEY` in constant time. Reuse it for any other service-to-service write.
 - **error-handler.plugin.ts** — central error handler. `AppError` subclasses → their `statusCode`/`code`; Zod validation errors (`hasZodFastifySchemaValidationErrors`) → 400 `VALIDATION_ERROR`; everything else → 500 (and `Sentry.captureException`).
 - **health.plugin.ts** — public `GET /health` (liveness) and `GET /ready` (readiness: pings DB + Redis, returns 503 if a required dep is down).
 - **rate-limit** (`@fastify/rate-limit`) — global, configured via `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW`.
@@ -87,7 +87,7 @@ Use the typed errors in `src/core/errors/index.ts` (`AppError`, `NotFoundError`,
 
 ### Config
 
-`src/core/config/env.ts` validates `process.env` against a Zod schema at startup and **exits the process** on missing/invalid vars. `FIREBASE_*` are optional: without them protected routes answer 401 and only `isPublic` routes work. Add new env vars to this schema and consume `env` rather than reading `process.env` directly elsewhere. Numeric vars use `z.coerce.number()` (see `PORT`, `RATE_LIMIT_MAX`). Tests inject dummy values via `test.env` in `vitest.config.ts`, so any module importing `env.ts` works under Vitest.
+`src/core/config/env.ts` validates `process.env` against a Zod schema at startup and **exits the process** on missing/invalid vars. Add new env vars to this schema and consume `env` rather than reading `process.env` directly elsewhere. Numeric vars use `z.coerce.number()` (see `PORT`, `RATE_LIMIT_MAX`). Tests inject dummy values via `test.env` in `vitest.config.ts`, so any module importing `env.ts` works under Vitest.
 
 ## Routes (domain of the compliance challenge)
 
@@ -102,7 +102,7 @@ Interactive docs at `/docs` (OpenAPI generated from the Zod schemas).
 | `GET /handoffs/:id`                   | analyst UI                   | public                                | One handoff.                                                                                                     |
 | `PATCH /handoffs/:id`                 | analyst UI                   | public                                | `{ status, resolution }`; `resolved` requires `resolution` and sets `resolvedAt`.                                |
 
-Public on purpose: the edital forbids login on the demo. `PATCH /handoffs/:id` being public is a known shortcut until there is an analyst login.
+Open on purpose: the project has no login. Anyone with the URL can update a handoff; fine for the fictional demo.
 
 Vocabulary shared with the assistant and the web: `action` ∈ `responder | abster_e_encaminhar | manter_fontes`; `sources: [{ document, version, item, excerpt }]`. Change it in all three apps together.
 

@@ -64,5 +64,5 @@ Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfi
 | production | `main` | https://compliance-web.apps.spacego.store | https://compliance-api.apps.spacego.store |
 
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
-- `FIREBASE_*` são opcionais: sem elas só as rotas públicas (`config: { isPublic: true }`) funcionam. A demo do desafio não pode exigir login, então rotas do assistente devem ser públicas.
+- Sem login: a API é aberta. Só `POST /interactions` exige `x-internal-key` (`INTERNAL_API_KEY`), porque só o assistente grava.
 - O web lê `API_URL` e `ASSISTANT_URL` em runtime (só no servidor).

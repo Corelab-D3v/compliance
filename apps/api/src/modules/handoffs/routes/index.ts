@@ -11,8 +11,7 @@ import {
 } from "@/modules/handoffs/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Públicas de propósito: o edital proíbe login na demo e a banca precisa testar o lado da pessoa de compliance.
-// shortcut: qualquer um pode atualizar um handoff; quando houver login de analista, tirar o isPublic.
+// Sem login: a API é aberta (decisão do projeto) e a banca testa o lado da pessoa de compliance sem cadastro.
 export async function handoffsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller =
@@ -21,7 +20,6 @@ export async function handoffsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"/",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Handoffs"],
 				summary:
@@ -36,7 +34,6 @@ export async function handoffsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"/:id",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Handoffs"],
 				summary: "Detalhe de uma dúvida encaminhada",
@@ -50,7 +47,6 @@ export async function handoffsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Handoffs"],
 				summary: "Atualiza o atendimento (status e resposta dada)",

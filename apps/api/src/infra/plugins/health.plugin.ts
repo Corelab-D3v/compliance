@@ -12,7 +12,6 @@ export default fp(async (fastify) => {
 	fastify.get(
 		"/health",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Health"],
 				summary: "Liveness probe",
@@ -24,7 +23,6 @@ export default fp(async (fastify) => {
 	fastify.get(
 		"/ready",
 		{
-			config: { isPublic: true },
 			schema: {
 				tags: ["Health"],
 				summary: "Readiness probe",

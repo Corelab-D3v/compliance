@@ -8,7 +8,8 @@ Responde dúvidas sobre as regras da estrutura **fictícia** usando só os docum
 2. **Busca:** a pergunta vira embedding e o Qdrant devolve os `RETRIEVAL_TOP_K` trechos **vigentes na data de referência** (filtro no banco, não no prompt). É isso que faz a v2 do regulamento valer depois de 01/10/2026 e a v1 antes.
 3. **Resposta:** `nvidia/nemotron-3-ultra-550b-a55b` recebe os trechos rotulados e a pergunta como dado, e devolve JSON com ação, texto e citações.
 4. **Garantias no código** (`src/modules/questions/services/questions.service.ts`): resposta sem citação, citação de trecho que não foi enviado, JSON fora do formato ou qualquer falha da IA viram `abster_e_encaminhar` ("vou chamar alguém"), nunca um erro 500.
-5. **Registro:** cada resposta é logada com data de referência, ação, motivo, fontes, modelo, versão do prompt e tempo.
+5. **Registro:** cada resposta é logada e gravada na API (`POST /interactions`, com `x-internal-key`), sem fazer o usuário esperar e desistindo em 3 s. Sem `API_URL` ou `INTERNAL_API_KEY`, só o log.
+6. **IP de quem pergunta:** `trustProxy` ligado. Pelo site, toda pergunta chega do servidor do Next, que repassa o IP do visitante em `x-client-ip`; esse header só vale com a `x-internal-key` correta (`infra/http/client-ip.ts`). O limite de perguntas por minuto conta por esse IP.
 
 ## Estrutura
 

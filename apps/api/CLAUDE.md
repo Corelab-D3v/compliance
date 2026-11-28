@@ -93,20 +93,23 @@ Use the typed errors in `src/core/errors/index.ts` (`AppError`, `NotFoundError`,
 
 Interactive docs at `/docs` (OpenAPI generated from the Zod schemas).
 
-| Route                                 | Who calls                    | Access                                | What it does                                                                                                     |
-| ------------------------------------- | ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `POST /interactions`                  | assistant (`apps/assistant`) | `x-internal-key` = `INTERNAL_API_KEY` | Records one answer with its sources. If `action = abster_e_encaminhar`, opens a handoff in the same transaction. |
-| `GET /interactions?action&page&limit` | web, judges                  | public                                | Answer log, newest first.                                                                                        |
-| `GET /interactions/:id`               | web, judges                  | public                                | One answer.                                                                                                      |
-| `GET /handoffs?status&page&limit`     | compliance analyst UI        | public                                | Queue of questions sent to a human, oldest first, with the original interaction.                                 |
-| `GET /handoffs/:id`                   | analyst UI                   | public                                | One handoff.                                                                                                     |
-| `PATCH /handoffs/:id`                 | analyst UI                   | public                                | `{ status, resolution }`; `resolved` requires `resolution` and sets `resolvedAt`.                                |
+| Route                                 | Who calls                    | Access                                | What it does                                                                                                                                |
+| ------------------------------------- | ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /interactions`                  | assistant (`apps/assistant`) | `x-internal-key` = `INTERNAL_API_KEY` | Records one answer with its sources and the asker's `clientIp`. If `action = abster_e_encaminhar`, opens a handoff in the same transaction. |
+| `GET /interactions?action&page&limit` | web, judges                  | public                                | Answer log, newest first.                                                                                                                   |
+| `GET /interactions/stats?from&to`     | dashboard                    | public                                | Totals per action, abstention rate (null with no data) and the current handoff queue by status.                                             |
+| `GET /interactions/:id`               | web, judges                  | public                                | One answer.                                                                                                                                 |
+| `GET /handoffs?status&page&limit`     | compliance analyst UI        | public                                | Queue of questions sent to a human, oldest first, with the original interaction.                                                            |
+| `GET /handoffs/:id`                   | analyst UI                   | public                                | One handoff.                                                                                                                                |
+| `PATCH /handoffs/:id`                 | analyst UI                   | public                                | `{ status, resolution }`; `resolved` requires `resolution` and sets `resolvedAt`.                                                           |
 
 Open on purpose: the project has no login. Anyone with the URL can update a handoff; fine for the fictional demo.
 
 Vocabulary shared with the assistant and the web: `action` ∈ `responder | abster_e_encaminhar | manter_fontes`; `sources: [{ document, version, item, excerpt }]`. Change it in all three apps together.
 
-Backlog (not built yet): `GET /interactions/stats` (answer/abstention rates for a dashboard), suggesting an FAQ entry from a resolved handoff, AI triage of the logs (hard tier), and wiring the assistant to call `POST /interactions`.
+`trustProxy` is on (behind the Coolify proxy), so `request.ip` is the real client.
+
+Next (see `docs/superpowers/specs/2026-11-28-backend-documentos-seguranca-design.md`): documents in R2, handoff attachments, evaluations, security events and AI-written incidents.
 
 ## Adding a module
 

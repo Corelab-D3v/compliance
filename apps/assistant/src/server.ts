@@ -11,6 +11,7 @@ import {
 import { env } from "./core/config/env.js";
 import { setupContainer } from "./core/di/container.js";
 import { loadCorpus } from "./infra/corpus/parse.js";
+import { clientIp } from "./infra/http/client-ip.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
@@ -18,6 +19,8 @@ import { appModules } from "./modules/index.js";
 import type { IQuestionsService } from "./modules/questions/interfaces/questions.service.interface.js";
 
 const fastify = Fastify({
+	// Atrás do proxy do Coolify: o IP real vem do X-Forwarded-For
+	trustProxy: true,
 	logger: true,
 	disableRequestLogging: env.NODE_ENV === "production",
 });
@@ -46,6 +49,7 @@ async function bootstrap() {
 	await fastify.register(rateLimit, {
 		max: env.RATE_LIMIT_MAX,
 		timeWindow: "1 minute",
+		keyGenerator: clientIp,
 	});
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);

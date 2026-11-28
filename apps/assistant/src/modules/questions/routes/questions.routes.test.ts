@@ -112,6 +112,24 @@ describe("POST /questions", () => {
 		expect(codes.at(-1)).toBe(429);
 	});
 
+	it("limite conta por usuário repassado pelo site", async () => {
+		const ask = (ip: string) =>
+			fastify.inject({
+				method: "POST",
+				url: "/questions",
+				payload: { question: "Qual a taxa fixa?" },
+				remoteAddress: "10.0.0.20",
+				headers: {
+					"x-internal-key": "test-internal-key-0123456789abcdef",
+					"x-client-ip": ip,
+				},
+			});
+		const codes = [];
+		for (let i = 0; i < 4; i++) codes.push((await ask("200.1.2.3")).statusCode);
+		expect(codes.at(-1)).toBe(429);
+		expect((await ask("200.9.9.9")).statusCode).toBe(200);
+	});
+
 	it("health, ready e documentação", async () => {
 		expect((await fastify.inject({ url: "/health" })).statusCode).toBe(200);
 		expect((await fastify.inject({ url: "/ready" })).json().checks.corpus).toBe(

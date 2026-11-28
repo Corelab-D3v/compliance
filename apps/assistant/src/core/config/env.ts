@@ -19,6 +19,9 @@ const envSchema = z.object({
 	// Cada pergunta gasta cota da NVIDIA: limite por IP só nesta rota
 	ASK_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
 	RATE_LIMIT_MAX: z.coerce.number().int().default(100),
+	// Chave compartilhada com o site e a API: valida x-client-ip e assina a gravação das interações
+	INTERNAL_API_KEY: z.string().min(32).optional(),
+	API_URL: z.url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

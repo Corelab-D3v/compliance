@@ -16,25 +16,43 @@ const cosine = (a: number[], b: number[]) => {
 	return dot / (Math.sqrt(na) * Math.sqrt(nb) || 1);
 };
 
+type Point = { chunk: Chunk; vector: number[] };
+
 /**
  * Mesma regra de vigência do Qdrant, em memória: testes e `npm run eval` sem Qdrant.
  * shortcut: busca linear, serve só para corpus pequeno.
  */
 export class MemoryChunksRepository implements IChunksRepository {
-	private points: { chunk: Chunk; vector: number[] }[] = [];
+	private store = new Map<string, Point[]>();
+	private active: string | null = null;
 
-	async isReady() {
-		return this.points.length > 0;
+	collections() {
+		return [...this.store.keys()];
 	}
 
-	async create() {
-		this.points = [];
+	async isReady(collection: string) {
+		return (this.store.get(collection)?.length ?? 0) > 0;
 	}
 
-	async upsert(chunks: Chunk[], vectors: number[][]) {
+	async create(collection: string) {
+		this.store.set(collection, []);
+	}
+
+	async upsert(collection: string, chunks: Chunk[], vectors: number[][]) {
+		const points = this.store.get(collection) ?? [];
 		chunks.forEach((chunk, i) => {
-			this.points.push({ chunk, vector: vectors[i] });
+			points.push({ chunk, vector: vectors[i] });
 		});
+		this.store.set(collection, points);
+	}
+
+	use(collection: string) {
+		this.active = collection;
+	}
+
+	async prune(keep: string) {
+		for (const name of this.store.keys())
+			if (name !== keep) this.store.delete(name);
 	}
 
 	async search(
@@ -42,7 +60,7 @@ export class MemoryChunksRepository implements IChunksRepository {
 		referenceDate: number,
 		k: number,
 	): Promise<Hit[]> {
-		return this.points
+		return (this.store.get(this.active ?? "") ?? [])
 			.filter(
 				(p) =>
 					p.chunk.validFrom <= referenceDate &&

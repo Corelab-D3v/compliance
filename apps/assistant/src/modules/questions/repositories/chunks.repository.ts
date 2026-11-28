@@ -5,48 +5,37 @@ import type {
 	IChunksRepository,
 } from "@/modules/questions/interfaces/chunks.repository.interface.js";
 
-/** Consultas ao Qdrant. A coleção é versionada (base + hash do corpus e do modelo). */
+/** Consultas ao Qdrant. Coleções versionadas: `<base>_<hash do corpus e do modelo>`. */
 export class ChunksRepository implements IChunksRepository {
 	private qdrant: QdrantClient;
-	private collection: string;
 	private base: string;
+	private active: string | null = null;
+
 	constructor({
 		qdrant,
-		collection,
 		collectionBase,
-	}: {
-		qdrant: QdrantClient;
-		collection: string;
-		collectionBase: string;
-	}) {
+	}: { qdrant: QdrantClient; collectionBase: string }) {
 		this.qdrant = qdrant;
-		this.collection = collection;
 		this.base = collectionBase;
 	}
 
-	async isReady() {
-		const { exists } = await this.qdrant.collectionExists(this.collection);
+	async isReady(collection: string) {
+		const { exists } = await this.qdrant.collectionExists(collection);
 		if (!exists) return false;
-		const { points_count } = await this.qdrant.getCollection(this.collection);
+		const { points_count } = await this.qdrant.getCollection(collection);
 		return (points_count ?? 0) > 0;
 	}
 
-	async create(size: number) {
-		if ((await this.qdrant.collectionExists(this.collection)).exists)
-			await this.qdrant.deleteCollection(this.collection);
-		await this.qdrant.createCollection(this.collection, {
+	async create(collection: string, size: number) {
+		if ((await this.qdrant.collectionExists(collection)).exists)
+			await this.qdrant.deleteCollection(collection);
+		await this.qdrant.createCollection(collection, {
 			vectors: { size, distance: "Cosine" },
 		});
-		// Remove versões antigas do mesmo corpus
-		const { collections } = await this.qdrant.getCollections();
-		for (const c of collections) {
-			if (c.name.startsWith(`${this.base}_`) && c.name !== this.collection)
-				await this.qdrant.deleteCollection(c.name);
-		}
 	}
 
-	async upsert(chunks: Chunk[], vectors: number[][]) {
-		await this.qdrant.upsert(this.collection, {
+	async upsert(collection: string, chunks: Chunk[], vectors: number[][]) {
+		await this.qdrant.upsert(collection, {
 			wait: true,
 			points: chunks.map((chunk, i) => ({
 				id: chunk.id,
@@ -56,12 +45,24 @@ export class ChunksRepository implements IChunksRepository {
 		});
 	}
 
+	use(collection: string) {
+		this.active = collection;
+	}
+
+	async prune(keep: string) {
+		const { collections } = await this.qdrant.getCollections();
+		for (const c of collections)
+			if (c.name.startsWith(`${this.base}_`) && c.name !== keep)
+				await this.qdrant.deleteCollection(c.name);
+	}
+
 	async search(
 		vector: number[],
 		referenceDate: number,
 		k: number,
 	): Promise<Hit[]> {
-		const { points } = await this.qdrant.query(this.collection, {
+		if (!this.active) return [];
+		const { points } = await this.qdrant.query(this.active, {
 			query: vector,
 			limit: k,
 			with_payload: true,
@@ -80,7 +81,7 @@ export class ChunksRepository implements IChunksRepository {
 
 	async ping() {
 		try {
-			await this.qdrant.collectionExists(this.collection);
+			await this.qdrant.getCollections();
 			return true;
 		} catch {
 			return false;

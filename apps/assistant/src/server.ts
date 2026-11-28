@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import path from "node:path";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -11,7 +9,7 @@ import {
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { setupContainer } from "./core/di/container.js";
-import { loadCorpus } from "./infra/corpus/parse.js";
+import type { CorpusSnapshot } from "./infra/corpus/source.js";
 import { clientIp } from "./infra/http/client-ip.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
@@ -30,19 +28,7 @@ fastify.setValidatorCompiler(validatorCompiler);
 fastify.setSerializerCompiler(serializerCompiler);
 
 async function bootstrap() {
-	// Só corpus/ é indexado; eval/ (gabarito e cópia adversarial) fica fora
-	const corpus = await loadCorpus(path.resolve(process.cwd(), "corpus"));
-	// Coleção versionada: outro texto no corpus ou outro modelo de embedding = outra coleção
-	const version = createHash("sha256")
-		.update(corpus.hash)
-		.update(env.AI_EMBED_MODEL)
-		.digest("hex")
-		.slice(0, 12);
-	const container = setupContainer({
-		logger: fastify.log,
-		corpusChunks: corpus.chunks,
-		collection: `${env.QDRANT_COLLECTION}_${version}`,
-	});
+	const container = setupContainer({ logger: fastify.log });
 
 	await fastify.register(cors, { origin: true, methods: ["GET", "POST"] });
 	await fastify.register(helmet, { contentSecurityPolicy: false });
@@ -70,8 +56,12 @@ async function bootstrap() {
 			return;
 		}
 		try {
-			const result = await service.ingest();
-			fastify.log.info({ ...result, version }, "corpus indexado");
+			const corpus =
+				await container.resolve<() => Promise<CorpusSnapshot>>(
+					"corpusSource",
+				)();
+			const result = await service.reindex(corpus);
+			fastify.log.info({ ...result, origin: corpus.origin }, "corpus indexado");
 		} catch (error) {
 			fastify.log.error({ err: error, attempt }, "falha ao indexar o corpus");
 			setTimeout(

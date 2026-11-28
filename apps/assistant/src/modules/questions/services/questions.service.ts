@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import type { ChatModel, Embedder } from "@/infra/ai/nvidia.js";
 import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
@@ -38,31 +39,33 @@ export class QuestionsService implements IQuestionsService {
 	private embedder: Embedder | null;
 	private chat: ChatModel | null;
 	private repo: IChunksRepository;
-	private chunks: Chunk[];
 	private topK: number;
+	private base: string;
 	private log: FastifyBaseLogger;
 	private ingested = false;
+	// Reindexações em fila: a última chamada define o corpus final
+	private queue: Promise<unknown> = Promise.resolve();
 
 	constructor({
 		embedder,
 		chat,
 		chunksRepository,
-		corpusChunks,
 		topK,
+		collectionBase,
 		logger,
 	}: {
 		embedder: Embedder | null;
 		chat: ChatModel | null;
 		chunksRepository: IChunksRepository;
-		corpusChunks: Chunk[];
 		topK: number;
+		collectionBase: string;
 		logger: FastifyBaseLogger;
 	}) {
 		this.embedder = embedder;
 		this.chat = chat;
 		this.repo = chunksRepository;
-		this.chunks = corpusChunks;
 		this.topK = topK;
+		this.base = collectionBase;
 		this.log = logger;
 	}
 
@@ -74,20 +77,38 @@ export class QuestionsService implements IQuestionsService {
 		return this.ingested;
 	}
 
-	async ingest() {
-		if (!this.embedder)
-			throw new Error("NVIDIA_API_KEY ausente: sem embeddings");
-		const created = !(await this.repo.isReady());
+	/**
+	 * Indexa o corpus numa coleção própria (hash do corpus + modelo de embedding) e só depois troca
+	 * a coleção das buscas: perguntas durante a indexação seguem respondidas pelo corpus anterior.
+	 */
+	reindex(corpus: { chunks: Chunk[]; hash: string }) {
+		const run = this.queue.then(() => this.doReindex(corpus));
+		this.queue = run.catch(() => {});
+		return run;
+	}
+
+	private async doReindex({ chunks, hash }: { chunks: Chunk[]; hash: string }) {
+		const embedder = this.embedder;
+		if (!embedder) throw new Error("NVIDIA_API_KEY ausente: sem embeddings");
+		const version = createHash("sha256")
+			.update(hash)
+			.update(embedder.model)
+			.digest("hex")
+			.slice(0, 12);
+		const collection = `${this.base}_${version}`;
+		const created = !(await this.repo.isReady(collection));
 		if (created) {
-			const vectors = await this.embedder.embed(
-				this.chunks.map((c) => c.text),
+			const vectors = await embedder.embed(
+				chunks.map((c) => c.text),
 				"passage",
 			);
-			await this.repo.create(vectors[0].length);
-			await this.repo.upsert(this.chunks, vectors);
+			await this.repo.create(collection, vectors[0].length);
+			await this.repo.upsert(collection, chunks, vectors);
 		}
+		this.repo.use(collection);
+		await this.repo.prune(collection);
 		this.ingested = true;
-		return { created, chunks: this.chunks.length };
+		return { created, chunks: chunks.length, collection };
 	}
 
 	async ask({

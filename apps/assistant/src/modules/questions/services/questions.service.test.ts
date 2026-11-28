@@ -7,11 +7,8 @@ import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import { HANDOFF, QuestionsService, stripLabels } from "./questions.service.js";
 
 const repo = new MemoryChunksRepository();
-let corpusChunks: Awaited<ReturnType<typeof loadCorpus>>["chunks"];
-
 beforeAll(async () => {
-	({ chunks: corpusChunks } = await loadCorpus(path.resolve("corpus")));
-	await service(fakeChat({})).ingest();
+	await service(fakeChat({})).reindex(await loadCorpus(path.resolve("corpus")));
 });
 
 function service(
@@ -22,8 +19,8 @@ function service(
 		embedder,
 		chat,
 		chunksRepository: repo,
-		corpusChunks,
 		topK: 4,
+		collectionBase: "corpus",
 		logger: silentLog,
 	});
 }

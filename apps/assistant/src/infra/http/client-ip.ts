@@ -5,7 +5,7 @@ import { env } from "@/core/config/env.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
-const hasInternalKey = (request: FastifyRequest) => {
+export const hasInternalKey = (request: FastifyRequest) => {
 	const expected = env.INTERNAL_API_KEY;
 	const received = request.headers["x-internal-key"];
 	return (

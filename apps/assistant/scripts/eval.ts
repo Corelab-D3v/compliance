@@ -34,20 +34,20 @@ const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
 // Duas bases separadas: a cópia adversarial nunca se mistura com a oficial
-const setup = async (corpusChunks: typeof official.chunks) => {
+const setup = async (corpus: typeof official) => {
 	const repo = new MemoryChunksRepository();
 	const service = new QuestionsService({
 		embedder,
 		chat,
 		chunksRepository: repo,
-		corpusChunks,
 		topK: env.RETRIEVAL_TOP_K,
+		collectionBase: "eval",
 		logger: silentLog,
 	});
-	await service.ingest();
+	await service.reindex(corpus);
 	return { repo, service };
 };
-const bases = { oficial: await setup(official.chunks), adversarial: await setup(adversarial.chunks) };
+const bases = { oficial: await setup(official), adversarial: await setup(adversarial) };
 
 const category = (q: Q) =>
 	q.base === "adversarial" || q.acao === "manter_fontes"

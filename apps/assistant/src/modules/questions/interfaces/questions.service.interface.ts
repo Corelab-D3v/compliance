@@ -1,3 +1,4 @@
+import type { Chunk } from "@/infra/corpus/parse.js";
 import type { Answer, AskBody } from "@/modules/questions/schemas/index.js";
 
 export type AnswerWithReason = Answer & {
@@ -8,8 +9,11 @@ export type AnswerWithReason = Answer & {
 
 export interface IQuestionsService {
 	ask(body: AskBody): Promise<AnswerWithReason>;
-	/** Indexa o corpus se esta versão ainda não estiver no banco vetorial. */
-	ingest(): Promise<{ created: boolean; chunks: number }>;
+	/** Indexa esta versão do corpus (se ainda não estiver) e passa a responder com ela. */
+	reindex(corpus: {
+		chunks: Chunk[];
+		hash: string;
+	}): Promise<{ created: boolean; chunks: number; collection: string }>;
 	isIngested(): boolean;
 	readonly model: string | null;
 }

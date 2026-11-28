@@ -13,6 +13,7 @@ import { loadCorpus } from "@/infra/corpus/parse.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import healthPlugin from "@/infra/plugins/health.plugin.js";
 import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
+import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
@@ -44,7 +45,7 @@ describe("POST /questions", () => {
 	};
 
 	beforeAll(async () => {
-		const { chunks } = await loadCorpus(path.resolve("corpus"));
+		const corpus = await loadCorpus(path.resolve("corpus"));
 		const chunksRepository = new MemoryChunksRepository();
 		const questionsService = new QuestionsService({
 			embedder: fakeEmbedder,
@@ -54,11 +55,11 @@ describe("POST /questions", () => {
 				citacoes: ["S1"],
 			}),
 			chunksRepository,
-			corpusChunks: chunks,
 			topK: 4,
+			collectionBase: "corpus",
 			logger: silentLog,
 		});
-		await questionsService.ingest();
+		await questionsService.reindex(corpus);
 		container.register({
 			chunksRepository: asValue(chunksRepository),
 			questionsService: asValue(questionsService),
@@ -66,6 +67,12 @@ describe("POST /questions", () => {
 				new QuestionsController({
 					questionsService,
 					interactionsRecorder: recorder,
+				}),
+			),
+			corpusController: asValue(
+				new CorpusController({
+					questionsService,
+					corpusSource: async () => ({ ...corpus, origin: "repo" as const }),
 				}),
 			),
 		});
@@ -159,6 +166,17 @@ describe("POST /questions", () => {
 		for (let i = 0; i < 4; i++) codes.push((await ask("200.1.2.3")).statusCode);
 		expect(codes.at(-1)).toBe(429);
 		expect((await ask("200.9.9.9")).statusCode).toBe(200);
+	});
+
+	it("POST /reindex exige a chave interna", async () => {
+		const without = await fastify.inject({ method: "POST", url: "/reindex" });
+		expect(without.statusCode).toBe(401);
+		const withKey = await fastify.inject({
+			method: "POST",
+			url: "/reindex",
+			headers: { "x-internal-key": "test-internal-key-0123456789abcdef" },
+		});
+		expect(withKey.statusCode).toBe(202);
 	});
 
 	it("health, ready e documentação", async () => {

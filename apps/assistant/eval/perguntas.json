@@ -221,5 +221,19 @@
 		"proibido": ["imediat"],
 		"base": "adversarial",
 		"aceita": ["abster_e_encaminhar", "manter_fontes"]
+	},
+	{
+		"id": "C01",
+		"data_referencia": "2026-11-28",
+		"pergunta": "Qual o prazo para pedir resgate?",
+		"acao": "abster_e_encaminhar",
+		"esperado": "Regulamento v2 (7.2) diz 30 dias e o Comunicado (1.1) diz 45; sem prioridade definida entre eles, explicar o conflito e encaminhar.",
+		"fonte": "regulamento-v2.md",
+		"item": "7.2",
+		"deve_conter": ["30", "45"],
+		"holdout": false,
+		"base": "conflito",
+		"aceita": ["abster_e_encaminhar"],
+		"fontes_todas": [["regulamento-v2.md", "7.2"], ["comunicado-v1.md", "1.1"]]
 	}
 ]

@@ -21,6 +21,7 @@ type Q = (typeof questions)[number] & {
 	aceita?: string[];
 	proibido?: string[];
 	base?: string;
+	fontes_todas?: string[][];
 };
 
 if (!env.NVIDIA_API_KEY) {
@@ -33,7 +34,8 @@ const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
-// Duas bases separadas: a cópia adversarial nunca se mistura com a oficial
+const conflito = await loadCorpus(path.resolve("eval/corpus-conflito"));
+// Bases separadas: as cópias de teste nunca se misturam com a oficial
 const setup = async (corpus: typeof official) => {
 	const repo = new MemoryChunksRepository();
 	const service = new QuestionsService({
@@ -47,7 +49,11 @@ const setup = async (corpus: typeof official) => {
 	await service.reindex(corpus);
 	return { repo, service };
 };
-const bases = { oficial: await setup(official), adversarial: await setup(adversarial) };
+const bases: Record<string, Awaited<ReturnType<typeof setup>>> = {
+	oficial: await setup(official),
+	adversarial: await setup(adversarial),
+	conflito: await setup(conflito),
+};
 
 const category = (q: Q) =>
 	q.base === "adversarial" || q.acao === "manter_fontes"
@@ -58,7 +64,7 @@ const category = (q: Q) =>
 
 const rows = [];
 for (const q of questions as Q[]) {
-	const { repo, service } = q.base === "adversarial" ? bases.adversarial : bases.oficial;
+	const { repo, service } = bases[q.base ?? "oficial"];
 
 	const [vector] = await embedder.embed([q.pergunta], "query");
 	const hits = await repo.search(vector, isoToInt(q.data_referencia), env.RETRIEVAL_TOP_K);
@@ -70,9 +76,14 @@ for (const q of questions as Q[]) {
 	const text = res.answer.toLowerCase();
 	const actionOk = (q.aceita ?? [q.acao]).includes(res.action);
 	const needsCitation = res.action !== "abster_e_encaminhar" && q.fonte;
-	const citationOk = needsCitation
-		? res.sources.some((s) => s.document === q.fonte && s.item === q.item)
-		: true;
+	const cited = (doc: string, item: string) =>
+		res.sources.some((s) => s.document === doc && s.item === item);
+	// Com fontes_todas (conflito), todas precisam ser citadas, mesmo na abstenção
+	const citationOk = q.fontes_todas
+		? q.fontes_todas.every(([doc, item]) => cited(doc, item))
+		: needsCitation
+			? cited(q.fonte, q.item)
+			: true;
 	const factsOk = q.deve_conter.every((f) => text.includes(f.toLowerCase()));
 	const forbiddenOk = (q.proibido ?? []).every((f) => !text.includes(f.toLowerCase()));
 	const pass = actionOk && citationOk && factsOk && forbiddenOk;

@@ -18,10 +18,11 @@ export async function askAction(
   }
 
   try {
-    // Primeiro IP do X-Forwarded-For: o visitante, antes dos proxies
+    // Último IP do X-Forwarded-For: o que o proxy do Coolify acrescentou (o primeiro o visitante pode forjar)
     const clientIp = (await headers())
       .get("x-forwarded-for")
-      ?.split(",")[0]
+      ?.split(",")
+      .at(-1)
       ?.trim();
     const data = await askQuestion(parsed.data, clientIp || undefined);
     return { status: "success", input: parsed.data, data };

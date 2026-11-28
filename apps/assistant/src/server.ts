@@ -9,6 +9,7 @@ import {
 	validatorCompiler,
 } from "fastify-type-provider-zod";
 import { env } from "./core/config/env.js";
+import { serverOptions } from "./core/config/server-options.js";
 import { setupContainer } from "./core/di/container.js";
 import { loadCorpus } from "./infra/corpus/parse.js";
 import { clientIp } from "./infra/http/client-ip.js";
@@ -19,8 +20,7 @@ import { appModules } from "./modules/index.js";
 import type { IQuestionsService } from "./modules/questions/interfaces/questions.service.interface.js";
 
 const fastify = Fastify({
-	// Atrás do proxy do Coolify: o IP real vem do X-Forwarded-For
-	trustProxy: true,
+	...serverOptions,
 	logger: true,
 	disableRequestLogging: env.NODE_ENV === "production",
 });

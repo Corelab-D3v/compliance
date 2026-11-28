@@ -7,6 +7,7 @@ import {
 	validatorCompiler,
 } from "fastify-type-provider-zod";
 import { env } from "./core/config/env.js";
+import { serverOptions } from "./core/config/server-options.js";
 import { setupContainer } from "./core/di/container.js";
 import { closeRedis } from "./infra/cache/client.js";
 import { closeDb, getDb } from "./infra/db/client.js";
@@ -18,8 +19,7 @@ import { initSentry, Sentry } from "./infra/sentry.js";
 import { appModules } from "./modules/index.js";
 
 const fastify = Fastify({
-	// Atrás do proxy do Coolify: o IP real vem do X-Forwarded-For
-	trustProxy: true,
+	...serverOptions,
 	logger: true,
 	disableRequestLogging: env.NODE_ENV === "production",
 });

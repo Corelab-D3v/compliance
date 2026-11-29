@@ -148,7 +148,9 @@ export class QuestionsService implements IQuestionsService {
 
 		// Continuação: o histórico só serve para completar a pergunta; o prompt de resposta nunca o vê
 		if (history.length > 0)
-			standaloneQuestion = await rewriteQuestion(this.chat, question, history);
+			standaloneQuestion = await rewriteQuestion(this.chat, question, history, {
+				logger: this.log,
+			});
 		const asked = standaloneQuestion ?? question;
 
 		let hits: Hit[];

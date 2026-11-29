@@ -82,7 +82,8 @@ describe("ConversationsRepository.list", () => {
 		expect(page?.text).toMatch(/group by "interactions"\."conversation_id"/);
 		expect(page?.text).toMatch(/"conversation_id" is not null/);
 		expect(page?.text).toMatch(
-			/order by max\("interactions"\."created_at"\) desc limit \$1 offset \$2/,
+			// Desempate por id: página estável quando duas conversas têm a mesma última atividade
+			/order by max\("interactions"\."created_at"\) desc, "interactions"\."conversation_id" limit \$1 offset \$2/,
 		);
 		expect(page?.values).toEqual([10, 10]);
 		expect(total).toBe(1);
@@ -94,5 +95,35 @@ describe("ConversationsRepository.list", () => {
 		});
 		expect(rows[0].startedAt).toBeInstanceOf(Date);
 		expect(rows[0].lastAt.toISOString()).toBe("2026-11-28T12:05:00.000Z");
+	});
+});
+
+describe("ConversationsRepository.getTurns", () => {
+	it("traz no máximo as 100 trocas mais recentes, em ordem cronológica", async () => {
+		// O banco devolve da mais nova para a mais antiga (ORDER BY created_at DESC)
+		const row = (q: string) => [
+			"5d0c7f1e-3b0a-4c47-9a51-0f1b2c3d4e5f",
+			q,
+			"2026-11-28",
+			"responder",
+			"r",
+			[],
+			"answered",
+			"compliance-v5",
+			null,
+			1,
+			null,
+			id,
+			null,
+			"2026-11-28 12:00:00",
+		];
+		const { db, queries } = fakeDb(() => [row("nova"), row("antiga")]);
+		const turns = await new ConversationsRepository({ db }).getTurns(id);
+		const [q] = queries;
+		expect(q.text).toMatch(
+			/order by "interactions"\."created_at" desc limit \$2/,
+		);
+		expect(q.values).toEqual([id, 100]);
+		expect(turns.map((t) => t.question)).toEqual(["antiga", "nova"]);
 	});
 });

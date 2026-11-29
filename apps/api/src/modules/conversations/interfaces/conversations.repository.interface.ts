@@ -16,7 +16,7 @@ export interface IConversationsRepository {
 		page: number;
 		limit: number;
 	}): Promise<{ rows: ConversationRow[]; total: number }>;
-	/** Trocas da conversa em ordem cronológica. */
+	/** As 100 trocas mais recentes da conversa, em ordem cronológica. */
 	getTurns(id: string): Promise<Interaction[]>;
 	/**
 	 * Últimas `limit` trocas dos últimos `minutes` minutos feitas pelo IP `clientIp`, sem as

@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import type { ChatModel } from "@/infra/ai/nvidia.js";
 import type { Turn } from "@/modules/questions/schemas/index.js";
@@ -17,6 +18,10 @@ Responda só com um objeto JSON neste formato:
 {"pergunta": "pergunta completa"}`;
 
 const ReplySchema = z.object({ pergunta: z.string() });
+
+// Teto próprio, menor que AI_TIMEOUT_S: a reescrita é curta e, sem ela, a pergunta segue sozinha
+export const REWRITE_TIMEOUT_MS = 15_000;
+const TIMED_OUT = Symbol("timeout");
 
 /** JSON num bloco só; "<" escapado para um texto não fechar o bloco (como em incidents/prompt.ts). */
 const block = (tag: string, data: unknown) =>
@@ -40,19 +45,36 @@ export async function rewriteQuestion(
 	chat: ChatModel,
 	question: string,
 	history: Turn[],
+	{
+		logger,
+		timeoutMs = REWRITE_TIMEOUT_MS,
+	}: { logger?: FastifyBaseLogger; timeoutMs?: number } = {},
 ): Promise<string | null> {
+	let timer: NodeJS.Timeout | undefined;
 	try {
-		const parsed = ReplySchema.safeParse(
-			await chat.completeJson(
+		const reply = await Promise.race([
+			chat.completeJson(
 				REWRITE_PROMPT,
 				renderRewriteMessage(question, history),
 			),
-		);
+			new Promise<typeof TIMED_OUT>((resolve) => {
+				timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
+			}),
+		]);
+		if (reply === TIMED_OUT) {
+			logger?.warn({ timeoutMs }, "reescrita: tempo esgotado");
+			return null;
+		}
+		const parsed = ReplySchema.safeParse(reply);
 		const rewritten = parsed.success ? parsed.data.pergunta.trim() : "";
 		if (!rewritten || rewritten.length > 500 || rewritten === question.trim())
 			return null;
 		return rewritten;
-	} catch {
+	} catch (error) {
+		// Sem o texto da pergunta no log
+		logger?.warn({ err: (error as Error).message }, "reescrita: falha da IA");
 		return null;
+	} finally {
+		clearTimeout(timer);
 	}
 }

@@ -1,6 +1,5 @@
 import {
 	and,
-	asc,
 	count,
 	countDistinct,
 	desc,
@@ -18,6 +17,8 @@ import type {
 } from "@/modules/conversations/interfaces/conversations.repository.interface.js";
 
 const { conversationId, createdAt } = interactions;
+// Uma conversa pode receber trocas sem fim (10/min por IP): o detalhe mostra só as mais recentes
+const MAX_TURNS = 100;
 
 export class ConversationsRepository implements IConversationsRepository {
 	private db: Db;
@@ -44,7 +45,8 @@ export class ConversationsRepository implements IConversationsRepository {
 				.from(interactions)
 				.where(where)
 				.groupBy(conversationId)
-				.orderBy(desc(lastAt))
+				// Desempate por id: página estável quando a última atividade empata
+				.orderBy(desc(lastAt), conversationId)
 				.limit(limit)
 				.offset((page - 1) * limit),
 			this.db
@@ -55,11 +57,13 @@ export class ConversationsRepository implements IConversationsRepository {
 	}
 
 	async getTurns(id: string) {
-		return this.db
+		const rows = await this.db
 			.select()
 			.from(interactions)
 			.where(eq(conversationId, id))
-			.orderBy(asc(createdAt));
+			.orderBy(desc(createdAt))
+			.limit(MAX_TURNS);
+		return rows.reverse();
 	}
 
 	async recentContext(

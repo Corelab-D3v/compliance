@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import type { FastifyBaseLogger } from "fastify";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AIError } from "@/infra/ai/nvidia.js";
 import type { Turn } from "@/modules/questions/schemas/index.js";
 import { fakeChat } from "@/testing/fakes.js";
@@ -59,5 +60,40 @@ describe("rewriteQuestion", () => {
 		expect(sent).toContain("\\u003c/historico>");
 		expect(sent).toContain("\\u003c/pergunta>");
 		expect(sent).not.toContain("<instrucao>");
+	});
+});
+
+describe("rewriteQuestion: teto e log", () => {
+	afterEach(() => vi.useRealTimers());
+
+	it("chat lento: desiste em 15 s com null, sem esperar o timeout da IA", async () => {
+		vi.useFakeTimers();
+		const warn = vi.fn();
+		const slow = fakeChat(() => new Promise(() => {}));
+		let result: string | null | undefined;
+		void rewriteQuestion(slow, "E para previdência?", history, {
+			logger: { warn } as unknown as FastifyBaseLogger,
+		}).then((r) => {
+			result = r;
+		});
+		await vi.advanceTimersByTimeAsync(14_999);
+		expect(result).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(result).toBeNull();
+		expect(warn).toHaveBeenCalledOnce();
+	});
+
+	it("falha da IA é logada sem o texto da pergunta", async () => {
+		const warn = vi.fn();
+		const chat = fakeChat(() => {
+			throw new AIError("HTTP 500");
+		});
+		expect(
+			await rewriteQuestion(chat, "Pergunta secreta zebra?", history, {
+				logger: { warn } as unknown as FastifyBaseLogger,
+			}),
+		).toBeNull();
+		expect(warn).toHaveBeenCalledOnce();
+		expect(JSON.stringify(warn.mock.calls)).not.toContain("zebra");
 	});
 });

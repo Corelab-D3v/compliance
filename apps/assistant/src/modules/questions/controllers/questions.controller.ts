@@ -75,6 +75,10 @@ export class QuestionsController {
 			conversationId,
 			...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
 		});
-		return reply.send({ ...answer, conversationId });
+		return reply.send({
+			...answer,
+			conversationId,
+			rewrittenQuestion: standaloneQuestion,
+		});
 	};
 }

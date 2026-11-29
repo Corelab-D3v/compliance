@@ -159,6 +159,7 @@ describe("POST /questions", () => {
 			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
 		);
 		expect(conversationContext.recent).not.toHaveBeenCalled();
+		expect(res.json().rewrittenQuestion).toBeNull();
 		const [recorded] = recorder.record.mock.calls[0] as unknown as [
 			Record<string, unknown>,
 		];
@@ -183,6 +184,8 @@ describe("POST /questions", () => {
 		expect(res.statusCode).toBe(200);
 		expect(res.json().conversationId).toBe(id);
 		expect(res.json()).not.toHaveProperty("standaloneQuestion");
+		// Quem pergunta vê como a pergunta foi entendida
+		expect(res.json().rewrittenQuestion).toBe(REWRITTEN);
 		expect(conversationContext.recent).toHaveBeenCalledWith(id, OWNER_IP);
 		expect(recorder.record).toHaveBeenCalledWith(
 			expect.objectContaining({

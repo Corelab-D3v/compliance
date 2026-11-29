@@ -31,6 +31,8 @@ export const AnswerSchema = z.object({
 export const AskResponseSchema = AnswerSchema.extend({
 	/** O recebido ou um novo: o front manda de volta na próxima pergunta. */
 	conversationId: z.uuid(),
+	/** Pergunta completa usada na busca e na resposta, quando a de continuação foi reescrita. */
+	rewrittenQuestion: z.string().nullable(),
 });
 
 /** Uma troca anterior da conversa, como a API devolve em GET /conversations/:id/context. */

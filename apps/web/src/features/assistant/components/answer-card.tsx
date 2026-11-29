@@ -18,6 +18,11 @@ export function AnswerCard({ question, answer }: AnswerCardProps) {
         <p className="font-medium">{question}</p>
         <Badge tone={tone}>{label}</Badge>
       </div>
+      {answer.rewrittenQuestion ? (
+        <p className="text-muted text-sm">
+          Entendi como: {answer.rewrittenQuestion}
+        </p>
+      ) : null}
       <p className="leading-relaxed">{answer.answer}</p>
       {answer.sources.length > 0 ? (
         <ul className="space-y-2 border-border border-t pt-3">

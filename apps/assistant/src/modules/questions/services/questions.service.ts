@@ -159,7 +159,7 @@ export class QuestionsService implements IQuestionsService {
 			if (hits.length === 0) return abstain("no_retrieval");
 			reply = await this.chat.completeJson(
 				SYSTEM_PROMPT,
-				renderUserMessage(asked, referenceDate, hits),
+				renderUserMessage(asked, referenceDate, hits, question),
 			);
 		} catch (error) {
 			this.log.error({ err: error }, "assistant: AI or vector store failed");

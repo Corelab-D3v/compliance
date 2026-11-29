@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
 import {
 	type SecurityEventType,
@@ -17,6 +17,12 @@ export class SecurityEventsRepository implements ISecurityEventsRepository {
 
 	async record(e: SecurityEventInput) {
 		await this.db.insert(securityEvents).values(e);
+	}
+
+	async deleteOlderThan(cutoff: Date) {
+		await this.db
+			.delete(securityEvents)
+			.where(lt(securityEvents.createdAt, cutoff));
 	}
 
 	private recent(ip: string, type: SecurityEventType, since: Date) {

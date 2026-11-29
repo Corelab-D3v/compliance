@@ -1,5 +1,7 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { assertDevTarget } from "./dev-target.js";
+import { assertDevTarget, devFetch } from "./dev-target.js";
 
 describe("assertDevTarget", () => {
 	it("aceita development e máquina local", () => {
@@ -24,5 +26,25 @@ describe("assertDevTarget", () => {
 			"não é url",
 		])
 			expect(() => assertDevTarget(url)).toThrow();
+	});
+});
+
+describe("devFetch", () => {
+	it("não segue redirect: 3xx vira erro; 2xx passa", async () => {
+		let followed = false;
+		const server = createServer((req, res) => {
+			if (req.url === "/prod") followed = true;
+			if (req.url === "/ok") return res.end("ok");
+			res.writeHead(302, { location: "/prod" }).end();
+		});
+		await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+		const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+		try {
+			await expect(devFetch(new URL(`${base}/x`))).rejects.toThrow(/302/);
+			expect(followed).toBe(false);
+			expect((await devFetch(new URL(`${base}/ok`))).status).toBe(200);
+		} finally {
+			server.close();
+		}
 	});
 });

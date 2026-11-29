@@ -17,3 +17,16 @@ export function assertDevTarget(raw: string): URL {
 		);
 	return url;
 }
+
+/** Recusa de redirect: o script encerra em vez de contar como resposta. */
+export class RedirectRefused extends Error {}
+
+/** fetch que não segue redirect: um 3xx de development para produção faria o script bater em produção. */
+export async function devFetch(url: URL, init?: RequestInit) {
+	const res = await fetch(url, { ...init, redirect: "manual" });
+	if (res.status >= 300 && res.status < 400)
+		throw new RedirectRefused(
+			`Recusado: ${url.origin} respondeu ${res.status} (redirect para ${res.headers.get("location") ?? "?"}); o script não segue redirects.`,
+		);
+	return res;
+}

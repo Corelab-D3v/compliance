@@ -13,6 +13,8 @@ export interface IIncidentEnricher {
 export interface IIncidentsService {
 	/** Grava o evento e avalia as regras; nunca lança (chamado fora do caminho da resposta). */
 	track(event: SecurityEventInput): Promise<void>;
+	/** Apaga os eventos com mais de 7 dias (incidentes ficam); nunca lança. */
+	purgeOldEvents(): Promise<void>;
 	evaluate(
 		ip: string,
 		type: SecurityEventInput["type"],

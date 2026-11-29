@@ -126,3 +126,51 @@ describe("incidents routes", () => {
 		);
 	});
 });
+
+describe("incidents routes: IP mascarado", () => {
+	let fastify: FastifyInstance;
+	const service = { list: vi.fn(), getById: vi.fn(), update: vi.fn() };
+
+	beforeAll(async () => {
+		container.register({
+			incidentsController: asValue(
+				new IncidentsController({
+					incidentsService: service as unknown as IIncidentsService,
+				}),
+			),
+		});
+		fastify = Fastify();
+		fastify.setValidatorCompiler(validatorCompiler);
+		fastify.setSerializerCompiler(serializerCompiler);
+		await fastify.register(errorHandlerPlugin);
+		await fastify.register(incidentsRoutes, { prefix: "/incidents" });
+		await fastify.ready();
+	});
+	afterAll(() => fastify.close());
+
+	it("GET lista, GET :id e PATCH não devolvem o IP completo", async () => {
+		service.list.mockResolvedValue({
+			data: [incident],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		service.getById.mockResolvedValue(incident);
+		service.update.mockResolvedValue({ ...incident, status: "resolved" });
+		const responses = [
+			await fastify.inject({ url: "/incidents" }),
+			await fastify.inject({ url: `/incidents/${id}` }),
+			await fastify.inject({
+				method: "PATCH",
+				url: `/incidents/${id}`,
+				payload: { status: "resolved" },
+			}),
+		];
+		for (const res of responses) {
+			expect(res.statusCode).toBe(200);
+			expect(res.body).not.toContain("203.0.113.9");
+			expect(res.body).toContain("203.0.113.x");
+		}
+		expect(responses[1].json().summary).toBe(
+			"IP 203.0.113.x fez 25 requisições a rotas inexistentes.",
+		);
+	});
+});

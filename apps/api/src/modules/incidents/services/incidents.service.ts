@@ -15,17 +15,23 @@ import type {
 	ListIncidentsQuery,
 	UpdateIncidentBody,
 } from "@/modules/incidents/schemas/index.js";
+import { maskIp } from "@/shared/mask-ip.js";
 import { RULES } from "./rules.js";
+import { WindowCounter } from "./window-counter.js";
 
 const WINDOW_MS = 60_000;
 const DEDUP_MS = 10 * 60_000;
 const SAMPLE_SIZE = 20;
+const RETENTION_MS = 7 * 24 * 60 * 60_000;
+// Acima dos limiares das regras (máx. 20): o resto do minuto não muda nada e só pesaria no banco
+const MAX_EVENTS_PER_KEY = 30;
 
 export class IncidentsService implements IIncidentsService {
 	private events: ISecurityEventsRepository;
 	private repo: IIncidentsRepository;
 	private enricher: IIncidentEnricher;
 	private logger: FastifyBaseLogger;
+	private perKey = new WindowCounter({ windowMs: WINDOW_MS, maxKeys: 10_000 });
 	constructor({
 		securityEventsRepository,
 		incidentsRepository,
@@ -44,12 +50,22 @@ export class IncidentsService implements IIncidentsService {
 	}
 
 	async track(event: SecurityEventInput) {
+		if (this.perKey.hit(`${event.type}:${event.ip}`) > MAX_EVENTS_PER_KEY)
+			return;
 		try {
 			// Grava antes de contar, senão a contagem perde o evento atual
 			await this.events.record(event);
 			await this.evaluate(event.ip, event.type);
 		} catch (err) {
 			this.logger.error(err, "falha ao registrar evento de segurança");
+		}
+	}
+
+	async purgeOldEvents() {
+		try {
+			await this.events.deleteOlderThan(new Date(Date.now() - RETENTION_MS));
+		} catch (err) {
+			this.logger.error(err, "falha ao apagar eventos de segurança antigos");
 		}
 	}
 
@@ -78,7 +94,8 @@ export class IncidentsService implements IIncidentsService {
 					path: e.path,
 					status: e.status,
 				})),
-				...fallback({ ip, count, id }),
+				// Texto exibido no painel aberto: sem o IP completo
+				...fallback({ ip: maskIp(ip), count, id }),
 				aiGenerated: false,
 			},
 			new Date(windowEnd.getTime() - DEDUP_MS),

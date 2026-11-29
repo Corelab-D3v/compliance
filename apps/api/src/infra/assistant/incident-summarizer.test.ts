@@ -51,9 +51,10 @@ describe("assistantIncidentSummarizer", () => {
 		expect((init.headers as Record<string, string>)["x-internal-key"]).toBe(
 			"k".repeat(32),
 		);
+		expect(init.body).not.toContain("203.0.113.9");
 		expect(JSON.parse(init.body as string)).toEqual({
 			rule: "varredura",
-			ip: "203.0.113.9",
+			ip: "203.0.113.x",
 			eventCount: 25,
 			windowStart: "2026-11-29T12:00:00.000Z",
 			windowEnd: "2026-11-29T12:01:00.000Z",

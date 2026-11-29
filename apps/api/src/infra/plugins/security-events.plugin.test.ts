@@ -80,6 +80,15 @@ describe("security-events plugin", () => {
 		]);
 	});
 
+	it("IP com mais de 45 caracteres não é gravado; com 45 é", async () => {
+		await fastify.inject({ url: "/nao-existe", remoteAddress: "a".repeat(46) });
+		await fastify.inject({ url: "/nao-existe", remoteAddress: "b".repeat(45) });
+		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(1));
+		await tick();
+		expect(record).toHaveBeenCalledTimes(1);
+		expect(record.mock.calls[0][0].ip).toBe("b".repeat(45));
+	});
+
 	it("/health não gera evento", async () => {
 		expect((await fastify.inject({ url: "/health" })).statusCode).toBe(404);
 		await fastify.inject({ url: "/ready" });

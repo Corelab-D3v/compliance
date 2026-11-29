@@ -13,6 +13,8 @@ export type SecurityEventInput = {
 
 export interface ISecurityEventsRepository {
 	record(e: SecurityEventInput): Promise<void>;
+	/** Apaga os eventos criados antes de `cutoff` (retenção). */
+	deleteOlderThan(cutoff: Date): Promise<void>;
 	countSince(ip: string, type: SecurityEventType, since: Date): Promise<number>;
 	sample(
 		ip: string,

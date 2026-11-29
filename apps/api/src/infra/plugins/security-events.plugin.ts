@@ -30,6 +30,14 @@ export default fp(
 					? "upload_rejected"
 					: undefined);
 			if (!type) return;
+			// Coluna ip tem 45 caracteres (IPv6 máximo): maior que isso é X-Forwarded-For lixo e o INSERT falharia
+			if (request.ip.length > 45) {
+				request.log.debug(
+					{ type },
+					"evento de segurança com IP inválido ignorado",
+				);
+				return;
+			}
 			const event = {
 				ip: request.ip,
 				type,

@@ -67,7 +67,7 @@ schemas → repositories → services → controllers → routes
 - **error-handler.plugin.ts** — central error handler. `AppError` subclasses → their `statusCode`/`code`; Zod validation errors (`hasZodFastifySchemaValidationErrors`) → 400 `VALIDATION_ERROR`; everything else → 500 (and `Sentry.captureException`).
 - **health.plugin.ts** — public `GET /health` (liveness) and `GET /ready` (readiness: pings DB + Redis, returns 503 if a required dep is down).
 - **rate-limit** (`@fastify/rate-limit`) — global, configured via `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW`. `infra/plugins/not-found.ts` sets the 404 handler with `preHandler: fastify.rateLimit()` (the plugin alone only covers registered routes), same body as Fastify's default 404.
-- **security-events.plugin.ts** — `onResponse` hook: 404 → `not_found`, 401 → `bad_key`, 429 → `rate_limited`, 422 on `POST /documents` or `POST /handoffs/:id/attachments` → `upload_rejected`; ignores `/health`, `/ready`, `/docs*`. Stores `request.ip`, method and the path without query (≤ 200 chars), never headers/body, and calls `incidentsService.track` without `await` (errors only logged).
+- **security-events.plugin.ts** — `onResponse` hook: 404 → `not_found`, 401 → `bad_key`, 429 → `rate_limited`, 422 on `POST /documents` or `POST /handoffs/:id/attachments` → `upload_rejected`; ignores `/health`, `/ready`, `/docs*`. Stores `request.ip` (skipped, debug log, when longer than 45 chars), method and the path without query (≤ 200 chars), never headers/body, and calls `incidentsService.track` without `await` (errors only logged).
 
 ### Errors
 

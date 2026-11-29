@@ -67,17 +67,18 @@ const rows = [];
 for (const q of questions as Q[]) {
 	const { repo, service } = bases[q.base ?? "oficial"];
 
-	const [vector] = await embedder.embed([q.pergunta], "query");
-	const hits = await repo.search(vector, isoToInt(q.data_referencia), env.RETRIEVAL_TOP_K);
-	const retrieval = q.fonte
-		? hits.some((h) => h.chunk.document === q.fonte && h.chunk.item === q.item)
-		: null;
-
 	const res = await service.ask({
 		question: q.pergunta,
 		referenceDate: q.data_referencia,
 		history: historyOf(q),
 	});
+
+	// Recuperação medida com a pergunta que o assistente usou (a reescrita, numa continuação)
+	const [vector] = await embedder.embed([res.standaloneQuestion ?? q.pergunta], "query");
+	const hits = await repo.search(vector, isoToInt(q.data_referencia), env.RETRIEVAL_TOP_K);
+	const retrieval = q.fonte
+		? hits.some((h) => h.chunk.document === q.fonte && h.chunk.item === q.item)
+		: null;
 	const text = res.answer.toLowerCase();
 	const actionOk = (q.aceita ?? [q.acao]).includes(res.action);
 	const needsCitation = res.action !== "abster_e_encaminhar" && q.fonte;

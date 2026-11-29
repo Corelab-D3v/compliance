@@ -14,6 +14,7 @@
 		"db:migrate": "drizzle-kit migrate",
 		"lint": "biome check .",
 		"generate:module": "tsx scripts/generate-module.ts",
+		"simulate:attack": "tsx scripts/simulate-attack.ts",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",

@@ -33,6 +33,7 @@ npx vitest run src/modules/interactions/services/interactions.service.test.ts   
 npm run db:generate       # drizzle-kit generate (create migration from schema)
 npm run db:migrate        # drizzle-kit migrate (apply migrations)
 npm run generate:module products   # scaffold a full module (see below)
+npm run simulate:attack -- <apiUrl> [assistantUrl]   # demo attack (scan, brute force, assistant manipulation), then lists open incidents; refuses anything but *-dev.apps.spacego.store / localhost (scripts/dev-target.ts)
 ```
 
 Node version is pinned in `.nvmrc` (24); `engines` enforces `>=24`. CI (`.github/workflows/ci.yml`) runs lint + typecheck + test (coverage) using `npm ci`.

@@ -7,6 +7,7 @@ import {
 } from "@/core/errors/index.js";
 import type { IReindexNotifier } from "@/infra/assistant/reindex-notifier.js";
 import { intToIso, OPEN_ENDED, parseDocument } from "@/infra/corpus/parse.js";
+import type { IFileChecker } from "@/infra/security/file-checks.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IDocumentsRepository } from "@/modules/documents/interfaces/documents.repository.interface.js";
 import type {
@@ -15,11 +16,7 @@ import type {
 } from "@/modules/documents/interfaces/documents.service.interface.js";
 import type { ListDocumentsQuery } from "@/modules/documents/schemas/index.js";
 
-const LIMITS = { md: 200 * 1024, pdf: 10 * 1024 * 1024 } as const;
-const CONTENT_TYPE = {
-	md: "text/markdown; charset=utf-8",
-	pdf: "application/pdf",
-} as const;
+const MAX_BYTES = { markdown: 200 * 1024, pdf: 10 * 1024 * 1024 };
 
 // Data que existe no calendário: 2026-02-31 não volta igual depois do Date
 const isRealDate = (iso: string) => {
@@ -40,22 +37,26 @@ export class DocumentsService implements IDocumentsService {
 	private storage: IStorage | null;
 	private notifier: IReindexNotifier;
 	private pdfText: (buffer: Buffer) => Promise<string>;
+	private fileChecker: IFileChecker;
 
 	constructor({
 		documentsRepository,
 		storage,
 		reindexNotifier,
 		pdfText,
+		fileChecker,
 	}: {
 		documentsRepository: IDocumentsRepository;
 		storage: IStorage | null;
 		reindexNotifier: IReindexNotifier;
 		pdfText: (buffer: Buffer) => Promise<string>;
+		fileChecker: IFileChecker;
 	}) {
 		this.repo = documentsRepository;
 		this.storage = storage;
 		this.notifier = reindexNotifier;
 		this.pdfText = pdfText;
+		this.fileChecker = fileChecker;
 	}
 
 	private requireStorage() {
@@ -80,8 +81,6 @@ export class DocumentsService implements IDocumentsService {
 				throw new UnprocessableError("Markdown precisa estar em UTF-8.");
 			}
 		}
-		if (!buffer.subarray(0, 5).equals(Buffer.from("%PDF-")))
-			throw new UnprocessableError("O arquivo .pdf não é um PDF.");
 		let text: string;
 		try {
 			text = await this.pdfText(buffer);
@@ -95,18 +94,20 @@ export class DocumentsService implements IDocumentsService {
 		return text;
 	}
 
-	async upload({ filename, buffer, ip }: UploadInput) {
-		const storage = this.requireStorage();
-		const ext = filename.toLowerCase().split(".").pop();
+	async upload({ filename, buffer: input, ip }: UploadInput) {
+		// Extensão, tamanho, tipo real e conteúdo malicioso: tudo no checker
+		const { ext, mime, buffer } = await this.fileChecker.check({
+			filename,
+			buffer: input,
+			allowed: ["markdown", "pdf"],
+			maxBytes: MAX_BYTES,
+		});
 		if (ext !== "md" && ext !== "pdf")
 			throw new UnprocessableError("Envie um arquivo .md ou .pdf.");
+		const storage = this.requireStorage();
 		if (filename.length > 255)
 			throw new UnprocessableError(
 				"Nome do arquivo longo demais (máximo 255 caracteres).",
-			);
-		if (buffer.length > LIMITS[ext])
-			throw new UnprocessableError(
-				`Arquivo grande demais (limite ${LIMITS[ext] / 1024} KB para .${ext}).`,
 			);
 
 		const text = await this.readText(ext, buffer);
@@ -159,7 +160,7 @@ export class DocumentsService implements IDocumentsService {
 				r2Key,
 				uploadedIp: ip,
 			},
-			() => storage.put(r2Key, buffer, CONTENT_TYPE[ext]),
+			() => storage.put(r2Key, buffer, mime),
 		);
 		void this.notifier.reindex();
 		return { document, created: true };

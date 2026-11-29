@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IReindexNotifier } from "@/infra/assistant/reindex-notifier.js";
+import {
+	fileChecker,
+	noopMalwareScanner,
+} from "@/infra/security/file-checks.js";
+import { minimalPdf } from "@/infra/security/pdf-fixtures.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IDocumentsRepository } from "@/modules/documents/interfaces/documents.repository.interface.js";
 import { DocumentsService } from "./documents.service.js";
+
+const checker = fileChecker({ malwareScanner: noopMalwareScanner });
 
 const V3 =
 	"# Regulamento da Estrutura Horizonte — FICTÍCIO\n\nVersão: 3.0. Vigência no cenário: a partir de 01/12/2026.\n\n## 7.2 Resgate\nA partir de 15 dias.";
@@ -40,6 +47,7 @@ const setup = (
 		storage: storage as unknown as IStorage,
 		reindexNotifier: notifier as unknown as IReindexNotifier,
 		pdfText,
+		fileChecker: checker,
 	});
 	return { repo, storage, notifier, pdfText, service, saved };
 };
@@ -158,10 +166,32 @@ describe("DocumentsService.upload", () => {
 		await expect(
 			service.upload({
 				filename: "scan.pdf",
-				buffer: Buffer.from("%PDF-1.7 ..."),
+				buffer: minimalPdf(),
 				ip: null,
 			}),
 		).rejects.toMatchObject({ statusCode: 422 });
+	});
+
+	it("PDF com JavaScript não vira documento", async () => {
+		const { service, repo, storage, pdfText } = setup();
+		pdfText.mockResolvedValue(V3);
+		await expect(
+			service.upload({
+				filename: "regulamento-v3.pdf",
+				buffer: minimalPdf(
+					"Ola",
+					"/OpenAction << /S /JavaScript /JS (app.alert(1)) >>",
+				),
+				ip: null,
+			}),
+		).rejects.toMatchObject({
+			statusCode: 422,
+			message: expect.stringMatching(/PDF recusado/),
+		});
+		expect(pdfText).not.toHaveBeenCalled();
+		expect(repo.findActiveBySha).not.toHaveBeenCalled();
+		expect(repo.createVersion).not.toHaveBeenCalled();
+		expect(storage.put).not.toHaveBeenCalled();
 	});
 
 	it("arquivo .pdf que não é PDF é 422", async () => {
@@ -191,6 +221,7 @@ describe("DocumentsService.upload", () => {
 			storage: null,
 			reindexNotifier: { reindex: vi.fn() },
 			pdfText: vi.fn(),
+			fileChecker: checker,
 		});
 		await expect(
 			s.upload({ filename: "a.md", buffer: md(V3), ip: null }),

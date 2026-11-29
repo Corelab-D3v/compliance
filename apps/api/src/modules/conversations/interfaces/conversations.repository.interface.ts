@@ -18,9 +18,13 @@ export interface IConversationsRepository {
 	}): Promise<{ rows: ConversationRow[]; total: number }>;
 	/** Trocas da conversa em ordem cronológica. */
 	getTurns(id: string): Promise<Interaction[]>;
-	/** Últimas `limit` trocas dos últimos `minutes` minutos, da mais antiga para a mais nova. */
+	/**
+	 * Últimas `limit` trocas dos últimos `minutes` minutos feitas pelo IP `clientIp`, sem as
+	 * `manter_fontes`, da mais antiga para a mais nova.
+	 */
 	recentContext(
 		id: string,
+		clientIp: string,
 		opts: { limit: number; minutes: number },
 	): Promise<ContextTurn[]>;
 }

@@ -5,11 +5,12 @@ import { type Turn, TurnSchema } from "@/modules/questions/schemas/index.js";
 const ContextSchema = z.object({ turns: z.array(TurnSchema) });
 
 /**
- * Últimas trocas da conversa, lidas na API (GET /conversations/:id/context).
- * Nunca lança: sem contexto a pergunta é tratada sozinha.
+ * Últimas trocas da conversa feitas pelo mesmo IP de quem pergunta agora, lidas na API
+ * (GET /conversations/:id/context?clientIp=). Sem IP → []. Nunca lança: sem contexto a
+ * pergunta é tratada sozinha.
  */
 export interface IConversationContext {
-	recent(conversationId: string): Promise<Turn[]>;
+	recent(conversationId: string, clientIp: string | undefined): Promise<Turn[]>;
 }
 
 export const noopConversationContext: IConversationContext = {
@@ -26,10 +27,11 @@ export function apiConversationContext(o: {
 	logger: FastifyBaseLogger;
 }): IConversationContext {
 	return {
-		async recent(conversationId) {
+		async recent(conversationId, clientIp) {
+			if (!clientIp) return [];
 			try {
 				const res = await (o.fetchImpl ?? fetch)(
-					`${o.apiUrl}/conversations/${encodeURIComponent(conversationId)}/context`,
+					`${o.apiUrl}/conversations/${encodeURIComponent(conversationId)}/context?${new URLSearchParams({ clientIp })}`,
 					{
 						headers: { "x-internal-key": o.internalKey },
 						signal: AbortSignal.timeout(o.timeoutMs ?? 2000),

@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { IConversationsService } from "@/modules/conversations/interfaces/conversations.service.interface.js";
 import type {
+	ConversationContextQuery,
 	ConversationParams,
 	ListConversationsQuery,
 } from "@/modules/conversations/schemas/index.js";
@@ -36,7 +37,13 @@ export class ConversationsController {
 	};
 
 	context = async (
-		request: FastifyRequest<{ Params: ConversationParams }>,
+		request: FastifyRequest<{
+			Params: ConversationParams;
+			Querystring: ConversationContextQuery;
+		}>,
 		reply: FastifyReply,
-	) => reply.send(await this.service.context(request.params.id));
+	) =>
+		reply.send(
+			await this.service.context(request.params.id, request.query.clientIp),
+		);
 }

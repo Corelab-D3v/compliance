@@ -18,9 +18,20 @@ describe("ConversationsService", () => {
 			.mockResolvedValue([
 				{ question: "q", answer: "a".repeat(800), action: "responder" },
 			]);
-		const { turns } = await build({ recentContext }).context(id);
-		expect(recentContext).toHaveBeenCalledWith(id, { limit: 3, minutes: 30 });
+		const { turns } = await build({ recentContext }).context(id, "200.1.2.3");
+		expect(recentContext).toHaveBeenCalledWith(id, "200.1.2.3", {
+			limit: 3,
+			minutes: 30,
+		});
 		expect(turns[0].answer).toHaveLength(500);
+	});
+
+	it("context sem IP de quem pergunta é vazio, sem consultar o banco", async () => {
+		const recentContext = vi.fn();
+		expect(await build({ recentContext }).context(id, undefined)).toEqual({
+			turns: [],
+		});
+		expect(recentContext).not.toHaveBeenCalled();
 	});
 
 	it("getById sem trocas é NotFound; com trocas traz início e fim", async () => {

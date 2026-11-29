@@ -7,6 +7,7 @@ import {
 	eq,
 	gt,
 	isNotNull,
+	ne,
 	sql,
 } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
@@ -63,6 +64,7 @@ export class ConversationsRepository implements IConversationsRepository {
 
 	async recentContext(
 		id: string,
+		clientIp: string,
 		{ limit, minutes }: { limit: number; minutes: number },
 	) {
 		const rows = await this.db
@@ -75,6 +77,9 @@ export class ConversationsRepository implements IConversationsRepository {
 			.where(
 				and(
 					eq(conversationId, id),
+					// Só trocas do mesmo IP (nulo nunca casa) e sem tentativa de manipulação
+					eq(interactions.clientIp, clientIp),
+					ne(interactions.action, "manter_fontes"),
 					gt(createdAt, sql`now() - make_interval(mins => ${minutes})`),
 				),
 			)

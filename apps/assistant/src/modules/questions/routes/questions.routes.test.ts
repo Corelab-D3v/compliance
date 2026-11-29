@@ -48,14 +48,20 @@ describe("POST /questions", () => {
 	};
 
 	const REWRITTEN = "Qual a taxa fixa depois de 30 dias?";
+	// Como a API: só devolve trocas feitas pelo mesmo IP que pergunta agora
+	const OWNER_IP = "10.0.0.42";
 	const conversationContext = {
-		recent: vi.fn(async () => [
-			{
-				question: "Qual a taxa fixa?",
-				answer: "US$ 10.",
-				action: "responder" as const,
-			},
-		]),
+		recent: vi.fn(async (_id: string, ip: string | undefined) =>
+			ip === OWNER_IP
+				? [
+						{
+							question: "Qual a taxa fixa?",
+							answer: "US$ 10.",
+							action: "responder" as const,
+						},
+					]
+				: [],
+		),
 	};
 
 	beforeAll(async () => {
@@ -177,7 +183,7 @@ describe("POST /questions", () => {
 		expect(res.statusCode).toBe(200);
 		expect(res.json().conversationId).toBe(id);
 		expect(res.json()).not.toHaveProperty("standaloneQuestion");
-		expect(conversationContext.recent).toHaveBeenCalledWith(id);
+		expect(conversationContext.recent).toHaveBeenCalledWith(id, OWNER_IP);
 		expect(recorder.record).toHaveBeenCalledWith(
 			expect.objectContaining({
 				question: "E depois de 30 dias?",
@@ -185,6 +191,28 @@ describe("POST /questions", () => {
 				rewrittenQuestion: REWRITTEN,
 			}),
 		);
+	});
+
+	it("conversationId de outro IP: contexto vazio, pergunta tratada sozinha", async () => {
+		recorder.record.mockClear();
+		conversationContext.recent.mockClear();
+		const id = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/questions",
+			payload: {
+				question: "E depois de 30 dias?",
+				referenceDate: "2026-10-28",
+				conversationId: id,
+			},
+			remoteAddress: "10.0.0.66",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(conversationContext.recent).toHaveBeenCalledWith(id, "10.0.0.66");
+		const [recorded] = recorder.record.mock.calls[0] as unknown as [
+			Record<string, unknown>,
+		];
+		expect(recorded).not.toHaveProperty("rewrittenQuestion");
 	});
 
 	it("conversationId que não é UUID é 400", async () => {

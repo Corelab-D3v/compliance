@@ -12,6 +12,11 @@ import {
 
 export const ConversationParamsSchema = z.object({ id: UuidSchema });
 
+/** IP de quem pergunta agora: só trocas dele entram no contexto. Ausente → contexto vazio. */
+export const ConversationContextQuerySchema = z.object({
+	clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
+});
+
 export const ListConversationsQuerySchema = PaginationQuerySchema;
 
 export const ConversationSummarySchema = z.object({
@@ -47,6 +52,9 @@ export const ConversationContextSchema = z.object({
 });
 
 export type ConversationParams = z.infer<typeof ConversationParamsSchema>;
+export type ConversationContextQuery = z.infer<
+	typeof ConversationContextQuerySchema
+>;
 export type ListConversationsQuery = z.infer<
 	typeof ListConversationsQuerySchema
 >;

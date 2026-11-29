@@ -4,6 +4,7 @@ import { container } from "@/core/di/container.js";
 import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import type { ConversationsController } from "@/modules/conversations/controllers/conversations.controller.js";
 import {
+	ConversationContextQuerySchema,
 	ConversationContextSchema,
 	ConversationParamsSchema,
 	ConversationSchema,
@@ -57,8 +58,9 @@ export async function conversationsRoutes(app: FastifyInstance) {
 				tags: ["Conversations"],
 				summary: "Contexto recente da conversa (uso interno)",
 				description:
-					"Últimas 3 trocas dos últimos 30 minutos, da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem trocas → { turns: [] }. Exige o header x-internal-key.",
+					"Últimas 3 trocas dos últimos 30 minutos feitas pelo IP `clientIp` (sem as `manter_fontes`), da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem `clientIp` ou sem trocas → { turns: [] }. Exige o header x-internal-key.",
 				params: ConversationParamsSchema,
+				querystring: ConversationContextQuerySchema,
 				response: { 200: ConversationContextSchema, 401: ErrorResponseSchema },
 			},
 		},

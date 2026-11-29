@@ -16,6 +16,9 @@ export interface IConversationsService {
 		lastAt: Date;
 		turns: Interaction[];
 	}>;
-	/** Nunca lança NotFound: conversa sem trocas recentes → `{ turns: [] }`. */
-	context(id: string): Promise<{ turns: ContextTurn[] }>;
+	/** Nunca lança NotFound: sem IP ou sem trocas recentes desse IP → `{ turns: [] }`. */
+	context(
+		id: string,
+		clientIp: string | undefined,
+	): Promise<{ turns: ContextTurn[] }>;
 }

@@ -78,12 +78,28 @@ describe("conversations routes", () => {
 	it("context sem trocas devolve turns vazio", async () => {
 		service.context.mockResolvedValue({ turns: [] });
 		const res = await fastify.inject({
+			url: `/conversations/${id}/context?clientIp=200.1.2.3`,
+			headers: { "x-internal-key": KEY },
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.json()).toEqual({ turns: [] });
+		expect(service.context).toHaveBeenCalledWith(id, "200.1.2.3");
+	});
+
+	it("context sem clientIp devolve turns vazio (não 400); IP inválido é 400", async () => {
+		service.context.mockResolvedValue({ turns: [] });
+		const res = await fastify.inject({
 			url: `/conversations/${id}/context`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.statusCode).toBe(200);
 		expect(res.json()).toEqual({ turns: [] });
-		expect(service.context).toHaveBeenCalledWith(id);
+		expect(service.context).toHaveBeenCalledWith(id, undefined);
+		const bad = await fastify.inject({
+			url: `/conversations/${id}/context?clientIp=nao-e-ip`,
+			headers: { "x-internal-key": KEY },
+		});
+		expect(bad.statusCode).toBe(400);
 	});
 
 	it("context devolve só pergunta, resposta e ação (sem IP nem fontes)", async () => {

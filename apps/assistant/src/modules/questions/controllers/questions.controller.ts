@@ -32,9 +32,10 @@ export class QuestionsController {
 		const started = Date.now();
 		const { question } = request.body;
 		const conversationId = request.body.conversationId ?? randomUUID();
-		// Histórico só do que o próprio assistente gravou na API, nunca do navegador
+		const ip = clientIp(request);
+		// Histórico só do que o próprio assistente gravou na API, e só do mesmo IP: nunca do navegador
 		const history = request.body.conversationId
-			? await this.context.recent(conversationId)
+			? await this.context.recent(conversationId, ip)
 			: [];
 		const { reason, referenceDate, standaloneQuestion, ...answer } =
 			await this.service.ask({
@@ -43,7 +44,6 @@ export class QuestionsController {
 				history,
 			});
 		const latencyMs = Date.now() - started;
-		const ip = clientIp(request);
 		// Registro de cada resposta com a fonte (cenário fictício: a pergunta é dado de teste)
 		request.log.info(
 			{

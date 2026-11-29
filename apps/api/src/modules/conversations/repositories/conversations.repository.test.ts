@@ -21,28 +21,32 @@ const fakeDb = (rowsFor: (sql: string) => unknown[][] = () => []) => {
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 
 describe("ConversationsRepository.recentContext", () => {
-	it("usa limite 3 e janela de 30 min e devolve do mais antigo ao mais novo", async () => {
+	it("filtra pelo IP de quem pergunta, sem manter_fontes, limite 3 e janela de 30 min, do mais antigo ao mais novo", async () => {
 		// O banco devolve do mais novo ao mais antigo (ORDER BY created_at DESC)
 		const { db, queries } = fakeDb(() => [
 			["terceira", "r3", "responder"],
 			["segunda", "r2", "responder"],
 			["primeira", "r1", "manter_fontes"],
 		]);
-		const turns = await new ConversationsRepository({ db }).recentContext(id, {
-			limit: 3,
-			minutes: 30,
-		});
+		const turns = await new ConversationsRepository({ db }).recentContext(
+			id,
+			"200.1.2.3",
+			{ limit: 3, minutes: 30 },
+		);
 
 		expect(queries).toHaveLength(1);
 		const [q] = queries;
 		expect(q.text).toMatch(/"conversation_id" = \$1/);
+		// Igualdade exclui client_ip nulo
+		expect(q.text).toMatch(/"client_ip" = \$2/);
+		expect(q.text).toMatch(/"action" <> \$3/);
 		expect(q.text).toMatch(
-			/"created_at" > now\(\) - make_interval\(mins => \$2\)/,
+			/"created_at" > now\(\) - make_interval\(mins => \$4\)/,
 		);
 		expect(q.text).toMatch(
-			/order by "interactions"\."created_at" desc limit \$3/,
+			/order by "interactions"\."created_at" desc limit \$5/,
 		);
-		expect(q.values).toEqual([id, 30, 3]);
+		expect(q.values).toEqual([id, "200.1.2.3", "manter_fontes", 30, 3]);
 		expect(turns.map((t) => t.question)).toEqual([
 			"primeira",
 			"segunda",

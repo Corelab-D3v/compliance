@@ -104,7 +104,7 @@ describe("AttachmentsService.upload", () => {
 
 	it("arquivo recusado pelo checker é 422 e nada é gravado", async () => {
 		const { service, storage, repo } = setup();
-		const pdf = minimalPdf("Ola", "/OpenAction [3 0 R /Fit]");
+		const pdf = minimalPdf("Ola", "/OpenAction << /S /JavaScript /JS (x) >>");
 		await expect(upload(service, "a.pdf", pdf)).rejects.toMatchObject({
 			statusCode: 422,
 		});

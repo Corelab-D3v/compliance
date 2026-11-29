@@ -1,3 +1,4 @@
+import { constants, inflateRawSync } from "node:zlib";
 import webp from "@jimp/wasm-webp";
 import { fileTypeFromBuffer } from "file-type";
 import { Jimp } from "jimp";
@@ -57,6 +58,7 @@ const DANGEROUS_NAMES = new Set([
 	"Launch",
 	"EmbeddedFile",
 	"EmbeddedFiles",
+	"FileAttachment",
 	"RichMedia",
 ]);
 
@@ -79,11 +81,10 @@ function findName(text: string, skipShort: boolean) {
 	return null;
 }
 
-/** O texto sem os corpos de stream (`stream`…`endstream`), em tempo linear. */
-function withoutStreamBodies(text: string) {
-	let out = "";
-	let from = 0;
-	for (let i = text.indexOf("stream", from); i !== -1; ) {
+/** Cada stream: o texto antes dele (onde está o dicionário) e o corpo, em tempo linear. */
+function* streams(text: string) {
+	let prev = 0;
+	for (let i = text.indexOf("stream"); i !== -1; ) {
 		const eol = text[i + 6] === "\r" ? i + 8 : i + 7;
 		const isStart =
 			text.slice(Math.max(0, i - 3), i) !== "end" &&
@@ -93,23 +94,90 @@ function withoutStreamBodies(text: string) {
 			continue;
 		}
 		const end = text.indexOf("endstream", eol);
-		if (end === -1) break;
-		out += text.slice(from, eol);
-		from = end;
+		if (end === -1) return;
+		yield { before: text.slice(prev, i), start: eol, end };
+		prev = end;
 		i = text.indexOf("stream", end + 9);
 	}
+}
+
+/** O texto sem os corpos de stream (`stream`…`endstream`). */
+function withoutStreamBodies(text: string) {
+	let out = "";
+	let from = 0;
+	for (const { start, end } of streams(text)) {
+		out += text.slice(from, start);
+		from = end;
+	}
 	return out + text.slice(from);
+}
+
+const decodeNames = (text: string) =>
+	text.replace(/\/[^\s/[\]()<>{}%]+/g, (name) =>
+		name.replace(/#([0-9a-fA-F]{2})/g, (_, h) =>
+			String.fromCharCode(Number.parseInt(h, 16)),
+		),
+	);
+
+const MAX_INFLATED_PER_STREAM = 20 * 1024 * 1024;
+const MAX_INFLATED_TOTAL = 50 * 1024 * 1024;
+
+/**
+ * Texto de cada object stream Flate (onde o PDF 1.5 esconde dicionários comprimidos).
+ * O pdf.js não exige /Type /ObjStm, só /N e /First. Inflate cru e tolerante: o pdf.js
+ * ignora o checksum, então um checksum errado não pode esconder o conteúdo. Filtro
+ * desconhecido ou dado corrompido: pula (o pdf.js segue checando).
+ */
+function objectStreams(buffer: Buffer, text: string) {
+	const out: string[] = [];
+	let total = 0;
+	for (const { before, start, end } of streams(text)) {
+		const dict = decodeNames(before.slice(before.lastIndexOf("obj")));
+		if (
+			!/\/N\s+\d/.test(dict) ||
+			!/\/First\s+\d/.test(dict) ||
+			!/\/Filter\s*(\[\s*)?\/FlateDecode\s*\]?\s*[/>]/.test(dict)
+		)
+			continue;
+		// /Length direto, para um "endstream" falso no meio do binário não cortar o corpo
+		const [, length, isRef] = dict.match(/\/Length\s+(\d+)(\s+\d+\s+R)?/) ?? [];
+		const stop =
+			length && !isRef ? Math.min(start + Number(length), buffer.length) : end;
+		const max = Math.min(MAX_INFLATED_PER_STREAM, MAX_INFLATED_TOTAL - total);
+		try {
+			const data = inflateRawSync(buffer.subarray(start + 2, stop), {
+				finishFlush: constants.Z_SYNC_FLUSH,
+				maxOutputLength: max,
+			});
+			total += data.length;
+			out.push(data.toString("latin1"));
+		} catch (e) {
+			if ((e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE")
+				throw new UnprocessableError(
+					"PDF com conteúdo comprimido grande demais.",
+				);
+		}
+	}
+	return out;
 }
 
 /**
  * Varre os nomes PDF (`/Nome`) já decodificando `#xx` (ex. `/Java#53cript`).
  * Nomes longos em todo o arquivo; /JS e /AA só fora dos corpos de stream. Sozinhos eles
  * não fazem nada: precisam de um /S /JavaScript ou /Launch, que segue visto em todo lugar,
- * então um stream falso (dentro de uma string) não esconde um ataque.
+ * então um stream falso (dentro de uma string) não esconde um ataque. Dentro de um
+ * object stream inflado só há dicionários, então ali todos os nomes contam.
  */
 function dangerousNameInBytes(buffer: Buffer) {
 	const text = buffer.toString("latin1");
-	return findName(text, true) ?? findName(withoutStreamBodies(text), false);
+	const found =
+		findName(text, true) ?? findName(withoutStreamBodies(text), false);
+	if (found) return found;
+	for (const objects of objectStreams(buffer, text)) {
+		const name = findName(objects, false);
+		if (name) return name;
+	}
+	return null;
 }
 
 // O pdf.js devolve Map (ou null) nas três consultas

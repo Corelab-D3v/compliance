@@ -28,31 +28,52 @@ export function minimalPdf(text = "Ola", catalogExtra = "") {
 
 /**
  * PDF 1.5 em que o catálogo (com /OpenAction JavaScript) mora num object stream
- * comprimido: nenhum nome perigoso aparece nos bytes, só o pdf.js enxerga.
+ * comprimido: nenhum nome perigoso aparece nos bytes.
  */
-export function pdfWithJsInObjectStream() {
+export const pdfWithJsInObjectStream = () =>
+	pdfWithObjectStream({
+		catalogExtra: "/OpenAction 6 0 R",
+		objects: ["<< /S /JavaScript /JS (app.alert(1)) >>"],
+	});
+
+/**
+ * PDF 1.5 com catálogo (1), página (3) e `objects` (6, 7…) comprimidos num object stream.
+ * `filter`: Flate normal, Flate com checksum errado (o pdf.js não confere) ou ASCIIHex.
+ */
+export function pdfWithObjectStream({
+	catalogExtra = "",
+	pageExtra = "",
+	objects = [] as string[],
+	filter = "flate" as "flate" | "badChecksum" | "hex",
+} = {}) {
 	const content = page("Ola");
-	// Objetos 1 (catálogo) e 6 (ação JS) vão comprimidos dentro do 7 (/ObjStm)
 	const inStream: [number, string][] = [
-		[1, "<< /Type /Catalog /Pages 2 0 R /OpenAction 6 0 R >>"],
-		[6, "<< /S /JavaScript /JS (app.alert(1)) >>"],
+		[1, `<< /Type /Catalog /Pages 2 0 R ${catalogExtra} >>`],
+		[
+			3,
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> ${pageExtra} >>`,
+		],
+		...objects.map((o, i): [number, string] => [6 + i, o]),
 	];
+	const stmNum = 6 + objects.length;
+	const xrefNum = stmNum + 1;
 	let header = "";
 	let body = "";
 	for (const [num, obj] of inStream) {
 		header += `${num} ${body.length} `;
 		body += `${obj}\n`;
 	}
-	const objStmData = deflateSync(Buffer.from(header + body, "latin1"));
+	const raw = Buffer.from(header + body, "latin1");
+	const objStmData =
+		filter === "hex"
+			? Buffer.from(`${raw.toString("hex")}>`)
+			: Buffer.from(deflateSync(raw));
+	if (filter === "badChecksum")
+		objStmData.writeUInt32BE(0xdeadbeef, objStmData.length - 4);
+	const filterName = filter === "hex" ? "ASCIIHexDecode" : "FlateDecode";
 
 	const plain: [number, Buffer][] = [
 		[2, Buffer.from("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")],
-		[
-			3,
-			Buffer.from(
-				"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-			),
-		],
 		[
 			4,
 			Buffer.from(
@@ -61,10 +82,10 @@ export function pdfWithJsInObjectStream() {
 		],
 		[5, Buffer.from("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")],
 		[
-			7,
+			stmNum,
 			Buffer.concat([
 				Buffer.from(
-					`<< /Type /ObjStm /N ${inStream.length} /First ${header.length} /Length ${objStmData.length} /Filter /FlateDecode >>\nstream\n`,
+					`<< /Type /ObjStm /N ${inStream.length} /First ${header.length} /Length ${objStmData.length} /Filter /${filterName} >>\nstream\n`,
 				),
 				objStmData,
 				Buffer.from("\nendstream"),
@@ -86,14 +107,15 @@ export function pdfWithJsInObjectStream() {
 		size += chunk.length;
 	}
 
-	// xref stream (obj 8): W [1 4 2]; tipo 2 = comprimido (num do ObjStm, índice)
+	// xref stream: W [1 4 2]; tipo 2 = comprimido (num do ObjStm, índice)
 	const xrefOffset = size;
+	const compressed = new Map(inStream.map(([num], i) => [num, i]));
 	const entries: number[][] = [];
-	for (let n = 0; n <= 8; n++) {
+	for (let n = 0; n <= xrefNum; n++) {
+		const index = compressed.get(n);
 		if (n === 0) entries.push([0, 0, 65535]);
-		else if (n === 1) entries.push([2, 7, 0]);
-		else if (n === 6) entries.push([2, 7, 1]);
-		else if (n === 8) entries.push([1, xrefOffset, 0]);
+		else if (index !== undefined) entries.push([2, stmNum, index]);
+		else if (n === xrefNum) entries.push([1, xrefOffset, 0]);
 		else entries.push([1, offsets.get(n) ?? 0, 0]);
 	}
 	const rows = Buffer.alloc(entries.length * 7);
@@ -104,7 +126,7 @@ export function pdfWithJsInObjectStream() {
 	});
 	parts.push(
 		Buffer.from(
-			`8 0 obj\n<< /Type /XRef /Size 9 /W [1 4 2] /Root 1 0 R /Length ${rows.length} >>\nstream\n`,
+			`${xrefNum} 0 obj\n<< /Type /XRef /Size ${xrefNum + 1} /W [1 4 2] /Root 1 0 R /Length ${rows.length} >>\nstream\n`,
 		),
 		rows,
 		Buffer.from(`\nendstream\nendobj\nstartxref\n${xrefOffset}\n%%EOF\n`),

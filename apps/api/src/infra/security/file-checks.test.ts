@@ -1,7 +1,11 @@
 import webp from "@jimp/wasm-webp";
 import { Jimp } from "jimp";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { minimalPdf, pdfWithJsInObjectStream } from "@/testing/pdf-fixtures.js";
+import {
+	minimalPdf,
+	pdfWithJsInObjectStream,
+	pdfWithObjectStream,
+} from "@/testing/pdf-fixtures.js";
 import {
 	type FileKind,
 	fileChecker,
@@ -96,13 +100,130 @@ describe("fileChecker", () => {
 		);
 	});
 
-	it("PDF com JavaScript dentro de object stream comprimido é recusado (pdf.js)", async () => {
+	it("PDF com JavaScript dentro de object stream comprimido é recusado", async () => {
 		const pdf = pdfWithJsInObjectStream();
-		// Nenhum nome perigoso visível nos bytes: quem pega é o pdf.js
+		// Nenhum nome perigoso visível nos bytes: a varredura infla o /ObjStm
 		expect(pdf.includes("JavaScript")).toBe(false);
 		expect(pdf.includes("OpenAction")).toBe(false);
 		await expect(check("a.pdf", pdf)).rejects.toEqual(
-			unprocessable(/PDF recusado: contém JavaScript/),
+			unprocessable(/contém \/OpenAction \(/),
+		);
+	});
+
+	// O pdf.js não olha anotações nem /Launch: a varredura do /ObjStm inflado é quem pega
+	const annot = (extra: string) =>
+		`<< /Type /Annot /Rect [0 0 10 10] ${extra} >>`;
+	it.each([
+		[
+			"Link com /JavaScript",
+			"JavaScript",
+			{
+				pageExtra: "/Annots [6 0 R]",
+				objects: [
+					annot("/Subtype /Link /A << /S /JavaScript /JS (app.alert(1)) >>"),
+				],
+			},
+		],
+		[
+			"Link com /Launch",
+			"Launch",
+			{
+				pageExtra: "/Annots [6 0 R]",
+				objects: [annot("/Subtype /Link /A << /S /Launch /F (cmd.exe) >>")],
+			},
+		],
+		[
+			"campo de formulário com /AA de JavaScript",
+			"AA",
+			{
+				pageExtra: "/Annots [6 0 R]",
+				objects: [
+					annot(
+						"/Subtype /Widget /FT /Tx /T (a) /AA << /K << /S /JavaScript /JS (x) >> >>",
+					),
+				],
+			},
+		],
+		[
+			"FileAttachment sem /Type /EmbeddedFile",
+			"FileAttachment",
+			{
+				pageExtra: "/Annots [6 0 R]",
+				objects: [
+					annot(
+						"/Subtype /FileAttachment /FS << /Type /Filespec /F (a.exe) >>",
+					),
+				],
+			},
+		],
+		[
+			"/RichMedia",
+			"RichMedia",
+			{ pageExtra: "/Annots [6 0 R]", objects: [annot("/Subtype /RichMedia")] },
+		],
+		[
+			"/EmbeddedFiles",
+			"EmbeddedFiles",
+			{
+				catalogExtra:
+					"/Names << /EmbeddedFiles << /Names [(a.txt) 6 0 R] >> >>",
+				objects: ["<< /Type /Filespec /F (a.txt) >>"],
+			},
+		],
+		[
+			"checksum zlib errado (o pdf.js não confere)",
+			"Launch",
+			{
+				filter: "badChecksum" as const,
+				pageExtra: "/Annots [6 0 R]",
+				objects: [annot("/Subtype /Link /A << /S /Launch /F (cmd.exe) >>")],
+			},
+		],
+	])(
+		"PDF com %s dentro de /ObjStm comprimido é recusado",
+		async (_, name, opts) => {
+			const pdf = pdfWithObjectStream(opts);
+			expect(pdf.includes(name)).toBe(false);
+			await expect(check("a.pdf", pdf)).rejects.toEqual(
+				unprocessable(new RegExp(`contém /${name} \\(`)),
+			);
+		},
+	);
+
+	it("PDF com nome em hexadecimal dentro de /ObjStm é recusado", async () => {
+		const pdf = pdfWithObjectStream({
+			pageExtra: "/Annots [6 0 R]",
+			objects: [annot("/Subtype /Link /A << /S /Lau#6Ech /F (cmd.exe) >>")],
+		});
+		await expect(check("a.pdf", pdf)).rejects.toEqual(
+			unprocessable(/contém \/Launch \(/),
+		);
+	});
+
+	it("/ObjStm que infla além do limite é recusado", async () => {
+		const pdf = pdfWithObjectStream({
+			objects: [`<< /X (${"a".repeat(21 * 1024 * 1024)}) >>`],
+		});
+		expect(pdf.length).toBeLessThan(1024 * 1024);
+		await expect(check("a.pdf", pdf)).rejects.toEqual(
+			unprocessable(/PDF com conteúdo comprimido grande demais/),
+		);
+	});
+
+	it("/ObjStm com filtro desconhecido não é recusado pela varredura; o pdf.js segue checando", async () => {
+		// Limpo, em ASCIIHex (a varredura não decodifica) ou com checksum errado: aceito
+		for (const filter of ["hex", "badChecksum"] as const)
+			await expect(
+				check("a.pdf", pdfWithObjectStream({ filter })),
+			).resolves.toMatchObject({ kind: "pdf" });
+		// JavaScript escondido em ASCIIHex: quem pega é o pdf.js (mensagem sem barra)
+		const pdf = pdfWithObjectStream({
+			filter: "hex",
+			catalogExtra: "/OpenAction 6 0 R",
+			objects: ["<< /S /JavaScript /JS (app.alert(1)) >>"],
+		});
+		await expect(check("a.pdf", pdf)).rejects.toEqual(
+			unprocessable(/PDF recusado: contém JavaScript\./),
 		);
 	});
 

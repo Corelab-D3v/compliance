@@ -50,6 +50,20 @@
 			"when": 1795911470900,
 			"tag": "0006_evaluations",
 			"breakpoints": true
+		},
+		{
+			"idx": 7,
+			"version": "7",
+			"when": 1795913008287,
+			"tag": "0007_security_events",
+			"breakpoints": true
+		},
+		{
+			"idx": 8,
+			"version": "7",
+			"when": 1795913119887,
+			"tag": "0008_incidents",
+			"breakpoints": true
 		}
 	]
 }

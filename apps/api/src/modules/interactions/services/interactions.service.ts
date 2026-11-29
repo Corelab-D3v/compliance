@@ -1,4 +1,5 @@
 import { NotFoundError } from "@/core/errors/index.js";
+import type { IIncidentsService } from "@/modules/incidents/interfaces/incidents.service.interface.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
 import type { IInteractionsService } from "@/modules/interactions/interfaces/interactions.service.interface.js";
 import type {
@@ -9,18 +10,33 @@ import type {
 
 export class InteractionsService implements IInteractionsService {
 	private repo: IInteractionsRepository;
+	private incidents: IIncidentsService;
 	constructor({
 		interactionsRepository,
+		incidentsService,
 	}: {
 		interactionsRepository: IInteractionsRepository;
+		incidentsService: IIncidentsService;
 	}) {
 		this.repo = interactionsRepository;
+		this.incidents = incidentsService;
 	}
 
 	async create(data: CreateInteractionBody) {
 		// Toda resposta "vou chamar alguém" abre um item na fila da pessoa de compliance
 		const withHandoff = data.action === "abster_e_encaminhar";
 		const { interaction, handoff } = await this.repo.create(data, withHandoff);
+		// Manipulação barrada conta para a regra de ataque ao assistente; fora do caminho da resposta
+		const ip = data.clientIp;
+		if (data.action === "manter_fontes" && ip)
+			// track grava, avalia as regras e nunca lança
+			void this.incidents.track({
+				ip,
+				type: "manipulation",
+				method: "POST",
+				path: `/interactions/${interaction.id}`,
+				status: 201,
+			});
 		return { ...interaction, handoffId: handoff?.id ?? null };
 	}
 

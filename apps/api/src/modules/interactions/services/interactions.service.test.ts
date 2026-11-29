@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { IIncidentsService } from "@/modules/incidents/interfaces/incidents.service.interface.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
 import type { CreateInteractionBody } from "@/modules/interactions/schemas/index.js";
 import { InteractionsService } from "./interactions.service.js";
@@ -27,11 +28,32 @@ describe("InteractionsService.create", () => {
 				}),
 			),
 		};
+		const incidentsService = { track: vi.fn(async () => {}) };
 		const service = new InteractionsService({
 			interactionsRepository: repo as unknown as IInteractionsRepository,
+			incidentsService: incidentsService as unknown as IIncidentsService,
 		});
-		return { repo, service };
+		return { repo, service, incidentsService };
 	};
+
+	it("manter_fontes grava manipulation com o clientIp", async () => {
+		const { service, incidentsService } = setup();
+		await service.create({ ...body("manter_fontes"), clientIp: "203.0.113.9" });
+		expect(incidentsService.track).toHaveBeenCalledWith({
+			ip: "203.0.113.9",
+			type: "manipulation",
+			method: "POST",
+			path: "/interactions/i1",
+			status: 201,
+		});
+	});
+
+	it("sem clientIp ou fora de manter_fontes não grava evento", async () => {
+		const { service, incidentsService } = setup();
+		await service.create(body("manter_fontes"));
+		await service.create({ ...body("responder"), clientIp: "203.0.113.9" });
+		expect(incidentsService.track).not.toHaveBeenCalled();
+	});
 
 	it("abstenção abre handoff", async () => {
 		const { repo, service } = setup();
@@ -62,6 +84,7 @@ describe("InteractionsService.stats", () => {
 		};
 		const service = new InteractionsService({
 			interactionsRepository: repo as unknown as IInteractionsRepository,
+			incidentsService: {} as IIncidentsService,
 		});
 		return { repo, service };
 	};

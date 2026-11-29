@@ -34,6 +34,13 @@ import { EvaluationsService } from "@/modules/evaluations/services/evaluations.s
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
 import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
+import { IncidentsController } from "@/modules/incidents/controllers/incidents.controller.js";
+import { IncidentsRepository } from "@/modules/incidents/repositories/incidents.repository.js";
+import { SecurityEventsRepository } from "@/modules/incidents/repositories/security-events.repository.js";
+import {
+	IncidentsService,
+	noopIncidentEnricher,
+} from "@/modules/incidents/services/incidents.service.js";
 import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
 import { InteractionsRepository } from "@/modules/interactions/repositories/interactions.repository.js";
 import { InteractionsService } from "@/modules/interactions/services/interactions.service.js";
@@ -79,12 +86,17 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		malwareScanner: asValue(noopMalwareScanner),
 		fileChecker: asFunction(fileChecker).singleton(),
 
+		// Resumo por IA e e-mail do incidente: por enquanto não faz nada
+		incidentEnricher: asValue(noopIncidentEnricher),
+
 		// Repositories
 		interactionsRepository: asClass(InteractionsRepository).singleton(),
 		documentsRepository: asClass(DocumentsRepository).singleton(),
 		handoffsRepository: asClass(HandoffsRepository).singleton(),
 		attachmentsRepository: asClass(AttachmentsRepository).singleton(),
 		evaluationsRepository: asClass(EvaluationsRepository).singleton(),
+		securityEventsRepository: asClass(SecurityEventsRepository).singleton(),
+		incidentsRepository: asClass(IncidentsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
@@ -92,6 +104,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		handoffsService: asClass(HandoffsService).singleton(),
 		attachmentsService: asClass(AttachmentsService).singleton(),
 		evaluationsService: asClass(EvaluationsService).singleton(),
+		incidentsService: asClass(IncidentsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
@@ -99,6 +112,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		handoffsController: asClass(HandoffsController).singleton(),
 		attachmentsController: asClass(AttachmentsController).singleton(),
 		evaluationsController: asClass(EvaluationsController).singleton(),
+		incidentsController: asClass(IncidentsController).singleton(),
 	});
 
 	return container;

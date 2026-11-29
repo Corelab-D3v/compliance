@@ -88,6 +88,11 @@ describe("interactions routes", () => {
 				latest: vi.fn(),
 				report: vi.fn(),
 			}),
+			incidentsController: asValue({
+				list: vi.fn(),
+				getById: vi.fn(),
+				update: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

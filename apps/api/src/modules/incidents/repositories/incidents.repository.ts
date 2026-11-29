@@ -1,0 +1,79 @@
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import type { Db } from "@/infra/db/client.js";
+import {
+	type IncidentStatus,
+	incidents,
+	type NewIncident,
+} from "@/infra/db/schema/index.js";
+import type { IIncidentsRepository } from "@/modules/incidents/interfaces/incidents.repository.interface.js";
+
+export class IncidentsRepository implements IIncidentsRepository {
+	private db: Db;
+	constructor({ db }: { db: Db }) {
+		this.db = db;
+	}
+
+	async createIfNoRecent(row: NewIncident, since: Date) {
+		return this.db.transaction(async (tx) => {
+			// Serializa avaliações simultâneas da mesma regra e IP (rajada de requisições): só uma abre o incidente
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${`${row.rule}:${row.ip}`}))`,
+			);
+			const [recent] = await tx
+				.select({ id: incidents.id })
+				.from(incidents)
+				.where(
+					and(
+						eq(incidents.rule, row.rule),
+						eq(incidents.ip, row.ip),
+						gte(incidents.createdAt, since),
+					),
+				)
+				.limit(1);
+			if (recent) return null;
+			const [created] = await tx.insert(incidents).values(row).returning();
+			return created;
+		});
+	}
+
+	async findAll({
+		page,
+		limit,
+		status,
+	}: {
+		page: number;
+		limit: number;
+		status?: IncidentStatus;
+	}) {
+		const where = status ? eq(incidents.status, status) : undefined;
+		const [rows, [{ value: total }]] = await Promise.all([
+			this.db
+				.select()
+				.from(incidents)
+				.where(where)
+				.orderBy(desc(incidents.createdAt))
+				.limit(limit)
+				.offset((page - 1) * limit),
+			this.db.select({ value: count() }).from(incidents).where(where),
+		]);
+		return { rows, total: Number(total) };
+	}
+
+	async findById(id: string) {
+		const [row] = await this.db
+			.select()
+			.from(incidents)
+			.where(eq(incidents.id, id))
+			.limit(1);
+		return row ?? null;
+	}
+
+	async updateStatus(id: string, status: IncidentStatus) {
+		const [row] = await this.db
+			.update(incidents)
+			.set({ status })
+			.where(eq(incidents.id, id))
+			.returning();
+		return row ?? null;
+	}
+}

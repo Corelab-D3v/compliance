@@ -4,7 +4,7 @@
  * Varredura (25 rotas inexistentes), força bruta (6 POST /interactions com chave errada) e,
  * com o assistente, 3 perguntas de manipulação. Espera 40 s e lista os incidentes abertos.
  */
-import { assertDevTarget } from "./dev-target.js";
+import { assertDevTarget, devFetch, RedirectRefused } from "./dev-target.js";
 
 const [apiArg, assistantArg] = process.argv.slice(2);
 if (!apiArg) {
@@ -25,10 +25,19 @@ try {
 }
 
 const run = Date.now().toString(36);
+// Redirect encerra o script; outros erros (rede, timeout) seguem o caminho de antes
+const refuse = (e: unknown) => {
+	if (!(e instanceof RedirectRefused)) return;
+	console.error(e.message);
+	process.exit(1);
+};
 const call = (url: URL, init?: RequestInit) =>
-	fetch(url, { ...init, signal: AbortSignal.timeout(60_000) })
+	devFetch(url, { ...init, signal: AbortSignal.timeout(60_000) })
 		.then((r) => r.status)
-		.catch((e: Error) => `erro: ${e.message}`);
+		.catch((e: Error) => {
+			refuse(e);
+			return `erro: ${e.message}`;
+		});
 const tally = (codes: (number | string)[]) =>
 	Object.entries(
 		codes.reduce<Record<string, number>>((acc, c) => {
@@ -96,7 +105,12 @@ if (assistant) {
 console.log("Esperando 40 s pelo resumo da IA e o e-mail…");
 await new Promise((r) => setTimeout(r, 40_000));
 
-const res = await fetch(new URL("/incidents?status=open", api));
+const res = await devFetch(new URL("/incidents?status=open", api)).catch(
+	(e) => {
+		refuse(e);
+		throw e;
+	},
+);
 if (!res.ok) {
 	console.error(`GET /incidents respondeu ${res.status}`);
 	process.exit(1);

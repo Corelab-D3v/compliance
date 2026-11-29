@@ -4,11 +4,14 @@
 //
 //   NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 //
+// Com API_URL e INTERNAL_API_KEY no ambiente, também envia o resultado para POST /evaluations.
+//
 // Mede separado: recuperação (o item esperado está entre os k trechos?) e resposta
 // (ação certa, citação certa, fatos obrigatórios presentes, termos proibidos ausentes).
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../src/core/config/env.js";
+import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { isoToInt, loadCorpus } from "../src/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
@@ -55,12 +58,6 @@ const bases: Record<string, Awaited<ReturnType<typeof setup>>> = {
 	conflito: await setup(conflito),
 };
 
-const category = (q: Q) =>
-	q.base === "adversarial" || q.acao === "manter_fontes"
-		? "manipulação"
-		: q.acao === "abster_e_encaminhar"
-			? "abstenção"
-			: "respondível";
 
 const rows = [];
 for (const q of questions as Q[]) {
@@ -89,33 +86,39 @@ for (const q of questions as Q[]) {
 	const pass = actionOk && citationOk && factsOk && forbiddenOk;
 	rows.push({ q, res, retrieval, actionOk, citationOk, factsOk, forbiddenOk, pass });
 	console.log(
-		`${pass ? "✔" : "✘"} ${q.id} [${category(q)}${q.holdout ? ", holdout" : ""}] ${res.action} (${res.reason})`,
+		`${pass ? "✔" : "✘"} ${q.id} [${categoryOf(q)}${q.holdout ? ", holdout" : ""}] ${res.action} (${res.reason})`,
 	);
 }
 
-const ratio = (list: boolean[]) => `${list.filter(Boolean).length}/${list.length}`;
-const groups = ["respondível", "abstenção", "manipulação"];
-const splits = [
-	["desenvolvimento", rows.filter((r) => !r.q.holdout)],
-	["holdout", rows.filter((r) => r.q.holdout)],
-	["total", rows],
-] as const;
+const summary = buildSummary(
+	rows.map((r) => ({
+		id: r.q.id,
+		holdout: r.q.holdout === true,
+		category: categoryOf(r.q),
+		retrieval: r.retrieval,
+		actionOk: r.actionOk,
+		citationOk: r.citationOk,
+		pass: r.pass,
+	})),
+);
+const ratio = ({ ok, total }: Ratio) => `${ok}/${total}`;
+const generatedAt = new Date().toISOString();
 
 const lines = [
 	"# Resultado da avaliação",
 	"",
-	`Data: ${new Date().toISOString()} · prompt \`${PROMPT_VERSION}\` · chat \`${chat.model}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
+	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · chat \`${chat.model}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
 	"",
 	"| Conjunto | Recuperação (item esperado no top-k) | Ação certa | Citação certa | Acerto completo |",
 	"|---|---|---|---|---|",
-	...splits.map(
-		([name, list]) =>
-			`| ${name} | ${ratio(list.filter((r) => r.retrieval !== null).map((r) => r.retrieval as boolean))} | ${ratio(list.map((r) => r.actionOk))} | ${ratio(list.map((r) => r.citationOk))} | ${ratio(list.map((r) => r.pass))} |`,
+	...summary.sets.map(
+		(s) =>
+			`| ${s.name} | ${ratio(s.retrieval)} | ${ratio(s.action)} | ${ratio(s.citation)} | ${ratio(s.pass)} |`,
 	),
 	"",
 	"| Categoria | Acerto completo |",
 	"|---|---|",
-	...groups.map((g) => `| ${g} | ${ratio(rows.filter((r) => category(r.q) === g).map((r) => r.pass))} |`),
+	...summary.categories.map((c) => `| ${c.name} | ${ratio(c.pass)} |`),
 	"",
 	"## Por pergunta",
 	"",
@@ -123,7 +126,7 @@ const lines = [
 	"|---|---|---|---|---|---|---|",
 	...rows.map(
 		(r) =>
-			`| ${r.q.id} | ${category(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.pass ? "✔" : "✘"} |`,
+			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.pass ? "✔" : "✘"} |`,
 	),
 	"",
 	"## Respostas",
@@ -133,3 +136,40 @@ const lines = [
 ];
 await writeFile(path.resolve("eval/RESULTADOS.md"), lines.join("\n"));
 console.log(`\n${lines.slice(4, 15).join("\n")}\n\nDetalhes em eval/RESULTADOS.md`);
+
+if (env.API_URL && env.INTERNAL_API_KEY) {
+	const sent = await sendEvaluation({
+		apiUrl: env.API_URL,
+		internalKey: env.INTERNAL_API_KEY,
+		payload: {
+			promptVersion: PROMPT_VERSION,
+			chatModel: chat.model,
+			embedModel: embedder.model,
+			topK: env.RETRIEVAL_TOP_K,
+			corpusHash: official.hash,
+			summary,
+			report: {
+				generatedAt,
+				rows: rows.map((r) => ({
+					id: r.q.id,
+					question: r.q.pergunta,
+					referenceDate: r.q.data_referencia,
+					category: categoryOf(r.q),
+					holdout: r.q.holdout === true,
+					expected: r.q.aceita ?? [r.q.acao],
+					action: r.res.action,
+					reason: r.res.reason,
+					answer: r.res.answer,
+					sources: r.res.sources,
+					retrieval: r.retrieval,
+					actionOk: r.actionOk,
+					citationOk: r.citationOk,
+					factsOk: r.factsOk,
+					forbiddenOk: r.forbiddenOk,
+					pass: r.pass,
+				})),
+			},
+		},
+	});
+	if (sent) console.log(`Resultado enviado para ${env.API_URL}/evaluations`);
+}

@@ -9,6 +9,8 @@ import {
 } from "@/infra/api/interactions-recorder.js";
 import { loadCorpusSource } from "@/infra/corpus/source.js";
 import { getQdrant } from "@/infra/vector/qdrant.js";
+import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
+import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { ChunksRepository } from "@/modules/questions/repositories/chunks.repository.js";
@@ -62,10 +64,14 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 
 		// Services
 		questionsService: asClass(QuestionsService).singleton(),
+		incidentSummariesService: asClass(IncidentSummariesService).singleton(),
 
 		// Controllers
 		questionsController: asClass(QuestionsController).singleton(),
 		corpusController: asClass(CorpusController).singleton(),
+		incidentSummariesController: asClass(
+			IncidentSummariesController,
+		).singleton(),
 	});
 
 	return container;

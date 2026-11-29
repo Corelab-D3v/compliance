@@ -33,6 +33,8 @@ src/
 
 `POST /questions` `{ question, referenceDate? }` (data AAAA-MM-DD; padrão hoje em São Paulo) → `{ action, answer, sources: [{ document, version, item, excerpt }] }`. Limite de `ASK_RATE_LIMIT_MAX` perguntas por minuto por IP. `GET /health` e `GET /ready`.
 
+`POST /incident-summaries` (uso interno, `x-internal-key`; sem ela, 401) `{ rule, ip, eventCount, windowStart, windowEnd, sample: [{ createdAt, type, method, path, status }] }` (até 50 eventos) → `{ summary, whereToLook, immediateAction }` (até 600 caracteres cada). A API chama quando abre um incidente de segurança. Os eventos vão ao modelo como JSON num único bloco `<eventos>`, declarado como dado no prompt (`INCIDENT_PROMPT_VERSION`), porque o atacante controla o path. Sem IA, erro do modelo ou resposta fora do formato → 503 `AI_UNAVAILABLE`, e a API mantém o texto padrão.
+
 ## Avaliação
 
 ```bash

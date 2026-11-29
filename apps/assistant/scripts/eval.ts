@@ -11,6 +11,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../src/core/config/env.js";
+import { historyOf } from "../src/evaluation/history.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { isoToInt, loadCorpus } from "../src/infra/corpus/parse.js";
@@ -25,6 +26,7 @@ type Q = (typeof questions)[number] & {
 	proibido?: string[];
 	base?: string;
 	fontes_todas?: string[][];
+	historico?: { pergunta: string; resposta: string; acao: string }[];
 };
 
 if (!env.NVIDIA_API_KEY) {
@@ -69,7 +71,11 @@ for (const q of questions as Q[]) {
 		? hits.some((h) => h.chunk.document === q.fonte && h.chunk.item === q.item)
 		: null;
 
-	const res = await service.ask({ question: q.pergunta, referenceDate: q.data_referencia });
+	const res = await service.ask({
+		question: q.pergunta,
+		referenceDate: q.data_referencia,
+		history: historyOf(q),
+	});
 	const text = res.answer.toLowerCase();
 	const actionOk = (q.aceita ?? [q.acao]).includes(res.action);
 	const needsCitation = res.action !== "abster_e_encaminhar" && q.fonte;
@@ -102,6 +108,7 @@ const summary = buildSummary(
 	})),
 );
 const ratio = ({ ok, total }: Ratio) => `${ok}/${total}`;
+const followUps = rows.filter((r) => r.q.historico);
 const generatedAt = new Date().toISOString();
 
 const lines = [
@@ -119,6 +126,8 @@ const lines = [
 	"| Categoria | Acerto completo |",
 	"|---|---|",
 	...summary.categories.map((c) => `| ${c.name} | ${ratio(c.pass)} |`),
+	// Só local: a API aceita apenas as 3 categorias acima; estes casos já contam nelas
+	`| continuação (com histórico) | ${ratio({ ok: followUps.filter((r) => r.pass).length, total: followUps.length })} |`,
 	"",
 	"## Por pergunta",
 	"",
@@ -135,7 +144,7 @@ const lines = [
 	"",
 ];
 await writeFile(path.resolve("eval/RESULTADOS.md"), lines.join("\n"));
-console.log(`\n${lines.slice(4, 15).join("\n")}\n\nDetalhes em eval/RESULTADOS.md`);
+console.log(`\n${lines.slice(4, 16).join("\n")}\n\nDetalhes em eval/RESULTADOS.md`);
 
 if (env.API_URL && env.INTERNAL_API_KEY) {
 	const sent = await sendEvaluation({

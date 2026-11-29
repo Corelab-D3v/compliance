@@ -4,11 +4,16 @@ import { getRedis } from "@/infra/cache/client.js";
 import { getDb } from "@/infra/db/client.js";
 
 /**
- * Endpoints de health check (públicos, fora da autenticação).
+ * Endpoints de health check (públicos, fora da autenticação) e `GET /` → /docs.
  * - GET /health  -> liveness: o processo está de pé.
  * - GET /ready   -> readiness: dependências (DB e Redis) respondem.
  */
 export default fp(async (fastify) => {
+	// Quem abre a URL da API no navegador cai na documentação, não num 404
+	fastify.get("/", { schema: { hide: true } }, (_request, reply) =>
+		reply.redirect("/docs"),
+	);
+
 	fastify.get(
 		"/health",
 		{

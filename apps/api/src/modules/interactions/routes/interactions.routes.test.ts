@@ -82,6 +82,12 @@ describe("interactions routes", () => {
 				list: vi.fn(),
 				download: vi.fn(),
 			}),
+			evaluationsController: asValue({
+				create: vi.fn(),
+				list: vi.fn(),
+				latest: vi.fn(),
+				report: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

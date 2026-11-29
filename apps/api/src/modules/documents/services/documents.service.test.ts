@@ -4,9 +4,9 @@ import {
 	fileChecker,
 	noopMalwareScanner,
 } from "@/infra/security/file-checks.js";
-import { minimalPdf } from "@/infra/security/pdf-fixtures.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IDocumentsRepository } from "@/modules/documents/interfaces/documents.repository.interface.js";
+import { minimalPdf } from "@/testing/pdf-fixtures.js";
 import { DocumentsService } from "./documents.service.js";
 
 const checker = fileChecker({ malwareScanner: noopMalwareScanner });

@@ -65,16 +65,51 @@ const formatSize = (bytes: number) =>
 		? `${bytes / (1024 * 1024)} MB`
 		: `${Math.round(bytes / 1024)} KB`;
 
-/** Varre os nomes PDF (`/Nome`) já decodificando `#xx` (ex. `/Java#53cript`). */
-function dangerousNameInBytes(buffer: Buffer) {
-	const text = buffer.toString("latin1");
+// Curtos: aparecem por acaso no binário de um stream comprimido
+const SHORT_NAMES = new Set(["JS", "AA"]);
+
+function findName(text: string, skipShort: boolean) {
 	for (const [, raw] of text.matchAll(/\/([^\s/[\]()<>{}%]+)/g)) {
 		const name = raw.replace(/#([0-9a-fA-F]{2})/g, (_, h) =>
 			String.fromCharCode(Number.parseInt(h, 16)),
 		);
-		if (DANGEROUS_NAMES.has(name)) return name;
+		if (DANGEROUS_NAMES.has(name) && !(skipShort && SHORT_NAMES.has(name)))
+			return name;
 	}
 	return null;
+}
+
+/** O texto sem os corpos de stream (`stream`…`endstream`), em tempo linear. */
+function withoutStreamBodies(text: string) {
+	let out = "";
+	let from = 0;
+	for (let i = text.indexOf("stream", from); i !== -1; ) {
+		const eol = text[i + 6] === "\r" ? i + 8 : i + 7;
+		const isStart =
+			text.slice(Math.max(0, i - 3), i) !== "end" &&
+			(text[i + 6] === "\n" || text.slice(i + 6, i + 8) === "\r\n");
+		if (!isStart) {
+			i = text.indexOf("stream", i + 6);
+			continue;
+		}
+		const end = text.indexOf("endstream", eol);
+		if (end === -1) break;
+		out += text.slice(from, eol);
+		from = end;
+		i = text.indexOf("stream", end + 9);
+	}
+	return out + text.slice(from);
+}
+
+/**
+ * Varre os nomes PDF (`/Nome`) já decodificando `#xx` (ex. `/Java#53cript`).
+ * Nomes longos em todo o arquivo; /JS e /AA só fora dos corpos de stream. Sozinhos eles
+ * não fazem nada: precisam de um /S /JavaScript ou /Launch, que segue visto em todo lugar,
+ * então um stream falso (dentro de uma string) não esconde um ataque.
+ */
+function dangerousNameInBytes(buffer: Buffer) {
+	const text = buffer.toString("latin1");
+	return findName(text, true) ?? findName(withoutStreamBodies(text), false);
 }
 
 // O pdf.js devolve Map (ou null) nas três consultas
@@ -193,13 +228,17 @@ export function fileChecker({
 }): IFileChecker {
 	return {
 		async check({ filename, buffer, allowed, maxBytes }) {
+			// Erro de quem chama, não do arquivo: todo tipo aceito precisa de limite
+			for (const kind of allowed)
+				if (maxBytes[kind] === undefined)
+					throw new Error(`fileChecker: falta maxBytes para "${kind}"`);
 			const type = BY_EXT[filename.toLowerCase().split(".").pop() ?? ""];
 			if (!type || !allowed.includes(type.kind))
 				throw new UnprocessableError(
 					`Tipo de arquivo não aceito: envie ${allowed.map((k) => KIND_LABEL[k]).join(" ou ")}.`,
 				);
-			const max = maxBytes[type.kind];
-			if (max !== undefined && buffer.length > max)
+			const max = maxBytes[type.kind] as number;
+			if (buffer.length > max)
 				throw new UnprocessableError(
 					`Arquivo grande demais (limite ${formatSize(max)} para ${KIND_LABEL[type.kind]}).`,
 				);

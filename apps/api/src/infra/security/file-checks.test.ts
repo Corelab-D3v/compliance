@@ -1,12 +1,12 @@
 import webp from "@jimp/wasm-webp";
 import { Jimp } from "jimp";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { minimalPdf, pdfWithJsInObjectStream } from "@/testing/pdf-fixtures.js";
 import {
 	type FileKind,
 	fileChecker,
 	noopMalwareScanner,
 } from "./file-checks.js";
-import { minimalPdf, pdfWithJsInObjectStream } from "./pdf-fixtures.js";
 
 const checker = fileChecker({ malwareScanner: noopMalwareScanner });
 const ALL: FileKind[] = ["markdown", "pdf", "image"];
@@ -106,6 +106,25 @@ describe("fileChecker", () => {
 		);
 	});
 
+	it("PDF limpo com /JS e /AA por acaso nos bytes de um stream é aceito", async () => {
+		// Dado comprimido é binário: sequências curtas de nome aparecem sem querer
+		const pdf = minimalPdf("\xff\x9c/JS \x01\xfe/AA \x02x");
+		expect(pdf.includes("/JS ")).toBe(true);
+		expect(pdf.includes("/AA ")).toBe(true);
+		await expect(check("a.pdf", pdf)).resolves.toMatchObject({ kind: "pdf" });
+	});
+
+	it("stream falso dentro de string não esconde nomes perigosos", async () => {
+		// O corpo de stream só deixa passar /JS e /AA; os nomes longos continuam vistos
+		const pdf = minimalPdf(
+			"Ola",
+			"/X (>> stream\n) /AA << /O << /S /JavaScript /JS (x) >> >> /Y (endstream)",
+		);
+		await expect(check("a.pdf", pdf)).rejects.toEqual(
+			unprocessable(/contém \/JavaScript \(/),
+		);
+	});
+
 	it("PDF que não abre é recusado", async () => {
 		await expect(check("a.pdf", Buffer.from("%PDF-1.7 lixo"))).rejects.toEqual(
 			unprocessable(/Não foi possível ler o PDF/),
@@ -153,6 +172,52 @@ describe("fileChecker", () => {
 		);
 		expect(decode).not.toHaveBeenCalled();
 		decode.mockRestore();
+	});
+
+	// JPEG: SOF0 em FF C0 (altura em +5, largura em +7). WebP: cabeçalho VP8X montado à mão.
+	it.each([
+		[
+			"bomba.jpg",
+			() => {
+				const b = Buffer.from(jpg);
+				const sof = b.indexOf(Buffer.from([0xff, 0xc0]));
+				b.writeUInt16BE(65_535, sof + 5);
+				b.writeUInt16BE(65_535, sof + 7);
+				return b;
+			},
+		],
+		[
+			"bomba.webp",
+			() => {
+				const b = Buffer.alloc(30);
+				b.write("RIFF", 0, "latin1");
+				b.writeUInt32LE(22, 4);
+				b.write("WEBPVP8X", 8, "latin1");
+				b.writeUInt32LE(10, 16);
+				b.writeUIntLE(30_000 - 1, 24, 3); // largura - 1
+				b.writeUIntLE(30_000 - 1, 27, 3); // altura - 1
+				return b;
+			},
+		],
+	])(
+		"%s acima de 40 megapixels é recusado sem decodificar",
+		async (name, make) => {
+			const decode = vi.spyOn(Jimp, "fromBuffer");
+			await expect(check(name, make())).rejects.toEqual(
+				unprocessable(/megapixels/),
+			);
+			expect(decode).not.toHaveBeenCalled();
+			decode.mockRestore();
+		},
+	);
+
+	it("tipo permitido sem limite de tamanho é erro de programação, não 422", async () => {
+		const error = await check("a.png", png, ["pdf", "image"], {
+			pdf: 1024,
+		}).catch((e) => e);
+		expect(error).toBeInstanceOf(Error);
+		expect(error.statusCode).toBeUndefined();
+		expect(error.message).toMatch(/image/);
 	});
 
 	it("arquivo acima do limite do tipo é recusado", async () => {

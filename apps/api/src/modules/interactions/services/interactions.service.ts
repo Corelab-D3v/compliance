@@ -1,6 +1,5 @@
-import type { FastifyBaseLogger } from "fastify";
 import { NotFoundError } from "@/core/errors/index.js";
-import type { ISecurityEventsRepository } from "@/modules/incidents/interfaces/security-events.repository.interface.js";
+import type { IIncidentsService } from "@/modules/incidents/interfaces/incidents.service.interface.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
 import type { IInteractionsService } from "@/modules/interactions/interfaces/interactions.service.interface.js";
 import type {
@@ -11,20 +10,16 @@ import type {
 
 export class InteractionsService implements IInteractionsService {
 	private repo: IInteractionsRepository;
-	private securityEvents: ISecurityEventsRepository;
-	private logger: FastifyBaseLogger;
+	private incidents: IIncidentsService;
 	constructor({
 		interactionsRepository,
-		securityEventsRepository,
-		logger,
+		incidentsService,
 	}: {
 		interactionsRepository: IInteractionsRepository;
-		securityEventsRepository: ISecurityEventsRepository;
-		logger: FastifyBaseLogger;
+		incidentsService: IIncidentsService;
 	}) {
 		this.repo = interactionsRepository;
-		this.securityEvents = securityEventsRepository;
-		this.logger = logger;
+		this.incidents = incidentsService;
 	}
 
 	async create(data: CreateInteractionBody) {
@@ -34,19 +29,14 @@ export class InteractionsService implements IInteractionsService {
 		// Manipulação barrada conta para a regra de ataque ao assistente; fora do caminho da resposta
 		const ip = data.clientIp;
 		if (data.action === "manter_fontes" && ip)
-			Promise.resolve()
-				.then(() =>
-					this.securityEvents.record({
-						ip,
-						type: "manipulation",
-						method: "POST",
-						path: `/interactions/${interaction.id}`,
-						status: 201,
-					}),
-				)
-				.catch((err) =>
-					this.logger.error(err, "falha ao gravar evento de manipulação"),
-				);
+			// track grava, avalia as regras e nunca lança
+			void this.incidents.track({
+				ip,
+				type: "manipulation",
+				method: "POST",
+				path: `/interactions/${interaction.id}`,
+				status: 201,
+			});
 		return { ...interaction, handoffId: handoff?.id ?? null };
 	}
 

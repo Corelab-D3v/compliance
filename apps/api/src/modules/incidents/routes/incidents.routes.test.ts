@@ -1,0 +1,128 @@
+import { asValue } from "awilix";
+import Fastify, { type FastifyInstance } from "fastify";
+import {
+	serializerCompiler,
+	validatorCompiler,
+} from "fastify-type-provider-zod";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { container } from "@/core/di/container.js";
+import { NotFoundError } from "@/core/errors/index.js";
+import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
+import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
+import { IncidentsController } from "@/modules/incidents/controllers/incidents.controller.js";
+import type { IIncidentsService } from "@/modules/incidents/interfaces/incidents.service.interface.js";
+import { incidentsRoutes } from "./index.js";
+
+const id = "2d8f5c74-8c5f-4f3e-9f2a-4a5c3e9d1f33";
+const now = new Date("2026-11-29T12:00:00Z");
+const incident = {
+	id,
+	createdAt: now,
+	rule: "varredura",
+	ip: "203.0.113.9",
+	eventCount: 25,
+	windowStart: new Date(now.getTime() - 60_000),
+	windowEnd: now,
+	sample: [
+		{
+			createdAt: now.toISOString(),
+			type: "not_found",
+			method: "GET",
+			path: "/wp-admin",
+			status: 404,
+		},
+	],
+	summary: "IP 203.0.113.9 fez 25 requisições a rotas inexistentes.",
+	whereToLook: `GET /incidents/${id} e os logs da API`,
+	immediateAction: "Bloquear o IP no proxy se continuar.",
+	aiGenerated: false,
+	status: "open",
+	emailedAt: null,
+};
+
+describe("incidents routes", () => {
+	let fastify: FastifyInstance;
+	const service = { list: vi.fn(), getById: vi.fn(), update: vi.fn() };
+
+	beforeAll(async () => {
+		container.register({
+			incidentsController: asValue(
+				new IncidentsController({
+					incidentsService: service as unknown as IIncidentsService,
+				}),
+			),
+		});
+		fastify = Fastify();
+		fastify.setValidatorCompiler(validatorCompiler);
+		fastify.setSerializerCompiler(serializerCompiler);
+		await fastify.register(swaggerPlugin);
+		await fastify.register(errorHandlerPlugin);
+		await fastify.register(incidentsRoutes, { prefix: "/incidents" });
+		await fastify.ready();
+	});
+	afterAll(() => fastify.close());
+	beforeEach(() => vi.resetAllMocks());
+
+	it("lista com filtro de status", async () => {
+		service.list.mockResolvedValue({
+			data: [incident],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		const res = await fastify.inject({ url: "/incidents?status=open" });
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({
+			status: "open",
+			page: 1,
+			limit: 20,
+		});
+		expect(res.json().data[0]).toMatchObject({
+			rule: "varredura",
+			windowEnd: now.toISOString(),
+		});
+		expect(
+			(await fastify.inject({ url: "/incidents?status=fechado" })).statusCode,
+		).toBe(400);
+	});
+
+	it("404 quando não existe", async () => {
+		service.getById.mockRejectedValue(new NotFoundError("Incident", id));
+		expect((await fastify.inject({ url: `/incidents/${id}` })).statusCode).toBe(
+			404,
+		);
+	});
+
+	it("PATCH com status inválido é 400; válido devolve o incidente", async () => {
+		const bad = await fastify.inject({
+			method: "PATCH",
+			url: `/incidents/${id}`,
+			payload: { status: "closed" },
+		});
+		expect(bad.statusCode).toBe(400);
+		expect(service.update).not.toHaveBeenCalled();
+
+		service.update.mockResolvedValue({ ...incident, status: "acknowledged" });
+		const ok = await fastify.inject({
+			method: "PATCH",
+			url: `/incidents/${id}`,
+			payload: { status: "acknowledged" },
+		});
+		expect(ok.statusCode).toBe(200);
+		expect(service.update).toHaveBeenCalledWith(id, { status: "acknowledged" });
+		expect(ok.json().status).toBe("acknowledged");
+	});
+
+	it("documenta as rotas no OpenAPI", () => {
+		const spec = fastify.swagger() as { paths: Record<string, unknown> };
+		expect(Object.keys(spec.paths)).toEqual(
+			expect.arrayContaining(["/incidents/", "/incidents/{id}"]),
+		);
+	});
+});

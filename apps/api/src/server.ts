@@ -20,7 +20,7 @@ import securityEventsPlugin from "./infra/plugins/security-events.plugin.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
 import { initSentry, Sentry } from "./infra/sentry.js";
 import { seedDocuments } from "./modules/documents/services/seed.js";
-import type { ISecurityEventsRepository } from "./modules/incidents/interfaces/security-events.repository.interface.js";
+import type { IIncidentsService } from "./modules/incidents/interfaces/incidents.service.interface.js";
 import { appModules } from "./modules/index.js";
 
 const fastify = Fastify({
@@ -56,11 +56,11 @@ async function bootstrap() {
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);
 	await fastify.register(healthPlugin);
-	const securityEventsRepository = container.resolve<ISecurityEventsRepository>(
-		"securityEventsRepository",
-	);
+	// Eventos suspeitos: grava e avalia as regras de incidente fora do caminho da resposta
+	const incidentsService =
+		container.resolve<IIncidentsService>("incidentsService");
 	await fastify.register(securityEventsPlugin, {
-		record: (e) => securityEventsRepository.record(e),
+		record: (e) => incidentsService.track(e),
 	});
 
 	await fastify.register(appModules);

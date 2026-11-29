@@ -1,0 +1,26 @@
+import type { Incident } from "@/infra/db/schema/index.js";
+import type { SecurityEventInput } from "@/modules/incidents/interfaces/security-events.repository.interface.js";
+import type {
+	ListIncidentsQuery,
+	UpdateIncidentBody,
+} from "@/modules/incidents/schemas/index.js";
+
+/** Completa o incidente em segundo plano (resumo por IA, e-mail). Nunca lança. */
+export interface IIncidentEnricher {
+	enrich(incident: Incident): Promise<void>;
+}
+
+export interface IIncidentsService {
+	/** Grava o evento e avalia as regras; nunca lança (chamado fora do caminho da resposta). */
+	track(event: SecurityEventInput): Promise<void>;
+	evaluate(
+		ip: string,
+		type: SecurityEventInput["type"],
+	): Promise<Incident | null>;
+	list(query: ListIncidentsQuery): Promise<{
+		data: Incident[];
+		meta: { total: number; page: number; limit: number; totalPages: number };
+	}>;
+	getById(id: string): Promise<Incident>;
+	update(id: string, data: UpdateIncidentBody): Promise<Incident>;
+}

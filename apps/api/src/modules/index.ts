@@ -3,6 +3,7 @@ import { attachmentsRoutes } from "./attachments/routes/index.js";
 import { documentsRoutes } from "./documents/routes/index.js";
 import { evaluationsRoutes } from "./evaluations/routes/index.js";
 import { handoffsRoutes } from "./handoffs/routes/index.js";
+import { incidentsRoutes } from "./incidents/routes/index.js";
 import { interactionsRoutes } from "./interactions/routes/index.js";
 
 /**
@@ -14,6 +15,7 @@ export async function appModules(fastify: FastifyInstance) {
 	await fastify.register(handoffsRoutes, { prefix: "/handoffs" });
 	await fastify.register(documentsRoutes, { prefix: "/documents" });
 	await fastify.register(evaluationsRoutes, { prefix: "/evaluations" });
+	await fastify.register(incidentsRoutes, { prefix: "/incidents" });
 	// Caminhos completos (/handoffs/:id/attachments, /attachments/:id/download)
 	await fastify.register(attachmentsRoutes);
 }

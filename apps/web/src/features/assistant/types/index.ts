@@ -34,6 +34,8 @@ export const answerSchema = z.object({
   answer: z.string(),
   sources: z.array(sourceSchema),
   conversationId: z.uuid(),
+  // Pergunta completa que o assistente usou, quando reescreveu uma de continuação.
+  rewrittenQuestion: z.string().nullish(),
 });
 
 export type AnswerAction = z.infer<typeof answerActionSchema>;

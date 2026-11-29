@@ -1,12 +1,12 @@
 import {
 	and,
-	asc,
 	count,
 	countDistinct,
 	desc,
 	eq,
 	gt,
 	isNotNull,
+	ne,
 	sql,
 } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
@@ -17,6 +17,8 @@ import type {
 } from "@/modules/conversations/interfaces/conversations.repository.interface.js";
 
 const { conversationId, createdAt } = interactions;
+// Uma conversa pode receber trocas sem fim (10/min por IP): o detalhe mostra só as mais recentes
+const MAX_TURNS = 100;
 
 export class ConversationsRepository implements IConversationsRepository {
 	private db: Db;
@@ -43,7 +45,8 @@ export class ConversationsRepository implements IConversationsRepository {
 				.from(interactions)
 				.where(where)
 				.groupBy(conversationId)
-				.orderBy(desc(lastAt))
+				// Desempate por id: página estável quando a última atividade empata
+				.orderBy(desc(lastAt), conversationId)
 				.limit(limit)
 				.offset((page - 1) * limit),
 			this.db
@@ -54,15 +57,18 @@ export class ConversationsRepository implements IConversationsRepository {
 	}
 
 	async getTurns(id: string) {
-		return this.db
+		const rows = await this.db
 			.select()
 			.from(interactions)
 			.where(eq(conversationId, id))
-			.orderBy(asc(createdAt));
+			.orderBy(desc(createdAt))
+			.limit(MAX_TURNS);
+		return rows.reverse();
 	}
 
 	async recentContext(
 		id: string,
+		clientIp: string,
 		{ limit, minutes }: { limit: number; minutes: number },
 	) {
 		const rows = await this.db
@@ -75,6 +81,9 @@ export class ConversationsRepository implements IConversationsRepository {
 			.where(
 				and(
 					eq(conversationId, id),
+					// Só trocas do mesmo IP (nulo nunca casa) e sem tentativa de manipulação
+					eq(interactions.clientIp, clientIp),
+					ne(interactions.action, "manter_fontes"),
 					gt(createdAt, sql`now() - make_interval(mins => ${minutes})`),
 				),
 			)

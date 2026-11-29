@@ -38,8 +38,10 @@ export class ConversationsService implements IConversationsService {
 		};
 	}
 
-	async context(id: string) {
-		const turns = await this.repo.recentContext(id, {
+	async context(id: string, clientIp: string | undefined) {
+		// Sem saber quem pergunta não dá para amarrar o contexto a ela: pergunta tratada sozinha
+		if (!clientIp) return { turns: [] };
+		const turns = await this.repo.recentContext(id, clientIp, {
 			limit: CONTEXT_TURNS,
 			minutes: CONTEXT_MINUTES,
 		});

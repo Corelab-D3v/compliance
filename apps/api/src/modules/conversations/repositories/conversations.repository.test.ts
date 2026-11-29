@@ -1,0 +1,94 @@
+import { drizzle, type NodePgClient } from "drizzle-orm/node-postgres";
+import { describe, expect, it } from "vitest";
+import type { Db } from "@/infra/db/client.js";
+import { ConversationsRepository } from "./conversations.repository.js";
+
+// Drizzle de verdade sobre um client falso: registra o SQL gerado e devolve as linhas pedidas
+const fakeDb = (rowsFor: (sql: string) => unknown[][] = () => []) => {
+	const queries: { text: string; values: unknown[] }[] = [];
+	const client = {
+		query: async (q: { text: string }, values: unknown[]) => {
+			queries.push({ text: q.text, values });
+			return { rows: rowsFor(q.text), fields: [] };
+		},
+	};
+	return {
+		db: drizzle({ client: client as unknown as NodePgClient }) as unknown as Db,
+		queries,
+	};
+};
+
+const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
+
+describe("ConversationsRepository.recentContext", () => {
+	it("usa limite 3 e janela de 30 min e devolve do mais antigo ao mais novo", async () => {
+		// O banco devolve do mais novo ao mais antigo (ORDER BY created_at DESC)
+		const { db, queries } = fakeDb(() => [
+			["terceira", "r3", "responder"],
+			["segunda", "r2", "responder"],
+			["primeira", "r1", "manter_fontes"],
+		]);
+		const turns = await new ConversationsRepository({ db }).recentContext(id, {
+			limit: 3,
+			minutes: 30,
+		});
+
+		expect(queries).toHaveLength(1);
+		const [q] = queries;
+		expect(q.text).toMatch(/"conversation_id" = \$1/);
+		expect(q.text).toMatch(
+			/"created_at" > now\(\) - make_interval\(mins => \$2\)/,
+		);
+		expect(q.text).toMatch(
+			/order by "interactions"\."created_at" desc limit \$3/,
+		);
+		expect(q.values).toEqual([id, 30, 3]);
+		expect(turns.map((t) => t.question)).toEqual([
+			"primeira",
+			"segunda",
+			"terceira",
+		]);
+	});
+});
+
+describe("ConversationsRepository.list", () => {
+	it("faz uma única consulta agregada, paginada pela última atividade", async () => {
+		const { db, queries } = fakeDb((sql) =>
+			/count\(distinct/.test(sql)
+				? [[1]]
+				: [
+						[
+							id,
+							"2026-11-28 12:00:00",
+							"2026-11-28 12:05:00",
+							2,
+							"Posso resgatar antes?",
+							"200.1.2.3",
+						],
+					],
+		);
+		const { rows, total } = await new ConversationsRepository({ db }).list({
+			page: 2,
+			limit: 10,
+		});
+
+		// Uma consulta para a página (agregada) e uma para o total
+		expect(queries).toHaveLength(2);
+		const page = queries.find((q) => !/count\(distinct/.test(q.text));
+		expect(page?.text).toMatch(/group by "interactions"\."conversation_id"/);
+		expect(page?.text).toMatch(/"conversation_id" is not null/);
+		expect(page?.text).toMatch(
+			/order by max\("interactions"\."created_at"\) desc limit \$1 offset \$2/,
+		);
+		expect(page?.values).toEqual([10, 10]);
+		expect(total).toBe(1);
+		expect(rows[0]).toMatchObject({
+			id,
+			turns: 2,
+			firstQuestion: "Posso resgatar antes?",
+			clientIp: "200.1.2.3",
+		});
+		expect(rows[0].startedAt).toBeInstanceOf(Date);
+		expect(rows[0].lastAt.toISOString()).toBe("2026-11-28T12:05:00.000Z");
+	});
+});

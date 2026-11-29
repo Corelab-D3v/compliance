@@ -95,6 +95,11 @@ describe("interactions routes", () => {
 				getById: vi.fn(),
 				update: vi.fn(),
 			}),
+			conversationsController: asValue({
+				list: vi.fn(),
+				getById: vi.fn(),
+				context: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

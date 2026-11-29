@@ -27,6 +27,9 @@ import { r2Storage } from "@/infra/storage/r2.js";
 import { AttachmentsController } from "@/modules/attachments/controllers/attachments.controller.js";
 import { AttachmentsRepository } from "@/modules/attachments/repositories/attachments.repository.js";
 import { AttachmentsService } from "@/modules/attachments/services/attachments.service.js";
+import { ConversationsController } from "@/modules/conversations/controllers/conversations.controller.js";
+import { ConversationsRepository } from "@/modules/conversations/repositories/conversations.repository.js";
+import { ConversationsService } from "@/modules/conversations/services/conversations.service.js";
 import { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
 import { DocumentsRepository } from "@/modules/documents/repositories/documents.repository.js";
 import {
@@ -117,6 +120,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		evaluationsRepository: asClass(EvaluationsRepository).singleton(),
 		securityEventsRepository: asClass(SecurityEventsRepository).singleton(),
 		incidentsRepository: asClass(IncidentsRepository).singleton(),
+		conversationsRepository: asClass(ConversationsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
@@ -125,6 +129,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		attachmentsService: asClass(AttachmentsService).singleton(),
 		evaluationsService: asClass(EvaluationsService).singleton(),
 		incidentsService: asClass(IncidentsService).singleton(),
+		conversationsService: asClass(ConversationsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
@@ -133,6 +138,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		attachmentsController: asClass(AttachmentsController).singleton(),
 		evaluationsController: asClass(EvaluationsController).singleton(),
 		incidentsController: asClass(IncidentsController).singleton(),
+		conversationsController: asClass(ConversationsController).singleton(),
 	});
 
 	return container;

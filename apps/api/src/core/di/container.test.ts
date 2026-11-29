@@ -30,6 +30,9 @@ describe("setupContainer", () => {
 		"incidentEnricher",
 		"incidentsService",
 		"incidentsController",
+		"conversationsRepository",
+		"conversationsService",
+		"conversationsController",
 	])("resolve %s", (name) => {
 		expect(setupContainer(logger).resolve(name)).toBeDefined();
 	});

@@ -1,0 +1,159 @@
+import { asValue } from "awilix";
+import Fastify, { type FastifyInstance } from "fastify";
+import {
+	serializerCompiler,
+	validatorCompiler,
+} from "fastify-type-provider-zod";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { container } from "@/core/di/container.js";
+import { NotFoundError } from "@/core/errors/index.js";
+import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
+import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
+import { ConversationsController } from "@/modules/conversations/controllers/conversations.controller.js";
+import type { IConversationsService } from "@/modules/conversations/interfaces/conversations.service.interface.js";
+import { conversationsRoutes } from "./index.js";
+
+const KEY = "test-internal-key-0123456789abcdef";
+const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
+const at = new Date("2026-11-28T12:00:00Z");
+const turn = {
+	id: "5d0c7f1e-3b0a-4c47-9a51-0f1b2c3d4e5f",
+	question: "Posso resgatar antes de 30 dias?",
+	referenceDate: "2026-11-28",
+	action: "responder",
+	answer: "Não.",
+	sources: [],
+	reason: "answered",
+	promptVersion: "compliance-v4",
+	model: null,
+	latencyMs: 900,
+	clientIp: "200.1.2.3",
+	conversationId: id,
+	rewrittenQuestion: null,
+	createdAt: at,
+};
+
+describe("conversations routes", () => {
+	let fastify: FastifyInstance;
+	const service = { list: vi.fn(), getById: vi.fn(), context: vi.fn() };
+
+	beforeAll(async () => {
+		container.register({
+			conversationsController: asValue(
+				new ConversationsController({
+					conversationsService: service as unknown as IConversationsService,
+				}),
+			),
+		});
+		fastify = Fastify();
+		fastify.setValidatorCompiler(validatorCompiler);
+		fastify.setSerializerCompiler(serializerCompiler);
+		await fastify.register(swaggerPlugin);
+		await fastify.register(errorHandlerPlugin);
+		await fastify.register(conversationsRoutes, { prefix: "/conversations" });
+		await fastify.ready();
+	});
+	afterAll(() => fastify.close());
+	beforeEach(() => vi.resetAllMocks());
+
+	it("context exige a chave interna", async () => {
+		for (const headers of [{}, { "x-internal-key": "errada" }]) {
+			const res = await fastify.inject({
+				url: `/conversations/${id}/context`,
+				headers,
+			});
+			expect(res.statusCode).toBe(401);
+		}
+		expect(service.context).not.toHaveBeenCalled();
+	});
+
+	it("context sem trocas devolve turns vazio", async () => {
+		service.context.mockResolvedValue({ turns: [] });
+		const res = await fastify.inject({
+			url: `/conversations/${id}/context`,
+			headers: { "x-internal-key": KEY },
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.json()).toEqual({ turns: [] });
+		expect(service.context).toHaveBeenCalledWith(id);
+	});
+
+	it("context devolve só pergunta, resposta e ação (sem IP nem fontes)", async () => {
+		service.context.mockResolvedValue({
+			turns: [{ ...turn, question: "q", answer: "a" }],
+		});
+		const res = await fastify.inject({
+			url: `/conversations/${id}/context`,
+			headers: { "x-internal-key": KEY },
+		});
+		expect(res.json()).toEqual({
+			turns: [{ question: "q", answer: "a", action: "responder" }],
+		});
+	});
+
+	it("GET /conversations/:id inexistente é 404", async () => {
+		service.getById.mockRejectedValue(new NotFoundError("Conversation", id));
+		const res = await fastify.inject({ url: `/conversations/${id}` });
+		expect(res.statusCode).toBe(404);
+		expect(res.json().error).toBe("NOT_FOUND");
+		expect(
+			(await fastify.inject({ url: "/conversations/abc" })).statusCode,
+		).toBe(400);
+	});
+
+	it("detalhe traz as trocas com o IP mascarado", async () => {
+		service.getById.mockResolvedValue({
+			id,
+			startedAt: at,
+			lastAt: at,
+			turns: [turn],
+		});
+		const res = await fastify.inject({ url: `/conversations/${id}` });
+		expect(res.statusCode).toBe(200);
+		expect(res.json().turns[0].clientIp).toBe("200.1.2.x");
+		expect(res.body).not.toContain("200.1.2.3");
+	});
+
+	it("lista mascara o IP", async () => {
+		service.list.mockResolvedValue({
+			data: [
+				{
+					id,
+					startedAt: at,
+					lastAt: at,
+					turns: 2,
+					firstQuestion: "Posso resgatar?",
+					clientIp: "200.1.2.3",
+				},
+			],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		const res = await fastify.inject({ url: "/conversations?page=1&limit=20" });
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({ page: 1, limit: 20 });
+		expect(res.json().data[0]).toMatchObject({
+			turns: 2,
+			clientIp: "200.1.2.x",
+		});
+		expect(res.body).not.toContain("200.1.2.3");
+	});
+
+	it("documenta as rotas no OpenAPI", () => {
+		const spec = fastify.swagger() as { paths: Record<string, unknown> };
+		expect(Object.keys(spec.paths)).toEqual(
+			expect.arrayContaining([
+				"/conversations/",
+				"/conversations/{id}",
+				"/conversations/{id}/context",
+			]),
+		);
+	});
+});

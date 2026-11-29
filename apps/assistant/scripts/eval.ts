@@ -63,8 +63,12 @@ const bases: Record<string, Awaited<ReturnType<typeof setup>>> = {
 };
 
 
+// Pausa entre perguntas: a cota gratuita da NVIDIA limita por minuto (EVAL_PAUSE_MS=0 desliga)
+const pauseMs = Number(process.env.EVAL_PAUSE_MS ?? 2000);
 const rows = [];
 for (const q of questions as Q[]) {
+	if (rows.length > 0 && pauseMs > 0)
+		await new Promise((r) => setTimeout(r, pauseMs));
 	const { repo, service } = bases[q.base ?? "oficial"];
 
 	const res = await service.ask({

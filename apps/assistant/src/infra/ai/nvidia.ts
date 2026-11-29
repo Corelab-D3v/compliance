@@ -24,22 +24,42 @@ type NvidiaOptions = {
 	baseUrl: string;
 	timeoutS: number;
 	fetchImpl?: typeof fetch;
+	/** Esperas antes de repetir depois de um 429 (uma tentativa a mais por item). */
+	retryDelaysMs?: number[];
 };
 
+// A cota gratuita da NVIDIA limita por minuto: um pico curto passa esperando um pouco
+const RETRY_DELAYS_MS = [1000, 3000];
+const MAX_RETRY_AFTER_MS = 4000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Espera do Retry-After (segundos), com teto, ou a padrão. */
+function retryWait(res: Response, fallbackMs: number) {
+	const s = Number(res.headers.get("retry-after"));
+	return Number.isFinite(s) && s > 0
+		? Math.min(s * 1000, MAX_RETRY_AFTER_MS)
+		: fallbackMs;
+}
+
 async function post(o: NvidiaOptions, route: string, body: unknown) {
+	const delays = o.retryDelaysMs ?? RETRY_DELAYS_MS;
 	let res: Response;
-	try {
-		res = await (o.fetchImpl ?? fetch)(`${o.baseUrl}${route}`, {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${o.apiKey}`,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify(body),
-			signal: AbortSignal.timeout(o.timeoutS * 1000),
-		});
-	} catch (error) {
-		throw new AIError(`NVIDIA ${route} request failed`, { cause: error });
+	for (let attempt = 0; ; attempt++) {
+		try {
+			res = await (o.fetchImpl ?? fetch)(`${o.baseUrl}${route}`, {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${o.apiKey}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify(body),
+				signal: AbortSignal.timeout(o.timeoutS * 1000),
+			});
+		} catch (error) {
+			throw new AIError(`NVIDIA ${route} request failed`, { cause: error });
+		}
+		if (res.status !== 429 || attempt >= delays.length) break;
+		await sleep(retryWait(res, delays[attempt]));
 	}
 	if (!res.ok) throw new AIError(`NVIDIA ${route} answered ${res.status}`);
 	try {

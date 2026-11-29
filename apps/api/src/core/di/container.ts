@@ -1,4 +1,10 @@
-import { asClass, asValue, createContainer, InjectionMode } from "awilix";
+import {
+	asClass,
+	asFunction,
+	asValue,
+	createContainer,
+	InjectionMode,
+} from "awilix";
 import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
 import {
@@ -8,6 +14,10 @@ import {
 import { CacheService } from "@/infra/cache/cache.service.js";
 import { getRedis } from "@/infra/cache/client.js";
 import { getDb } from "@/infra/db/client.js";
+import {
+	fileChecker,
+	noopMalwareScanner,
+} from "@/infra/security/file-checks.js";
 import { r2Storage } from "@/infra/storage/r2.js";
 import { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
 import { DocumentsRepository } from "@/modules/documents/repositories/documents.repository.js";
@@ -58,6 +68,9 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		),
 
 		pdfText: asValue(extractPdfText),
+
+		malwareScanner: asValue(noopMalwareScanner),
+		fileChecker: asFunction(fileChecker).singleton(),
 
 		// Repositories
 		interactionsRepository: asClass(InteractionsRepository).singleton(),

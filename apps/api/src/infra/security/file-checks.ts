@@ -1,0 +1,223 @@
+import webp from "@jimp/wasm-webp";
+import { fileTypeFromBuffer } from "file-type";
+import { Jimp } from "jimp";
+import { getDocumentProxy } from "unpdf";
+import { UnprocessableError } from "@/core/errors/index.js";
+
+export type FileKind = "markdown" | "pdf" | "image";
+type Ext = "md" | "pdf" | "png" | "jpg" | "webp";
+
+export type CheckedFile = {
+	kind: FileKind;
+	ext: Ext;
+	mime: string;
+	/** O que deve ser gravado: a imagem regravada; os demais, iguais à entrada */
+	buffer: Buffer;
+};
+
+export interface IFileChecker {
+	check(input: {
+		filename: string;
+		buffer: Buffer;
+		allowed: FileKind[];
+		maxBytes: Partial<Record<FileKind, number>>;
+	}): Promise<CheckedFile>;
+}
+
+export interface IMalwareScanner {
+	scan(buffer: Buffer, filename: string): Promise<void>;
+}
+
+// Sem antivírus (ClamAV é GPL e pesado): a porta fica para um scanner futuro
+export const noopMalwareScanner: IMalwareScanner = { async scan() {} };
+
+const BY_EXT: Record<string, { kind: FileKind; ext: Ext; mime: string }> = {
+	md: { kind: "markdown", ext: "md", mime: "text/markdown; charset=utf-8" },
+	pdf: { kind: "pdf", ext: "pdf", mime: "application/pdf" },
+	png: { kind: "image", ext: "png", mime: "image/png" },
+	jpg: { kind: "image", ext: "jpg", mime: "image/jpeg" },
+	jpeg: { kind: "image", ext: "jpg", mime: "image/jpeg" },
+	webp: { kind: "image", ext: "webp", mime: "image/webp" },
+};
+
+const KIND_LABEL: Record<FileKind, string> = {
+	markdown: ".md",
+	pdf: ".pdf",
+	image: "imagem PNG, JPG ou WebP",
+};
+
+const MAX_MEGAPIXELS = 40;
+
+// Nomes que fazem o PDF agir sozinho ao abrir (script, ação, executável, anexo, mídia)
+const DANGEROUS_NAMES = new Set([
+	"JavaScript",
+	"JS",
+	"OpenAction",
+	"AA",
+	"Launch",
+	"EmbeddedFile",
+	"EmbeddedFiles",
+	"RichMedia",
+]);
+
+const formatSize = (bytes: number) =>
+	bytes >= 1024 * 1024
+		? `${bytes / (1024 * 1024)} MB`
+		: `${Math.round(bytes / 1024)} KB`;
+
+/** Varre os nomes PDF (`/Nome`) já decodificando `#xx` (ex. `/Java#53cript`). */
+function dangerousNameInBytes(buffer: Buffer) {
+	const text = buffer.toString("latin1");
+	for (const [, raw] of text.matchAll(/\/([^\s/[\]()<>{}%]+)/g)) {
+		const name = raw.replace(/#([0-9a-fA-F]{2})/g, (_, h) =>
+			String.fromCharCode(Number.parseInt(h, 16)),
+		);
+		if (DANGEROUS_NAMES.has(name)) return name;
+	}
+	return null;
+}
+
+// O pdf.js devolve Map (ou null) nas três consultas
+const hasContent = (v: Map<unknown, unknown> | null) => !!v && v.size > 0;
+
+async function checkPdf(buffer: Buffer) {
+	const name = dangerousNameInBytes(buffer);
+	if (name)
+		throw new UnprocessableError(
+			`PDF recusado: contém /${name} (script, ação automática, arquivo embutido ou mídia).`,
+		);
+	// O pdf.js lê também o que está comprimido em object streams, que a varredura não vê
+	let found: string | null = null;
+	try {
+		const doc = await getDocumentProxy(new Uint8Array(buffer));
+		try {
+			if (hasContent(await doc.getJSActions())) found = "JavaScript";
+			else if (hasContent(await doc.getAttachments()))
+				found = "arquivo embutido";
+			else if (hasContent(await doc.getOpenAction()))
+				found = "ação automática ao abrir";
+			else
+				for (let i = 1; i <= doc.numPages && !found; i++) {
+					const page = await doc.getPage(i);
+					if (hasContent(await page.getJSActions())) found = "JavaScript";
+				}
+		} finally {
+			await doc.loadingTask.destroy();
+		}
+	} catch {
+		throw new UnprocessableError("Não foi possível ler o PDF.");
+	}
+	if (found) throw new UnprocessableError(`PDF recusado: contém ${found}.`);
+}
+
+/** Largura e altura lidas do cabeçalho, sem decodificar. */
+function imageSize(
+	ext: Ext,
+	b: Buffer,
+): { width: number; height: number } | null {
+	if (ext === "png")
+		return b.length >= 24
+			? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
+			: null;
+	if (ext === "webp") {
+		const chunk = b.toString("latin1", 12, 16);
+		if (chunk === "VP8 " && b.length >= 30)
+			return {
+				width: b.readUInt16LE(26) & 0x3fff,
+				height: b.readUInt16LE(28) & 0x3fff,
+			};
+		if (chunk === "VP8L" && b.length >= 25) {
+			const bits = b.readUInt32LE(21);
+			return {
+				width: (bits & 0x3fff) + 1,
+				height: ((bits >>> 14) & 0x3fff) + 1,
+			};
+		}
+		if (chunk === "VP8X" && b.length >= 30)
+			return {
+				width: b.readUIntLE(24, 3) + 1,
+				height: b.readUIntLE(27, 3) + 1,
+			};
+		return null;
+	}
+	// JPEG: percorre os segmentos até o SOFn (C0–CF, exceto C4 DHT, C8 JPG, CC DAC)
+	let i = 2;
+	while (i + 9 < b.length) {
+		if (b[i] !== 0xff) return null;
+		const marker = b[i + 1];
+		if (marker === 0xff) {
+			i++;
+			continue;
+		}
+		if (
+			marker >= 0xc0 &&
+			marker <= 0xcf &&
+			marker !== 0xc4 &&
+			marker !== 0xc8 &&
+			marker !== 0xcc
+		)
+			return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+		i += 2 + b.readUInt16BE(i + 2);
+	}
+	return null;
+}
+
+const webpFormat = webp();
+
+/** Decodifica e regrava do zero: some metadado e qualquer byte depois do fim. */
+async function reencodeImage(ext: Ext, buffer: Buffer) {
+	const size = imageSize(ext, buffer);
+	if (!size || size.width === 0 || size.height === 0)
+		throw new UnprocessableError("Imagem sem dimensões legíveis.");
+	if (size.width * size.height > MAX_MEGAPIXELS * 1_000_000)
+		throw new UnprocessableError(
+			`Imagem grande demais (${size.width}×${size.height}; limite ${MAX_MEGAPIXELS} megapixels).`,
+		);
+	try {
+		if (ext === "webp")
+			return await webpFormat.encode(await webpFormat.decode(buffer));
+		const image = await Jimp.fromBuffer(buffer);
+		// icc: false converte para sRGB e não grava o perfil (sem metadados)
+		return ext === "png"
+			? await image.getBuffer("image/png", { icc: false })
+			: await image.getBuffer("image/jpeg", { icc: false });
+	} catch {
+		throw new UnprocessableError("Não foi possível ler a imagem.");
+	}
+}
+
+export function fileChecker({
+	malwareScanner,
+}: {
+	malwareScanner: IMalwareScanner;
+}): IFileChecker {
+	return {
+		async check({ filename, buffer, allowed, maxBytes }) {
+			const type = BY_EXT[filename.toLowerCase().split(".").pop() ?? ""];
+			if (!type || !allowed.includes(type.kind))
+				throw new UnprocessableError(
+					`Tipo de arquivo não aceito: envie ${allowed.map((k) => KIND_LABEL[k]).join(" ou ")}.`,
+				);
+			const max = maxBytes[type.kind];
+			if (max !== undefined && buffer.length > max)
+				throw new UnprocessableError(
+					`Arquivo grande demais (limite ${formatSize(max)} para ${KIND_LABEL[type.kind]}).`,
+				);
+
+			// Tipo real pelos bytes; Markdown é texto, que o file-type não reconhece
+			const real = await fileTypeFromBuffer(buffer);
+			const expected = type.ext === "md" ? undefined : type.mime;
+			if (real?.mime !== expected)
+				throw new UnprocessableError(
+					`O conteúdo não é ${KIND_LABEL[type.kind]}: a extensão não bate com o arquivo.`,
+				);
+
+			let out = buffer;
+			if (type.kind === "pdf") await checkPdf(buffer);
+			if (type.kind === "image") out = await reencodeImage(type.ext, buffer);
+
+			await malwareScanner.scan(out, filename);
+			return { ...type, buffer: out };
+		},
+	};
+}

@@ -1,0 +1,177 @@
+import webp from "@jimp/wasm-webp";
+import { Jimp } from "jimp";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	type FileKind,
+	fileChecker,
+	noopMalwareScanner,
+} from "./file-checks.js";
+import { minimalPdf, pdfWithJsInObjectStream } from "./pdf-fixtures.js";
+
+const checker = fileChecker({ malwareScanner: noopMalwareScanner });
+const ALL: FileKind[] = ["markdown", "pdf", "image"];
+const LIMITS = {
+	markdown: 200 * 1024,
+	pdf: 10 * 1024 * 1024,
+	image: 5 * 1024 * 1024,
+};
+const check = (
+	filename: string,
+	buffer: Buffer,
+	allowed: FileKind[] = ALL,
+	maxBytes: Partial<Record<FileKind, number>> = LIMITS,
+) => checker.check({ filename, buffer, allowed, maxBytes });
+
+let png: Buffer;
+let jpg: Buffer;
+let webpBuf: Buffer;
+beforeAll(async () => {
+	const img = new Jimp({ width: 8, height: 6, color: 0x3366ccff });
+	png = await img.getBuffer("image/png");
+	jpg = await img.getBuffer("image/jpeg");
+	webpBuf = await webp().encode(img.bitmap);
+});
+
+const unprocessable = (message?: RegExp) =>
+	expect.objectContaining({
+		statusCode: 422,
+		...(message ? { message: expect.stringMatching(message) } : {}),
+	});
+
+describe("fileChecker", () => {
+	it("aceita Markdown, PDF limpo e PNG/JPG/WebP", async () => {
+		const md = Buffer.from("# Título\n\ntexto", "utf8");
+		await expect(check("a.md", md)).resolves.toMatchObject({
+			kind: "markdown",
+			ext: "md",
+			buffer: md,
+		});
+		const pdf = minimalPdf();
+		await expect(check("a.pdf", pdf)).resolves.toMatchObject({
+			kind: "pdf",
+			ext: "pdf",
+			mime: "application/pdf",
+			buffer: pdf,
+		});
+		for (const [name, buf, ext, mime] of [
+			["a.png", png, "png", "image/png"],
+			["a.jpeg", jpg, "jpg", "image/jpeg"],
+			["a.webp", webpBuf, "webp", "image/webp"],
+		] as const) {
+			const out = await check(name, buf);
+			expect(out).toMatchObject({ kind: "image", ext, mime });
+			// Regravada: decodifica de novo com as mesmas dimensões
+			const again = await (ext === "webp"
+				? webp().decode(out.buffer)
+				: Jimp.fromBuffer(out.buffer).then((i) => i.bitmap));
+			expect([again.width, again.height]).toEqual([8, 6]);
+		}
+	});
+
+	// Cada fixture tem um único nome perigoso, para provar que foi ele que a varredura pegou
+	it.each([
+		["JavaScript", "/Names << /JavaScript << /Names [(x) 6 0 R] >> >>"],
+		["OpenAction", "/OpenAction [3 0 R /Fit]"],
+		["AA", "/AA << /O 6 0 R >>"],
+		["Launch", "/Foo << /S /Launch /F (cmd.exe) >>"],
+		["EmbeddedFile", "/Foo << /Type /EmbeddedFile >>"],
+		["EmbeddedFiles", "/Names << /EmbeddedFiles << /Names [] >> >>"],
+		["RichMedia", "/Foo << /Subtype /RichMedia >>"],
+	])("PDF com /%s é recusado", async (name, extra) => {
+		await expect(check("a.pdf", minimalPdf("Ola", extra))).rejects.toEqual(
+			unprocessable(new RegExp(`contém /${name} \\(`)),
+		);
+	});
+
+	it("PDF com nome em hexadecimal (/Java#53cript) é recusado", async () => {
+		const pdf = minimalPdf(
+			"Ola",
+			"/#4Fpen#41ction << /S /Java#53cript /J#53 (x) >>",
+		);
+		expect(pdf.includes("OpenAction")).toBe(false);
+		expect(pdf.includes("JavaScript")).toBe(false);
+		// Mensagem da varredura (com barra), não a do pdf.js
+		await expect(check("a.pdf", pdf)).rejects.toEqual(
+			unprocessable(/contém \/OpenAction \(/),
+		);
+	});
+
+	it("PDF com JavaScript dentro de object stream comprimido é recusado (pdf.js)", async () => {
+		const pdf = pdfWithJsInObjectStream();
+		// Nenhum nome perigoso visível nos bytes: quem pega é o pdf.js
+		expect(pdf.includes("JavaScript")).toBe(false);
+		expect(pdf.includes("OpenAction")).toBe(false);
+		await expect(check("a.pdf", pdf)).rejects.toEqual(
+			unprocessable(/PDF recusado: contém JavaScript/),
+		);
+	});
+
+	it("PDF que não abre é recusado", async () => {
+		await expect(check("a.pdf", Buffer.from("%PDF-1.7 lixo"))).rejects.toEqual(
+			unprocessable(/Não foi possível ler o PDF/),
+		);
+	});
+
+	it("extensão trocada é recusada", async () => {
+		await expect(check("a.png", minimalPdf())).rejects.toEqual(unprocessable());
+		await expect(check("a.pdf", png)).rejects.toEqual(unprocessable());
+		await expect(check("a.md", png)).rejects.toEqual(unprocessable());
+		await expect(check("a.png", jpg)).rejects.toEqual(unprocessable());
+	});
+
+	it("tipo fora da lista permitida é recusado", async () => {
+		await expect(check("a.png", png, ["markdown", "pdf"])).rejects.toEqual(
+			unprocessable(),
+		);
+		await expect(check("virus.exe", Buffer.from("MZ"))).rejects.toEqual(
+			unprocessable(),
+		);
+	});
+
+	it("PNG com bytes extras depois do fim é gravado sem eles", async () => {
+		const zip = Buffer.from("PK\x03\x04 conteúdo escondido", "latin1");
+		const out = await check("a.png", Buffer.concat([png, zip]));
+		expect(out.buffer.includes(Buffer.from("PK\x03\x04", "latin1"))).toBe(
+			false,
+		);
+		expect(out.buffer.subarray(1, 4).toString()).toBe("PNG");
+	});
+
+	it("imagem que não decodifica é recusada", async () => {
+		// Cabeçalho PNG válido, dados corrompidos
+		const broken = Buffer.concat([png.subarray(0, 40), Buffer.alloc(30, 7)]);
+		await expect(check("a.png", broken)).rejects.toEqual(unprocessable());
+	});
+
+	it("imagem acima de 40 megapixels é recusada sem decodificar", async () => {
+		const bomb = Buffer.from(png);
+		bomb.writeUInt32BE(50_000, 16); // IHDR: largura
+		bomb.writeUInt32BE(50_000, 20); // IHDR: altura
+		const decode = vi.spyOn(Jimp, "fromBuffer");
+		await expect(check("bomba.png", bomb)).rejects.toEqual(
+			unprocessable(/megapixels/),
+		);
+		expect(decode).not.toHaveBeenCalled();
+		decode.mockRestore();
+	});
+
+	it("arquivo acima do limite do tipo é recusado", async () => {
+		await expect(
+			check("a.md", Buffer.alloc(200 * 1024 + 1, 0x61)),
+		).rejects.toEqual(unprocessable(/200 KB/));
+		await expect(
+			check("a.png", png, ALL, { ...LIMITS, image: png.length - 1 }),
+		).rejects.toEqual(unprocessable());
+	});
+
+	it("chama o scanner de malware por último, com o arquivo aprovado", async () => {
+		const scan = vi.fn().mockResolvedValue(undefined);
+		const out = await fileChecker({ malwareScanner: { scan } }).check({
+			filename: "a.png",
+			buffer: png,
+			allowed: ALL,
+			maxBytes: LIMITS,
+		});
+		expect(scan).toHaveBeenCalledWith(out.buffer, "a.png");
+	});
+});

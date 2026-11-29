@@ -34,6 +34,7 @@ afterAll(() => vi.useRealTimers());
 const setup = (count: number) => {
 	const securityEventsRepository = {
 		record: vi.fn(async () => {}),
+		deleteOlderThan: vi.fn(async () => {}),
 		countSince: vi.fn(async () => count),
 		sample: vi.fn(async () => [event(1), event(2)]),
 	};
@@ -176,5 +177,21 @@ describe("IncidentsService.track: limite por tipo e IP", () => {
 		vi.setSystemTime(NOW.getTime() + 60_000);
 		await service.track(e("203.0.113.9"));
 		expect(securityEventsRepository.record).toHaveBeenCalledTimes(31);
+	});
+});
+
+describe("IncidentsService.purgeOldEvents", () => {
+	it("apaga eventos anteriores a now − 7 dias e nunca lança", async () => {
+		const { service, securityEventsRepository, logger } = setup(0);
+		await service.purgeOldEvents();
+		expect(securityEventsRepository.deleteOlderThan).toHaveBeenCalledWith(
+			new Date(NOW.getTime() - 7 * 24 * 60 * 60_000),
+		);
+
+		securityEventsRepository.deleteOlderThan.mockRejectedValue(
+			new Error("banco fora"),
+		);
+		await expect(service.purgeOldEvents()).resolves.toBeUndefined();
+		expect(logger.error).toHaveBeenCalled();
 	});
 });

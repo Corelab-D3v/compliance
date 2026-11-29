@@ -64,6 +64,13 @@ async function bootstrap() {
 	await fastify.register(securityEventsPlugin, {
 		record: (e) => incidentsService.track(e),
 	});
+	// Retenção: eventos com mais de 7 dias saem de hora em hora (incidentes ficam)
+	const purge = setInterval(
+		() => void incidentsService.purgeOldEvents(),
+		60 * 60_000,
+	);
+	purge.unref();
+	fastify.addHook("onClose", async () => clearInterval(purge));
 
 	await fastify.register(appModules);
 

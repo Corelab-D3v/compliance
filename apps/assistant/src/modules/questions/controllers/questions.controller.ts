@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { IConversationContext } from "@/infra/api/conversation-context.js";
 import type { IInteractionsRecorder } from "@/infra/api/interactions-recorder.js";
 import { clientIp } from "@/infra/http/client-ip.js";
 import type { IQuestionsService } from "@/modules/questions/interfaces/questions.service.interface.js";
@@ -8,15 +10,19 @@ import { PROMPT_VERSION } from "@/modules/questions/services/prompt.js";
 export class QuestionsController {
 	private service: IQuestionsService;
 	private recorder: IInteractionsRecorder;
+	private context: IConversationContext;
 	constructor({
 		questionsService,
 		interactionsRecorder,
+		conversationContext,
 	}: {
 		questionsService: IQuestionsService;
 		interactionsRecorder: IInteractionsRecorder;
+		conversationContext: IConversationContext;
 	}) {
 		this.service = questionsService;
 		this.recorder = interactionsRecorder;
+		this.context = conversationContext;
 	}
 
 	ask = async (
@@ -24,9 +30,18 @@ export class QuestionsController {
 		reply: FastifyReply,
 	) => {
 		const started = Date.now();
-		const { reason, referenceDate, ...answer } = await this.service.ask(
-			request.body,
-		);
+		const { question } = request.body;
+		const conversationId = request.body.conversationId ?? randomUUID();
+		// Histórico só do que o próprio assistente gravou na API, nunca do navegador
+		const history = request.body.conversationId
+			? await this.context.recent(conversationId)
+			: [];
+		const { reason, referenceDate, standaloneQuestion, ...answer } =
+			await this.service.ask({
+				question,
+				referenceDate: request.body.referenceDate,
+				history,
+			});
 		const latencyMs = Date.now() - started;
 		const ip = clientIp(request);
 		// Registro de cada resposta com a fonte (cenário fictício: a pergunta é dado de teste)
@@ -36,7 +51,10 @@ export class QuestionsController {
 				prompt: PROMPT_VERSION,
 				model: this.service.model,
 				referenceDate,
-				question: request.body.question.slice(0, 300),
+				conversationId,
+				turns: history.length,
+				question: question.slice(0, 300),
+				rewritten: standaloneQuestion?.slice(0, 300),
 				action: answer.action,
 				reason,
 				sources: answer.sources.map((s) => `${s.document}#${s.item}`),
@@ -46,7 +64,7 @@ export class QuestionsController {
 		);
 		// Sem await: a resposta não espera a API
 		void this.recorder.record({
-			question: request.body.question,
+			question,
 			referenceDate,
 			...answer,
 			reason,
@@ -54,7 +72,9 @@ export class QuestionsController {
 			model: this.service.model,
 			latencyMs,
 			clientIp: ip,
+			conversationId,
+			...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
 		});
-		return reply.send(answer);
+		return reply.send({ ...answer, conversationId });
 	};
 }

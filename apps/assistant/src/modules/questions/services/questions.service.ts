@@ -8,14 +8,13 @@ import type {
 	IChunksRepository,
 } from "@/modules/questions/interfaces/chunks.repository.interface.js";
 import type {
-	AnswerWithReason,
+	AskInput,
+	AskResult,
 	IQuestionsService,
 } from "@/modules/questions/interfaces/questions.service.interface.js";
-import {
-	type AskBody,
-	ModelReplySchema,
-} from "@/modules/questions/schemas/index.js";
+import { ModelReplySchema } from "@/modules/questions/schemas/index.js";
 import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
+import { rewriteQuestion } from "./rewrite.js";
 
 export const HANDOFF =
 	"Não encontrei essa regra nos documentos oficiais do cenário. Vou encaminhar sua dúvida para uma pessoa da equipe.";
@@ -133,26 +132,34 @@ export class QuestionsService implements IQuestionsService {
 	async ask({
 		question,
 		referenceDate = todayInSaoPaulo(),
-	}: AskBody): Promise<AnswerWithReason> {
-		const abstain = (reason: string): AnswerWithReason => ({
+		history = [],
+	}: AskInput): Promise<AskResult> {
+		let standaloneQuestion: string | null = null;
+		const abstain = (reason: string): AskResult => ({
 			action: "abster_e_encaminhar",
 			answer: HANDOFF,
 			sources: [],
 			reason,
 			referenceDate,
+			standaloneQuestion,
 		});
 
 		if (!this.embedder || !this.chat) return abstain("ai_disabled");
 
+		// Continuação: o histórico só serve para completar a pergunta; o prompt de resposta nunca o vê
+		if (history.length > 0)
+			standaloneQuestion = await rewriteQuestion(this.chat, question, history);
+		const asked = standaloneQuestion ?? question;
+
 		let hits: Hit[];
 		let reply: unknown;
 		try {
-			const [vector] = await this.embedder.embed([question], "query");
+			const [vector] = await this.embedder.embed([asked], "query");
 			hits = await this.repo.search(vector, isoToInt(referenceDate), this.topK);
 			if (hits.length === 0) return abstain("no_retrieval");
 			reply = await this.chat.completeJson(
 				SYSTEM_PROMPT,
-				renderUserMessage(question, referenceDate, hits),
+				renderUserMessage(asked, referenceDate, hits),
 			);
 		} catch (error) {
 			this.log.error({ err: error }, "assistant: AI or vector store failed");
@@ -176,8 +183,16 @@ export class QuestionsService implements IQuestionsService {
 				sources,
 				reason: "model_abstained",
 				referenceDate,
+				standaloneQuestion,
 			};
 		if (sources.length === 0) return abstain("answer_without_citation");
-		return { action: acao, answer, sources, reason: "answered", referenceDate };
+		return {
+			action: acao,
+			answer,
+			sources,
+			reason: "answered",
+			referenceDate,
+			standaloneQuestion,
+		};
 	}
 }

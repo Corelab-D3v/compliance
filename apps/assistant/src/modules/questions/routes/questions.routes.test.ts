@@ -19,6 +19,7 @@ import { CorpusController } from "@/modules/questions/controllers/corpus.control
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
+import { REWRITE_PROMPT } from "@/modules/questions/services/rewrite.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import { appModules } from "../../index.js";
 
@@ -46,16 +47,31 @@ describe("POST /questions", () => {
 		),
 	};
 
+	const REWRITTEN = "Qual a taxa fixa depois de 30 dias?";
+	const conversationContext = {
+		recent: vi.fn(async () => [
+			{
+				question: "Qual a taxa fixa?",
+				answer: "US$ 10.",
+				action: "responder" as const,
+			},
+		]),
+	};
+
 	beforeAll(async () => {
 		const corpus = await loadCorpus(path.resolve("corpus"));
 		const chunksRepository = new MemoryChunksRepository();
 		const questionsService = new QuestionsService({
 			embedder: fakeEmbedder,
-			chat: fakeChat({
-				acao: "responder",
-				resposta: "A taxa é de US$ 10.",
-				citacoes: ["S1"],
-			}),
+			chat: fakeChat((system: string) =>
+				system === REWRITE_PROMPT
+					? { pergunta: REWRITTEN }
+					: {
+							acao: "responder",
+							resposta: "A taxa é de US$ 10.",
+							citacoes: ["S1"],
+						},
+			),
 			chunksRepository,
 			topK: 4,
 			collectionBase: "corpus",
@@ -69,6 +85,7 @@ describe("POST /questions", () => {
 				new QuestionsController({
 					questionsService,
 					interactionsRecorder: recorder,
+					conversationContext,
 				}),
 			),
 			corpusController: asValue(
@@ -119,6 +136,66 @@ describe("POST /questions", () => {
 				clientIp: "10.0.0.31",
 			}),
 		);
+	});
+
+	it("sem conversationId: id novo, sem consultar o contexto", async () => {
+		recorder.record.mockClear();
+		conversationContext.recent.mockClear();
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/questions",
+			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
+			remoteAddress: "10.0.0.41",
+		});
+		expect(res.statusCode).toBe(200);
+		const { conversationId } = res.json();
+		expect(conversationId).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+		);
+		expect(conversationContext.recent).not.toHaveBeenCalled();
+		const [recorded] = recorder.record.mock.calls[0] as unknown as [
+			Record<string, unknown>,
+		];
+		expect(recorded.conversationId).toBe(conversationId);
+		expect(recorded).not.toHaveProperty("rewrittenQuestion");
+	});
+
+	it("com conversationId: mesmo id, contexto da API e pergunta reescrita gravada", async () => {
+		recorder.record.mockClear();
+		conversationContext.recent.mockClear();
+		const id = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/questions",
+			payload: {
+				question: "E depois de 30 dias?",
+				referenceDate: "2026-10-28",
+				conversationId: id,
+			},
+			remoteAddress: "10.0.0.42",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.json().conversationId).toBe(id);
+		expect(res.json()).not.toHaveProperty("standaloneQuestion");
+		expect(conversationContext.recent).toHaveBeenCalledWith(id);
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				question: "E depois de 30 dias?",
+				conversationId: id,
+				rewrittenQuestion: REWRITTEN,
+			}),
+		);
+	});
+
+	it("conversationId que não é UUID é 400", async () => {
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/questions",
+			payload: { question: "Qual a taxa fixa?", conversationId: "x" },
+			remoteAddress: "10.0.0.43",
+		});
+		expect(res.statusCode).toBe(400);
+		expect(res.json().error).toBe("VALIDATION_ERROR");
 	});
 
 	it("responde no formato que o front espera", async () => {

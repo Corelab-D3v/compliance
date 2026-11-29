@@ -1,6 +1,6 @@
 import type { Hit } from "@/modules/questions/interfaces/chunks.repository.interface.js";
 
-export const PROMPT_VERSION = "compliance-v3";
+export const PROMPT_VERSION = "compliance-v4";
 
 export const SYSTEM_PROMPT = `Você é o assistente de compliance de uma estrutura de investimento FICTÍCIA. Responde dúvidas de investidores e assessores em português simples, curto e direto.
 

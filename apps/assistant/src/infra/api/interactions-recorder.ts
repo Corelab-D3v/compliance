@@ -17,6 +17,9 @@ export type InteractionRecord = {
 	model: string | null;
 	latencyMs: number;
 	clientIp?: string;
+	conversationId?: string;
+	/** Só quando a reescrita foi usada (a API não aceita null). */
+	rewrittenQuestion?: string;
 };
 
 /** Grava a resposta na API (POST /interactions). Nunca lança: o registro não pode derrubar a resposta. */

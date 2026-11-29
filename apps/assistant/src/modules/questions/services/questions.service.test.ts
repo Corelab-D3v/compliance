@@ -1,10 +1,12 @@
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AIError, type ChatModel } from "@/infra/ai/nvidia.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
+import { SYSTEM_PROMPT } from "./prompt.js";
 import { HANDOFF, QuestionsService, stripLabels } from "./questions.service.js";
+import { REWRITE_PROMPT } from "./rewrite.js";
 
 const repo = new MemoryChunksRepository();
 beforeAll(async () => {
@@ -152,6 +154,84 @@ describe("QuestionsService.ask", () => {
 		});
 		const res = await service(chat).ask({ question: "Qual a taxa?" });
 		expect(res.referenceDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+	});
+});
+
+describe("QuestionsService.ask com histórico", () => {
+	const FULL = "Posso pedir resgate depois de 30 dias?";
+	const history = [
+		{
+			question: "Posso pedir resgate antes de 30 dias?",
+			// Palavra que não existe no corpus: prova que o histórico não vazou
+			answer: "Não. Zebralunar: só a partir de 30 dias.",
+			action: "responder" as const,
+		},
+	];
+	const answer = { acao: "responder", resposta: "Pode.", citacoes: ["S1"] };
+	// Reescrita e resposta pelo mesmo chat, como em produção
+	const chatWith = (rewrite: unknown) =>
+		fakeChat((system: string) => {
+			if (system !== REWRITE_PROMPT) return answer;
+			if (rewrite instanceof Error) throw rewrite;
+			return rewrite;
+		});
+
+	it("sem histórico não chama a reescrita", async () => {
+		const chat = chatWith({ pergunta: FULL });
+		const res = await service(chat).ask({
+			question: "Posso pedir resgate antes de 30 dias?",
+			referenceDate: "2026-10-28",
+		});
+		expect(chat.calls).toHaveLength(1);
+		expect(chat.systems[0]).toBe(SYSTEM_PROMPT);
+		expect(res.standaloneQuestion).toBeNull();
+	});
+
+	it("com histórico busca e responde pela pergunta reescrita", async () => {
+		const chat = chatWith({ pergunta: FULL });
+		const embed = vi.spyOn(fakeEmbedder, "embed");
+		const res = await service(chat).ask({
+			question: "E depois desse prazo?",
+			referenceDate: "2026-10-28",
+			history,
+		});
+		expect(embed).toHaveBeenLastCalledWith([FULL], "query");
+		embed.mockRestore();
+		expect(chat.systems).toEqual([REWRITE_PROMPT, SYSTEM_PROMPT]);
+		expect(chat.calls[1]).toContain(`<pergunta>\n${FULL}\n</pergunta>`);
+		expect(res).toMatchObject({
+			action: "responder",
+			standaloneQuestion: FULL,
+		});
+	});
+
+	it("reescrita falha → usa a pergunta original", async () => {
+		const chat = chatWith(new AIError("timeout"));
+		const res = await service(chat).ask({
+			question: "E depois desse prazo?",
+			referenceDate: "2026-10-28",
+			history,
+		});
+		expect(chat.calls[1]).toContain(
+			"<pergunta>\nE depois desse prazo?\n</pergunta>",
+		);
+		expect(res).toMatchObject({
+			action: "responder",
+			standaloneQuestion: null,
+		});
+	});
+
+	it("histórico nunca vai para o prompt de resposta", async () => {
+		const chat = chatWith({ pergunta: FULL });
+		await service(chat).ask({
+			question: "E depois desse prazo?",
+			referenceDate: "2026-10-28",
+			history,
+		});
+		expect(chat.calls[0]).toContain("Zebralunar");
+		expect(chat.systems[1]).toBe(SYSTEM_PROMPT);
+		expect(chat.calls[1]).not.toContain("Zebralunar");
+		expect(chat.calls[1]).not.toContain(history[0].question);
 	});
 });
 

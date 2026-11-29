@@ -11,6 +11,8 @@ export const AskBodySchema = z.object({
 	question: z.string().trim().min(3).max(500),
 	/** Data a que a pergunta se refere (AAAA-MM-DD). Padrão: hoje em São Paulo. */
 	referenceDate: z.iso.date().optional(),
+	/** Conversa em andamento: o histórico vem da API, nunca do navegador. */
+	conversationId: z.uuid().optional(),
 });
 
 export const SourceSchema = z.object({
@@ -26,6 +28,18 @@ export const AnswerSchema = z.object({
 	sources: z.array(SourceSchema),
 });
 
+export const AskResponseSchema = AnswerSchema.extend({
+	/** O recebido ou um novo: o front manda de volta na próxima pergunta. */
+	conversationId: z.uuid(),
+});
+
+/** Uma troca anterior da conversa, como a API devolve em GET /conversations/:id/context. */
+export const TurnSchema = z.object({
+	question: z.string(),
+	answer: z.string(),
+	action: AnswerActionSchema,
+});
+
 /** O que o modelo devolve. Citações são os rótulos [S1], [S2]... dos trechos enviados a ele. */
 export const ModelReplySchema = z.object({
 	acao: AnswerActionSchema,
@@ -36,3 +50,4 @@ export const ModelReplySchema = z.object({
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type AskBody = z.infer<typeof AskBodySchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
+export type Turn = z.infer<typeof TurnSchema>;

@@ -15,6 +15,7 @@ import type {
 	ListIncidentsQuery,
 	UpdateIncidentBody,
 } from "@/modules/incidents/schemas/index.js";
+import { maskIp } from "@/shared/mask-ip.js";
 import { RULES } from "./rules.js";
 import { WindowCounter } from "./window-counter.js";
 
@@ -93,7 +94,8 @@ export class IncidentsService implements IIncidentsService {
 					path: e.path,
 					status: e.status,
 				})),
-				...fallback({ ip, count, id }),
+				// Texto exibido no painel aberto: sem o IP completo
+				...fallback({ ip: maskIp(ip), count, id }),
 				aiGenerated: false,
 			},
 			new Date(windowEnd.getTime() - DEDUP_MS),

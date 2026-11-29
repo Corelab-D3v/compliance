@@ -104,7 +104,11 @@ describe("IncidentsService.evaluate", () => {
 				expect.objectContaining({ path: "/wp-admin/2" }),
 			],
 		});
-		expect(row.summary).toContain("203.0.113.9");
+		expect(row.ip).toBe("203.0.113.9");
+		expect(row.summary).toContain("203.0.113.x");
+		expect(
+			JSON.stringify([row.summary, row.whereToLook, row.immediateAction]),
+		).not.toContain("203.0.113.9");
 		expect(row.whereToLook).toContain(`GET /incidents/${row.id}`);
 		expect(created?.id).toBe(row.id);
 	});

@@ -73,6 +73,7 @@ export class IncidentEnricher implements IIncidentEnricher {
 					`O que aconteceu: ${text.summary}`,
 					`Onde olhar: ${text.whereToLook}`,
 					`Ação imediata: ${text.immediateAction}`,
+					`IP: ${incident.ip}`,
 					`Detalhes: GET /incidents/${incident.id} na API.`,
 				].join("\n\n"),
 			});

@@ -75,6 +75,7 @@ describe("IncidentEnricher.enrich", () => {
 		expect(mail.text).toContain("Onde olhar segundo a IA.");
 		expect(mail.text).toContain("Ação da IA.");
 		expect(mail.text).toContain("GET /incidents/inc-1");
+		expect(mail.text.split("\n")).toContain("IP: 203.0.113.9");
 		expect(incidentsRepository.update).toHaveBeenNthCalledWith(2, "inc-1", {
 			emailedAt: expect.any(Date),
 		});

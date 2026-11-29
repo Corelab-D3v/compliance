@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import type { Incident } from "@/infra/db/schema/index.js";
+import { maskIp } from "@/shared/mask-ip.js";
 
 const AiSummarySchema = z.object({
 	summary: z.string().min(1),
@@ -38,7 +39,8 @@ export function assistantIncidentSummarizer(o: {
 						},
 						body: JSON.stringify({
 							rule: incident.rule,
-							ip: incident.ip,
+							// O IP completo não sai para terceiros (LGPD); o resumo só precisa da faixa
+							ip: maskIp(incident.ip),
 							eventCount: incident.eventCount,
 							windowStart: incident.windowStart.toISOString(),
 							windowEnd: incident.windowEnd.toISOString(),

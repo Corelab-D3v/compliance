@@ -1,0 +1,67 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { container } from "@/core/di/container.js";
+import { requireInternalKey } from "@/infra/plugins/internal-key.js";
+import type { ConversationsController } from "@/modules/conversations/controllers/conversations.controller.js";
+import {
+	ConversationContextSchema,
+	ConversationParamsSchema,
+	ConversationSchema,
+	ListConversationsQuerySchema,
+	PaginatedConversationsSchema,
+} from "@/modules/conversations/schemas/index.js";
+import { ErrorResponseSchema } from "@/shared/schemas/common.js";
+
+// Sem tabela própria: tudo vem de `interactions` agrupado por conversation_id
+export async function conversationsRoutes(app: FastifyInstance) {
+	const fastify = app.withTypeProvider<ZodTypeProvider>();
+	const controller = container.resolve<ConversationsController>(
+		"conversationsController",
+	);
+
+	fastify.get(
+		"/",
+		{
+			schema: {
+				tags: ["Conversations"],
+				summary: "Lista conversas (última atividade primeiro)",
+				description:
+					"Uma linha por conversa: início, última troca, número de trocas, primeira pergunta e IP mascarado da primeira troca.",
+				querystring: ListConversationsQuerySchema,
+				response: { 200: PaginatedConversationsSchema },
+			},
+		},
+		controller.list,
+	);
+
+	fastify.get(
+		"/:id",
+		{
+			schema: {
+				tags: ["Conversations"],
+				summary: "Trocas de uma conversa em ordem cronológica",
+				params: ConversationParamsSchema,
+				response: { 200: ConversationSchema, 404: ErrorResponseSchema },
+			},
+		},
+		controller.getById,
+	);
+
+	fastify.get(
+		"/:id/context",
+		{
+			// Só o assistente lê (x-internal-key). Todo tráfego vem do IP dele, então sem rate limit por IP.
+			config: { rateLimit: false },
+			preHandler: requireInternalKey,
+			schema: {
+				tags: ["Conversations"],
+				summary: "Contexto recente da conversa (uso interno)",
+				description:
+					"Últimas 3 trocas dos últimos 30 minutos, da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem trocas → { turns: [] }. Exige o header x-internal-key.",
+				params: ConversationParamsSchema,
+				response: { 200: ConversationContextSchema, 401: ErrorResponseSchema },
+			},
+		},
+		controller.context,
+	);
+}

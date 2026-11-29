@@ -1,0 +1,85 @@
+import {
+	and,
+	asc,
+	count,
+	countDistinct,
+	desc,
+	eq,
+	gt,
+	isNotNull,
+	sql,
+} from "drizzle-orm";
+import type { Db } from "@/infra/db/client.js";
+import { interactions } from "@/infra/db/schema/index.js";
+import type {
+	ConversationRow,
+	IConversationsRepository,
+} from "@/modules/conversations/interfaces/conversations.repository.interface.js";
+
+const { conversationId, createdAt } = interactions;
+
+export class ConversationsRepository implements IConversationsRepository {
+	private db: Db;
+	constructor({ db }: { db: Db }) {
+		this.db = db;
+	}
+
+	async list({ page, limit }: { page: number; limit: number }) {
+		const where = isNotNull(conversationId);
+		const lastAt = sql`max(${createdAt})`.mapWith(createdAt);
+		const [rows, [{ value: total }]] = await Promise.all([
+			this.db
+				.select({
+					id: sql`${conversationId}`.mapWith(String),
+					startedAt: sql`min(${createdAt})`.mapWith(createdAt),
+					lastAt,
+					turns: count(),
+					// Pergunta e IP da primeira troca da conversa
+					firstQuestion: sql<string>`(array_agg(${interactions.question} order by ${createdAt}))[1]`,
+					clientIp: sql<
+						string | null
+					>`(array_agg(${interactions.clientIp} order by ${createdAt}))[1]`,
+				})
+				.from(interactions)
+				.where(where)
+				.groupBy(conversationId)
+				.orderBy(desc(lastAt))
+				.limit(limit)
+				.offset((page - 1) * limit),
+			this.db
+				.select({ value: countDistinct(conversationId) })
+				.from(interactions),
+		]);
+		return { rows: rows as ConversationRow[], total: Number(total) };
+	}
+
+	async getTurns(id: string) {
+		return this.db
+			.select()
+			.from(interactions)
+			.where(eq(conversationId, id))
+			.orderBy(asc(createdAt));
+	}
+
+	async recentContext(
+		id: string,
+		{ limit, minutes }: { limit: number; minutes: number },
+	) {
+		const rows = await this.db
+			.select({
+				question: interactions.question,
+				answer: interactions.answer,
+				action: interactions.action,
+			})
+			.from(interactions)
+			.where(
+				and(
+					eq(conversationId, id),
+					gt(createdAt, sql`now() - make_interval(mins => ${minutes})`),
+				),
+			)
+			.orderBy(desc(createdAt))
+			.limit(limit);
+		return rows.reverse();
+	}
+}

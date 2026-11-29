@@ -5,8 +5,8 @@ import { container } from "@/core/di/container.js";
 import { clientIp } from "@/infra/http/client-ip.js";
 import type { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import {
-	AnswerSchema,
 	AskBodySchema,
+	AskResponseSchema,
 } from "@/modules/questions/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
@@ -31,9 +31,9 @@ export async function questionsRoutes(app: FastifyInstance) {
 				tags: ["Questions"],
 				summary: "Pergunta ao assistente",
 				description:
-					"Responde só com os documentos vigentes na data de referência (padrão: hoje em São Paulo), citando o item. Sem evidência, encaminha para um humano.",
+					"Responde só com os documentos vigentes na data de referência (padrão: hoje em São Paulo), citando o item. Sem evidência, encaminha para um humano. Com `conversationId`, usa as últimas trocas da conversa só para completar a pergunta.",
 				body: AskBodySchema,
-				response: { 200: AnswerSchema, 400: ErrorResponseSchema },
+				response: { 200: AskResponseSchema, 400: ErrorResponseSchema },
 			},
 		},
 		controller.ask,

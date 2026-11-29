@@ -4,6 +4,10 @@ import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
 import { nvidiaChat, nvidiaEmbedder } from "@/infra/ai/nvidia.js";
 import {
+	apiConversationContext,
+	noopConversationContext,
+} from "@/infra/api/conversation-context.js";
+import {
 	apiInteractionsRecorder,
 	noopInteractionsRecorder,
 } from "@/infra/api/interactions-recorder.js";
@@ -57,6 +61,15 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 						logger,
 					})
 				: noopInteractionsRecorder,
+		),
+		conversationContext: asValue(
+			env.API_URL && env.INTERNAL_API_KEY
+				? apiConversationContext({
+						apiUrl: env.API_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopConversationContext,
 		),
 
 		// Repositories

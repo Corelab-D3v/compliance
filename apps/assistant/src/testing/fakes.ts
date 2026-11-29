@@ -20,7 +20,7 @@ export const fakeEmbedder: Embedder = {
 };
 
 export const fakeChat = (
-	reply: unknown | (() => unknown),
+	reply: unknown | ((system: string, user: string) => unknown),
 ): ChatModel & { calls: string[]; systems: string[] } => {
 	const calls: string[] = [];
 	const systems: string[] = [];
@@ -31,7 +31,9 @@ export const fakeChat = (
 		async completeJson(system, user) {
 			calls.push(user);
 			systems.push(system);
-			return typeof reply === "function" ? (reply as () => unknown)() : reply;
+			return typeof reply === "function"
+				? (reply as (system: string, user: string) => unknown)(system, user)
+				: reply;
 		},
 	};
 };

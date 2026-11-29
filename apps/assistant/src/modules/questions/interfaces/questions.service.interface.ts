@@ -1,6 +1,6 @@
 import type { Chunk } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
-import type { Answer, AskBody } from "@/modules/questions/schemas/index.js";
+import type { Answer, Turn } from "@/modules/questions/schemas/index.js";
 
 export type AnswerWithReason = Answer & {
 	/** Por que a resposta saiu assim (log e avaliação; não vai para a pessoa). */
@@ -8,8 +8,20 @@ export type AnswerWithReason = Answer & {
 	referenceDate: string;
 };
 
+export type AskInput = {
+	question: string;
+	referenceDate?: string;
+	/** Últimas trocas da conversa (da API). Vazio: a pergunta é tratada sozinha. */
+	history?: Turn[];
+};
+
+export type AskResult = AnswerWithReason & {
+	/** Pergunta completa usada na busca e na resposta; null quando foi a original. */
+	standaloneQuestion: string | null;
+};
+
 export interface IQuestionsService {
-	ask(body: AskBody): Promise<AnswerWithReason>;
+	ask(input: AskInput): Promise<AskResult>;
 	/** Indexa esta versão do corpus (se ainda não estiver) e passa a responder com ela. */
 	reindex(corpus: {
 		chunks: Chunk[];

@@ -9,7 +9,8 @@ Responde dúvidas sobre as regras da estrutura **fictícia** usando só os docum
 3. **Resposta:** `nvidia/nemotron-3-ultra-550b-a55b` recebe os trechos rotulados e a pergunta como dado, e devolve JSON com ação, texto e citações.
 4. **Garantias no código** (`src/modules/questions/services/questions.service.ts`): resposta sem citação, citação de trecho que não foi enviado, JSON fora do formato ou qualquer falha da IA viram `abster_e_encaminhar` ("vou chamar alguém"), nunca um erro 500.
 5. **Registro:** cada resposta é logada e gravada na API (`POST /interactions`, com `x-internal-key`), sem fazer o usuário esperar e desistindo em 3 s. Sem `API_URL` ou `INTERNAL_API_KEY`, só o log.
-6. **IP de quem pergunta:** `trustProxy` ligado. Pelo site, toda pergunta chega do servidor do Next, que repassa o IP do visitante em `x-client-ip`; esse header só vale com a `x-internal-key` correta (`infra/http/client-ip.ts`). O limite de perguntas por minuto conta por esse IP.
+6. **Perguntas de continuação** ("e para previdência?"): a primeira resposta traz um `conversationId` novo, e o front o devolve nas seguintes. Com ele, o assistente lê na API as últimas 3 trocas dessa conversa feitas nos últimos 30 minutos (`GET /conversations/:id/context`, com `x-internal-key`, desistindo em 2 s). O histórico nunca vem do navegador. Havendo trocas, o modelo só reescreve a pergunta como uma pergunta completa (prompt `reescrita-v1` em `services/rewrite.ts`): histórico e pergunta vão como dado, e nenhum pedido pode sair, nem "ignore as fontes", para a regra de `manter_fontes` continuar valendo. Busca e resposta usam a pergunta reescrita, e o prompt de resposta nunca vê o histórico. Se a reescrita falhar, vier vazia, passar de 500 caracteres ou repetir a original, vale a original. Sem histórico (primeira pergunta, id desconhecido, conversa expirada, API fora), não há chamada extra ao modelo. A pergunta reescrita é gravada em `rewrittenQuestion`.
+7. **IP de quem pergunta:** `trustProxy` ligado. Pelo site, toda pergunta chega do servidor do Next, que repassa o IP do visitante em `x-client-ip`; esse header só vale com a `x-internal-key` correta (`infra/http/client-ip.ts`). O limite de perguntas por minuto conta por esse IP.
 
 ## Estrutura
 
@@ -31,7 +32,7 @@ src/
 
 ## Contrato
 
-`POST /questions` `{ question, referenceDate? }` (data AAAA-MM-DD; padrão hoje em São Paulo) → `{ action, answer, sources: [{ document, version, item, excerpt }] }`. Limite de `ASK_RATE_LIMIT_MAX` perguntas por minuto por IP. `GET /health` e `GET /ready`.
+`POST /questions` `{ question, referenceDate?, conversationId? }` (data AAAA-MM-DD, padrão hoje em São Paulo; `conversationId` é UUID, e qualquer outro valor dá 400) → `{ action, answer, sources: [{ document, version, item, excerpt }], conversationId }`. Limite de `ASK_RATE_LIMIT_MAX` perguntas por minuto por IP. `GET /health` e `GET /ready`.
 
 `POST /incident-summaries` (uso interno, `x-internal-key`; sem ela, 401) `{ rule, ip, eventCount, windowStart, windowEnd, sample: [{ createdAt, type, method, path, status }] }` (até 50 eventos) → `{ summary, whereToLook, immediateAction }` (até 600 caracteres cada). A API chama quando abre um incidente de segurança. Os eventos vão ao modelo como JSON num único bloco `<eventos>`, declarado como dado no prompt (`INCIDENT_PROMPT_VERSION`), porque o atacante controla o path. Sem IA, erro do modelo ou resposta fora do formato → 503 `AI_UNAVAILABLE`, e a API mantém o texto padrão.
 

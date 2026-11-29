@@ -6,13 +6,7 @@ import type {
 	ListInteractionsQuery,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
-import { maskIp } from "@/shared/mask-ip.js";
-
-/** Rota pública: IP mascarado (LGPD). O banco guarda o completo para as regras de incidente. */
-const toPublic = <T extends { clientIp: string | null }>(i: T): T => ({
-	...i,
-	clientIp: i.clientIp && maskIp(i.clientIp),
-});
+import { withMaskedClientIp as toPublic } from "@/shared/mask-ip.js";
 
 export class InteractionsController {
 	private service: IInteractionsService;

@@ -110,6 +110,33 @@ describe("handoffs routes", () => {
 		).toBe(400);
 	});
 
+	it("mascara o IP de quem perguntou na lista, no detalhe e no PATCH", async () => {
+		const withIp = {
+			...handoff,
+			interaction: { ...handoff.interaction, clientIp: "200.1.2.3" },
+		};
+		service.list.mockResolvedValue({
+			data: [withIp],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		service.getById.mockResolvedValue(withIp);
+		service.update.mockResolvedValue(withIp);
+		const responses = [
+			await fastify.inject({ url: "/handoffs" }),
+			await fastify.inject({ url: `/handoffs/${id}` }),
+			await fastify.inject({
+				method: "PATCH",
+				url: `/handoffs/${id}`,
+				payload: { status: "resolved", resolution: handoff.resolution },
+			}),
+		];
+		for (const res of responses) {
+			expect(res.statusCode).toBe(200);
+			expect(res.body).toContain("200.1.2.x");
+			expect(res.body).not.toContain("200.1.2.3");
+		}
+	});
+
 	it("404 quando não existe", async () => {
 		service.getById.mockRejectedValue(new NotFoundError("Handoff", id));
 		const res = await fastify.inject({ url: `/handoffs/${id}` });

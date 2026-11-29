@@ -41,6 +41,8 @@ const handoff = {
 		model: null,
 		latencyMs: 900,
 		clientIp: null,
+		conversationId: null,
+		rewrittenQuestion: null,
 		createdAt: now,
 	},
 };

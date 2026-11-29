@@ -45,6 +45,8 @@ const row = {
 	id,
 	...payload,
 	clientIp: null,
+	conversationId: null,
+	rewrittenQuestion: null,
 	createdAt: new Date("2026-11-28T12:00:00Z"),
 };
 
@@ -166,6 +168,73 @@ describe("interactions routes", () => {
 			headers: { "x-internal-key": KEY },
 		});
 		expect(bad.statusCode).toBe(400);
+	});
+
+	it("POST aceita conversationId e rewrittenQuestion", async () => {
+		const rewrittenQuestion =
+			"Posso pedir resgate antes de 30 dias em previdência?";
+		service.create.mockResolvedValue({
+			...row,
+			clientIp: "200.1.2.3",
+			conversationId: id,
+			rewrittenQuestion,
+			handoffId: null,
+		});
+		const ok = await fastify.inject({
+			method: "POST",
+			url: "/interactions",
+			payload: { ...payload, conversationId: id, rewrittenQuestion },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(ok.statusCode).toBe(201);
+		expect(service.create).toHaveBeenCalledWith(
+			expect.objectContaining({ conversationId: id, rewrittenQuestion }),
+		);
+		expect(ok.json()).toMatchObject({
+			conversationId: id,
+			rewrittenQuestion,
+			clientIp: "200.1.2.x",
+		});
+		expect(ok.body).not.toContain("200.1.2.3");
+		for (const extra of [
+			{ conversationId: "abc" },
+			{ rewrittenQuestion: "" },
+			{ rewrittenQuestion: "a".repeat(1001) },
+		]) {
+			const bad = await fastify.inject({
+				method: "POST",
+				url: "/interactions",
+				payload: { ...payload, ...extra },
+				headers: { "x-internal-key": KEY },
+			});
+			expect(bad.statusCode).toBe(400);
+		}
+	});
+
+	it("GET mascara o IP de quem perguntou", async () => {
+		const withIp = {
+			...row,
+			clientIp: "200.1.2.3",
+			conversationId: id,
+			rewrittenQuestion: null,
+		};
+		service.list.mockResolvedValue({
+			data: [withIp],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		service.getById.mockResolvedValue(withIp);
+		const list = await fastify.inject({ url: "/interactions" });
+		expect(list.statusCode).toBe(200);
+		expect(list.json().data[0]).toMatchObject({
+			clientIp: "200.1.2.x",
+			conversationId: id,
+			rewrittenQuestion: null,
+		});
+		expect(list.body).not.toContain("200.1.2.3");
+		const one = await fastify.inject({ url: `/interactions/${id}` });
+		expect(one.statusCode).toBe(200);
+		expect(one.json().clientIp).toBe("200.1.2.x");
+		expect(one.body).not.toContain("200.1.2.3");
 	});
 
 	it("GET lista com filtro e paginação convertidos da query", async () => {

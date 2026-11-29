@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Incident } from "@/infra/db/schema/index.js";
 import type { IIncidentsRepository } from "@/modules/incidents/interfaces/incidents.repository.interface.js";
 import { IncidentEnricher } from "./incident-enricher.js";
@@ -50,7 +50,7 @@ const setup = (opts: {
 		alertEmailTo: "time@example.com",
 		logger,
 	});
-	return { enricher, incidentSummarizer, mailer, incidentsRepository };
+	return { enricher, incidentSummarizer, mailer, incidentsRepository, logger };
 };
 
 describe("IncidentEnricher.enrich", () => {
@@ -123,5 +123,30 @@ describe("IncidentEnricher.enrich", () => {
 		incidentsRepository.update.mockRejectedValue(new Error("db"));
 		await expect(enricher.enrich(incident)).resolves.toBeUndefined();
 		expect(mailer.send).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("IncidentEnricher: teto por hora", () => {
+	afterEach(() => vi.useRealTimers());
+
+	it("no máximo 10 por hora; acima disso fica o texto padrão e avisa uma vez", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const {
+			enricher,
+			incidentSummarizer,
+			mailer,
+			incidentsRepository,
+			logger,
+		} = setup({ summary: ai, sent: true });
+		for (let i = 0; i < 12; i++) await enricher.enrich(incident);
+		expect(incidentSummarizer.summarize).toHaveBeenCalledTimes(10);
+		expect(mailer.send).toHaveBeenCalledTimes(10);
+		expect(incidentsRepository.update).toHaveBeenCalledTimes(20);
+		expect(logger.warn).toHaveBeenCalledTimes(1);
+
+		vi.advanceTimersByTime(60 * 60_000);
+		await enricher.enrich(incident);
+		expect(incidentSummarizer.summarize).toHaveBeenCalledTimes(11);
+		expect(mailer.send).toHaveBeenCalledTimes(11);
 	});
 });

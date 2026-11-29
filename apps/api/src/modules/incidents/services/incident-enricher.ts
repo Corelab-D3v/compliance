@@ -8,6 +8,10 @@ import type { IMailer } from "@/infra/mail/resend.js";
 import type { IIncidentsRepository } from "@/modules/incidents/interfaces/incidents.repository.interface.js";
 import type { IIncidentEnricher } from "@/modules/incidents/interfaces/incidents.service.interface.js";
 import { RULES } from "./rules.js";
+import { WindowCounter } from "./window-counter.js";
+
+// Teto global: muitos IPs (um /64 IPv6) abririam um incidente cada, e cada um gastaria IA e e-mail
+const MAX_PER_HOUR = 10;
 
 const titleOf = (rule: Incident["rule"]) =>
 	Object.values(RULES).find((r) => r.rule === rule)?.title ?? rule;
@@ -19,6 +23,7 @@ export class IncidentEnricher implements IIncidentEnricher {
 	private repo: IIncidentsRepository;
 	private to: string;
 	private logger: FastifyBaseLogger;
+	private perHour = new WindowCounter({ windowMs: 60 * 60_000, maxKeys: 1 });
 	constructor({
 		incidentSummarizer,
 		mailer,
@@ -40,6 +45,14 @@ export class IncidentEnricher implements IIncidentEnricher {
 	}
 
 	async enrich(incident: Incident) {
+		const n = this.perHour.hit("all");
+		if (n > MAX_PER_HOUR) {
+			if (n === MAX_PER_HOUR + 1)
+				this.logger.warn(
+					`teto de ${MAX_PER_HOUR} incidentes por hora com IA e e-mail atingido; os próximos ficam só com o texto padrão`,
+				);
+			return;
+		}
 		let text: AiSummary = incident;
 		try {
 			const ai = await this.summarizer.summarize(incident);

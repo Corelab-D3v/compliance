@@ -18,6 +18,12 @@ const envSchema = z.object({
 	R2_BUCKET: z.string().optional(),
 	// Assistente, avisado para reindexar quando os documentos mudam
 	ASSISTANT_URL: z.url().optional(),
+	// Alerta de incidente por e-mail (Resend). Sem RESEND_API_KEY, não envia nada.
+	RESEND_API_KEY: z.string().optional(),
+	ALERT_EMAIL_FROM: z
+		.string()
+		.default("Compliance <alertas@mail.spacego.store>"),
+	ALERT_EMAIL_TO: z.string().default("corelabd3v@gmail.com"),
 	// Documentos do kit carregados na primeira subida (tabela vazia)
 	CORPUS_SEED_DIR: z.string().default("../assistant/corpus"),
 	// Rate limit global

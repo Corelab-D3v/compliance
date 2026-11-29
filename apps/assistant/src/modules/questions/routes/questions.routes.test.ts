@@ -13,6 +13,8 @@ import { loadCorpus } from "@/infra/corpus/parse.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import healthPlugin from "@/infra/plugins/health.plugin.js";
 import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
+import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
+import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
@@ -73,6 +75,14 @@ describe("POST /questions", () => {
 				new CorpusController({
 					questionsService,
 					corpusSource: async () => ({ ...corpus, origin: "repo" as const }),
+				}),
+			),
+			incidentSummariesController: asValue(
+				new IncidentSummariesController({
+					incidentSummariesService: new IncidentSummariesService({
+						chat: null,
+						logger: silentLog,
+					}),
 				}),
 			),
 		});

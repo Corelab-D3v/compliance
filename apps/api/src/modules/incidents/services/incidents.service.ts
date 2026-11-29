@@ -21,11 +21,6 @@ const WINDOW_MS = 60_000;
 const DEDUP_MS = 10 * 60_000;
 const SAMPLE_SIZE = 20;
 
-/** Enricher que não faz nada (a IA e o e-mail entram depois). */
-export const noopIncidentEnricher: IIncidentEnricher = {
-	enrich: async () => {},
-};
-
 export class IncidentsService implements IIncidentsService {
 	private events: ISecurityEventsRepository;
 	private repo: IIncidentsRepository;

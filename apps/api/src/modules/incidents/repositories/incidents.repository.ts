@@ -69,9 +69,13 @@ export class IncidentsRepository implements IIncidentsRepository {
 	}
 
 	async updateStatus(id: string, status: IncidentStatus) {
+		return this.update(id, { status });
+	}
+
+	async update(id: string, patch: Partial<NewIncident>) {
 		const [row] = await this.db
 			.update(incidents)
-			.set({ status })
+			.set(patch)
 			.where(eq(incidents.id, id))
 			.returning();
 		return row ?? null;

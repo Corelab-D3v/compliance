@@ -8,12 +8,17 @@ import {
 import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
 import {
+	assistantIncidentSummarizer,
+	noopIncidentSummarizer,
+} from "@/infra/assistant/incident-summarizer.js";
+import {
 	assistantReindexNotifier,
 	noopReindexNotifier,
 } from "@/infra/assistant/reindex-notifier.js";
 import { CacheService } from "@/infra/cache/cache.service.js";
 import { getRedis } from "@/infra/cache/client.js";
 import { getDb } from "@/infra/db/client.js";
+import { resendMailer } from "@/infra/mail/resend.js";
 import {
 	fileChecker,
 	noopMalwareScanner,
@@ -37,10 +42,8 @@ import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js
 import { IncidentsController } from "@/modules/incidents/controllers/incidents.controller.js";
 import { IncidentsRepository } from "@/modules/incidents/repositories/incidents.repository.js";
 import { SecurityEventsRepository } from "@/modules/incidents/repositories/security-events.repository.js";
-import {
-	IncidentsService,
-	noopIncidentEnricher,
-} from "@/modules/incidents/services/incidents.service.js";
+import { IncidentEnricher } from "@/modules/incidents/services/incident-enricher.js";
+import { IncidentsService } from "@/modules/incidents/services/incidents.service.js";
 import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
 import { InteractionsRepository } from "@/modules/interactions/repositories/interactions.repository.js";
 import { InteractionsService } from "@/modules/interactions/services/interactions.service.js";
@@ -86,8 +89,25 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		malwareScanner: asValue(noopMalwareScanner),
 		fileChecker: asFunction(fileChecker).singleton(),
 
-		// Resumo por IA e e-mail do incidente: por enquanto não faz nada
-		incidentEnricher: asValue(noopIncidentEnricher),
+		// Incidente: resumo pelo assistente e alerta por e-mail, em segundo plano
+		incidentSummarizer: asValue(
+			env.ASSISTANT_URL && env.INTERNAL_API_KEY
+				? assistantIncidentSummarizer({
+						assistantUrl: env.ASSISTANT_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopIncidentSummarizer,
+		),
+		mailer: asValue(
+			resendMailer({
+				apiKey: env.RESEND_API_KEY,
+				from: env.ALERT_EMAIL_FROM,
+				logger,
+			}),
+		),
+		alertEmailTo: asValue(env.ALERT_EMAIL_TO),
+		incidentEnricher: asClass(IncidentEnricher).singleton(),
 
 		// Repositories
 		interactionsRepository: asClass(InteractionsRepository).singleton(),

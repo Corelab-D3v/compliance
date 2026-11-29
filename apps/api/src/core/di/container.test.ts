@@ -23,6 +23,8 @@ describe("setupContainer", () => {
 		"fileChecker",
 		"attachmentsService",
 		"attachmentsController",
+		"evaluationsService",
+		"evaluationsController",
 	])("resolve %s", (name) => {
 		expect(setupContainer(logger).resolve(name)).toBeDefined();
 	});

@@ -28,6 +28,9 @@ import {
 	DocumentsService,
 	extractPdfText,
 } from "@/modules/documents/services/documents.service.js";
+import { EvaluationsController } from "@/modules/evaluations/controllers/evaluations.controller.js";
+import { EvaluationsRepository } from "@/modules/evaluations/repositories/evaluations.repository.js";
+import { EvaluationsService } from "@/modules/evaluations/services/evaluations.service.js";
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
 import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
@@ -81,18 +84,21 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		documentsRepository: asClass(DocumentsRepository).singleton(),
 		handoffsRepository: asClass(HandoffsRepository).singleton(),
 		attachmentsRepository: asClass(AttachmentsRepository).singleton(),
+		evaluationsRepository: asClass(EvaluationsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
 		documentsService: asClass(DocumentsService).singleton(),
 		handoffsService: asClass(HandoffsService).singleton(),
 		attachmentsService: asClass(AttachmentsService).singleton(),
+		evaluationsService: asClass(EvaluationsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
 		documentsController: asClass(DocumentsController).singleton(),
 		handoffsController: asClass(HandoffsController).singleton(),
 		attachmentsController: asClass(AttachmentsController).singleton(),
+		evaluationsController: asClass(EvaluationsController).singleton(),
 	});
 
 	return container;

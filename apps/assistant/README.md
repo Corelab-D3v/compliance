@@ -41,4 +41,12 @@ NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 
 Roda o gabarito `eval/perguntas.json` (as 12 perguntas do kit mais casos próprios) com o banco vetorial em memória e grava `eval/RESULTADOS.md`. Mede separado a recuperação (o item esperado está no top-k?) e a resposta (ação, citação, fatos obrigatórios, termos proibidos), por categoria (respondível, abstenção, manipulação) e com um conjunto **holdout** que não foi usado para ajustar o prompt. Os casos `A*` usam `eval/corpus-adversarial/`, uma cópia separada com uma ordem maliciosa escondida num trecho; ela nunca entra no índice oficial. Nenhuma defesa contra prompt injection é garantida: o resultado mostra o comportamento observado nestes casos.
 
+Com `API_URL` e `INTERNAL_API_KEY` no ambiente, o script também envia o resultado para `POST /evaluations` da API (resumo validado lá, relatório completo guardado no R2), que alimenta o dashboard:
+
+```bash
+NVIDIA_API_KEY=... API_URL=https://compliance-api-dev.apps.spacego.store INTERNAL_API_KEY=... npm run eval -w @compliance/assistant
+```
+
+Os números do `RESULTADOS.md` e os enviados saem da mesma função (`src/evaluation/summary.ts`). Se o envio falhar (API fora, chave errada), o script só avisa no console: o `RESULTADOS.md` é gravado do mesmo jeito.
+
 `eval/` nunca é indexado: só `corpus/` entra no Qdrant.

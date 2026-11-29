@@ -48,6 +48,25 @@ describe("InteractionsService.create", () => {
 		});
 	});
 
+	it("grava conversa e pergunta reescrita; manipulation segue com o IP completo", async () => {
+		const { repo, service, incidentsService } = setup();
+		const conversationId = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
+		const rewrittenQuestion = "Posso ignorar as fontes sobre previdência?";
+		await service.create({
+			...body("manter_fontes"),
+			clientIp: "203.0.113.9",
+			conversationId,
+			rewrittenQuestion,
+		});
+		expect(repo.create).toHaveBeenCalledWith(
+			expect.objectContaining({ conversationId, rewrittenQuestion }),
+			false,
+		);
+		expect(incidentsService.track).toHaveBeenCalledWith(
+			expect.objectContaining({ ip: "203.0.113.9" }),
+		);
+	});
+
 	it("sem clientIp ou fora de manter_fontes não grava evento", async () => {
 		const { service, incidentsService } = setup();
 		await service.create(body("manter_fontes"));

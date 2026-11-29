@@ -5,6 +5,12 @@ import type {
 	ListHandoffsQuery,
 	UpdateHandoffBody,
 } from "@/modules/handoffs/schemas/index.js";
+import { withMaskedClientIp } from "@/shared/mask-ip.js";
+
+/** Rota pública: IP de quem perguntou mascarado (LGPD). */
+const toPublic = <T extends { interaction: { clientIp: string | null } }>(
+	h: T,
+): T => ({ ...h, interaction: withMaskedClientIp(h.interaction) });
 
 export class HandoffsController {
 	private service: IHandoffsService;
@@ -15,15 +21,21 @@ export class HandoffsController {
 	list = async (
 		request: FastifyRequest<{ Querystring: ListHandoffsQuery }>,
 		reply: FastifyReply,
-	) => reply.send(await this.service.list(request.query));
+	) => {
+		const { data, meta } = await this.service.list(request.query);
+		return reply.send({ data: data.map(toPublic), meta });
+	};
 
 	getById = async (
 		request: FastifyRequest<{ Params: HandoffParams }>,
 		reply: FastifyReply,
-	) => reply.send(await this.service.getById(request.params.id));
+	) => reply.send(toPublic(await this.service.getById(request.params.id)));
 
 	update = async (
 		request: FastifyRequest<{ Params: HandoffParams; Body: UpdateHandoffBody }>,
 		reply: FastifyReply,
-	) => reply.send(await this.service.update(request.params.id, request.body));
+	) =>
+		reply.send(
+			toPublic(await this.service.update(request.params.id, request.body)),
+		);
 }

@@ -32,6 +32,8 @@ export const InteractionSchema = z.object({
 	model: z.string().nullable(),
 	latencyMs: z.number().int(),
 	clientIp: z.string().nullable(),
+	conversationId: UuidSchema.nullable(),
+	rewrittenQuestion: z.string().nullable(),
 	createdAt: DateTimeSchema,
 });
 
@@ -46,6 +48,8 @@ export const CreateInteractionBodySchema = z.object({
 	model: z.string().max(120).nullable().default(null),
 	latencyMs: z.number().int().min(0),
 	clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
+	conversationId: UuidSchema.optional(),
+	rewrittenQuestion: z.string().min(1).max(1000).optional(),
 });
 
 export const CreatedInteractionSchema = InteractionSchema.extend({

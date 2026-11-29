@@ -14,3 +14,8 @@ export function maskIp(ip: string): string {
 		.map((g) => g.toLowerCase().replace(/^0+(?=.)/, ""))
 		.join(":")}::/64`;
 }
+
+/** Resposta pública de uma interação: IP mascarado. O banco guarda o completo para as regras de incidente. */
+export const withMaskedClientIp = <T extends { clientIp: string | null }>(
+	i: T,
+): T => ({ ...i, clientIp: i.clientIp && maskIp(i.clientIp) });

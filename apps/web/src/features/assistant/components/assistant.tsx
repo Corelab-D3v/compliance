@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,13 +8,29 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAsk } from "../hooks/use-ask";
 import { AnswerCard } from "./answer-card";
 
+// Nova conversa = remontar o formulário com outra key: o useActionState volta ao estado inicial.
 export function Assistant() {
-  const { state, formAction, isPending } = useAsk();
+  const [conversation, setConversation] = useState(0);
+  return (
+    <AskForm
+      key={conversation}
+      onNewConversation={() => setConversation((n) => n + 1)}
+    />
+  );
+}
+
+function AskForm({ onNewConversation }: { onNewConversation: () => void }) {
+  const { state, formAction, isPending, conversationId } = useAsk();
 
   return (
     <div className="space-y-4">
       <Card>
         <form action={formAction} className="space-y-3">
+          <input
+            type="hidden"
+            name="conversationId"
+            value={conversationId ?? ""}
+          />
           <label htmlFor="question" className="font-medium text-sm">
             Sua dúvida sobre as regras da estrutura
           </label>
@@ -53,9 +70,20 @@ export function Assistant() {
             ) : (
               <span />
             )}
-            <Button type="submit" disabled={isPending}>
-              {isPending ? "Consultando…" : "Perguntar"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {conversationId ? (
+                <Button
+                  variant="ghost"
+                  disabled={isPending}
+                  onClick={onNewConversation}
+                >
+                  Nova conversa
+                </Button>
+              ) : null}
+              <Button type="submit" disabled={isPending}>
+                {isPending ? "Consultando…" : "Perguntar"}
+              </Button>
+            </div>
           </div>
         </form>
       </Card>

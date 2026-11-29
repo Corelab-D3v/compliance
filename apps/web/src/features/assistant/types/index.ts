@@ -18,6 +18,8 @@ export const askInputSchema = z.object({
     (v) => v || undefined,
     z.iso.date("Informe uma data válida.").optional(),
   ),
+  // Id da conversa em andamento (vem da última resposta). Vazio = conversa nova.
+  conversationId: z.preprocess((v) => v || undefined, z.uuid().optional()),
 });
 
 export const sourceSchema = z.object({
@@ -31,6 +33,7 @@ export const answerSchema = z.object({
   action: answerActionSchema,
   answer: z.string(),
   sources: z.array(sourceSchema),
+  conversationId: z.uuid(),
 });
 
 export type AnswerAction = z.infer<typeof answerActionSchema>;
@@ -40,5 +43,17 @@ export type Answer = z.infer<typeof answerSchema>;
 
 export type AskState =
   | { status: "idle" }
-  | { status: "error"; message: string; input?: AskInput }
+  // Erro guarda o id da conversa anterior: a próxima tentativa continua nela.
+  | {
+      status: "error";
+      message: string;
+      input?: AskInput;
+      conversationId?: string;
+    }
   | { status: "success"; input: AskInput; data: Answer };
+
+export function conversationIdOf(state: AskState) {
+  if (state.status === "success") return state.data.conversationId;
+  if (state.status === "error") return state.conversationId;
+  return undefined;
+}

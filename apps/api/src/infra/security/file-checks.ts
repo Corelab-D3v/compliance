@@ -53,7 +53,6 @@ const MAX_MEGAPIXELS = 40;
 const DANGEROUS_NAMES = new Set([
 	"JavaScript",
 	"JS",
-	"OpenAction",
 	"AA",
 	"Launch",
 	"EmbeddedFile",
@@ -129,7 +128,7 @@ const MAX_INFLATED_TOTAL = 50 * 1024 * 1024;
  * desconhecido ou dado corrompido: pula (o pdf.js segue checando).
  */
 function objectStreams(buffer: Buffer, text: string) {
-	const out: string[] = [];
+	const out: { text: string; first: number }[] = [];
 	let total = 0;
 	for (const { before, start, end } of streams(text)) {
 		const dict = decodeNames(before.slice(before.lastIndexOf("obj")));
@@ -150,7 +149,8 @@ function objectStreams(buffer: Buffer, text: string) {
 				maxOutputLength: max,
 			});
 			total += data.length;
-			out.push(data.toString("latin1"));
+			const first = Number(dict.match(/\/First\s+(\d+)/)?.[1]);
+			out.push({ text: data.toString("latin1"), first });
 		} catch (e) {
 			if ((e as { code?: string }).code === "ERR_BUFFER_TOO_LARGE")
 				throw new UnprocessableError(
@@ -159,6 +159,84 @@ function objectStreams(buffer: Buffer, text: string) {
 		}
 	}
 	return out;
+}
+
+/** O dicionário `<<…>>` que começa em `from`. */
+function dictAt(text: string, from: number) {
+	let depth = 0;
+	for (let i = from; i < text.length - 1; i++) {
+		const pair = text.slice(i, i + 2);
+		if (pair !== "<<" && pair !== ">>") continue;
+		depth += pair === "<<" ? 1 : -1;
+		i++;
+		if (depth === 0) return text.slice(from, i + 1);
+	}
+	return text.slice(from);
+}
+
+type ObjStm = { text: string; first: number };
+
+/** Texto do objeto `num gen`: solto no arquivo ou dentro de um object stream. */
+function findObject(plain: string, stms: ObjStm[], num: string, gen: string) {
+	const at = plain.search(new RegExp(`(?<!\\d)${num}\\s+${gen}\\s+obj\\b`));
+	if (at !== -1) {
+		const end = plain.indexOf("endobj", at);
+		return plain.slice(at, end === -1 ? undefined : end);
+	}
+	for (const { text, first } of stms) {
+		const header = text.slice(0, first).trim().split(/\s+/);
+		for (let i = 0; i < header.length; i += 2)
+			if (header[i] === num)
+				return text.slice(
+					first + Number(header[i + 1]),
+					i + 3 < header.length ? first + Number(header[i + 3]) : undefined,
+				);
+	}
+	return "";
+}
+
+const DANGEROUS_OPEN_ACTIONS = new Set([
+	"JavaScript",
+	"Launch",
+	"SubmitForm",
+	"ImportData",
+	"GoToR",
+	"GoToE",
+]);
+
+/** O /S da ação, se for perigosa (`/URI` só com `javascript:`). */
+function dangerousAction(dict: string) {
+	const type = dict.match(/\/S\s*\/([^\s/[\]()<>{}%]+)/)?.[1];
+	if (!type) return null;
+	if (DANGEROUS_OPEN_ACTIONS.has(type)) return type;
+	if (type !== "URI") return null;
+	const [, literal, hex = ""] =
+		dict.match(/\/URI\s*(?:\(([^)]*)\)|<([0-9a-fA-F\s]*)>)/) ?? [];
+	const uri =
+		literal ?? Buffer.from(hex.replace(/\s/g, ""), "hex").toString("latin1");
+	return /^\s*javascript:/i.test(uri) ? "URI" : null;
+}
+
+/**
+ * /OpenAction de destino (`[página /Fit]`, padrão do LaTeX) é inofensivo; só recusa
+ * quando é um dicionário de ação (direto ou indireto) com /S perigoso.
+ */
+function dangerousOpenAction(plain: string, stms: ObjStm[]) {
+	for (const text of [plain, ...stms.map((s) => s.text)]) {
+		const decoded = decodeNames(text);
+		for (const m of decoded.matchAll(/\/OpenAction\s*/g)) {
+			const at = (m.index ?? 0) + m[0].length;
+			const ref = decoded.slice(at, at + 40).match(/^(\d+)\s+(\d+)\s+R/);
+			const target = ref
+				? decodeNames(findObject(plain, stms, ref[1], ref[2]))
+				: decoded.slice(at);
+			const start = ref ? target.indexOf("<<") : 0;
+			if (start === -1 || !target.startsWith("<<", start)) continue;
+			const action = dangerousAction(dictAt(target, start));
+			if (action) return action;
+		}
+	}
+	return null;
 }
 
 /**
@@ -170,17 +248,18 @@ function objectStreams(buffer: Buffer, text: string) {
  */
 function dangerousNameInBytes(buffer: Buffer) {
 	const text = buffer.toString("latin1");
-	const found =
-		findName(text, true) ?? findName(withoutStreamBodies(text), false);
+	const plain = withoutStreamBodies(text);
+	const found = findName(text, true) ?? findName(plain, false);
 	if (found) return found;
-	for (const objects of objectStreams(buffer, text)) {
-		const name = findName(objects, false);
+	const stms = objectStreams(buffer, text);
+	for (const { text } of stms) {
+		const name = findName(text, false);
 		if (name) return name;
 	}
-	return null;
+	return dangerousOpenAction(plain, stms);
 }
 
-// O pdf.js devolve Map (ou null) nas três consultas
+// O pdf.js devolve Map (ou null) nas duas consultas
 const hasContent = (v: Map<unknown, unknown> | null) => !!v && v.size > 0;
 
 async function checkPdf(buffer: Buffer) {
@@ -197,8 +276,6 @@ async function checkPdf(buffer: Buffer) {
 			if (hasContent(await doc.getJSActions())) found = "JavaScript";
 			else if (hasContent(await doc.getAttachments()))
 				found = "arquivo embutido";
-			else if (hasContent(await doc.getOpenAction()))
-				found = "ação automática ao abrir";
 			else
 				for (let i = 1; i <= doc.numPages && !found; i++) {
 					const page = await doc.getPage(i);

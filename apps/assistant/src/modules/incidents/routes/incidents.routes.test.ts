@@ -44,7 +44,7 @@ const body = {
 
 const good = {
 	summary: "O IP 203.0.113.9 varreu 25 rotas inexistentes em 1 minuto.",
-	whereToLook: "GET /incidents e os logs da API.",
+	whereToLook: "GET /incident e os logs da API.",
 	immediateAction: "Bloquear o IP no proxy.",
 };
 
@@ -77,12 +77,12 @@ const post = (
 ) =>
 	app.inject({
 		method: "POST",
-		url: "/incident-summaries",
+		url: "/incident-summary",
 		payload: payload as object,
 		headers: key ? { "x-internal-key": key } : {},
 	});
 
-describe("POST /incident-summaries", () => {
+describe("POST /incident-summary", () => {
 	it("resume com os três campos", async () => {
 		const app = await build(fakeChat(good));
 		const res = await post(app, body);

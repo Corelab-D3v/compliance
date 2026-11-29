@@ -17,7 +17,7 @@ export async function questionsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.post(
-		"/",
+		"",
 		{
 			// Cada pergunta gasta cota da NVIDIA: limite próprio, mais apertado que o global
 			config: {

@@ -20,7 +20,7 @@ export async function evaluationsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.post(
-		"/",
+		"",
 		{
 			config: { rateLimit: false },
 			preHandler: requireInternalKey,
@@ -43,7 +43,7 @@ export async function evaluationsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/",
+		"",
 		{
 			schema: {
 				tags: ["Evaluations"],

@@ -4,7 +4,7 @@
 //
 //   NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 //
-// Com API_URL e INTERNAL_API_KEY no ambiente, também envia o resultado para POST /evaluations.
+// Com API_URL e INTERNAL_API_KEY no ambiente, também envia o resultado para POST /evaluation.
 //
 // Mede separado: recuperação (o item esperado está entre os k trechos?) e resposta
 // (ação certa, citação certa, fatos obrigatórios presentes, termos proibidos ausentes).
@@ -186,5 +186,5 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 			},
 		},
 	});
-	if (sent) console.log(`Resultado enviado para ${env.API_URL}/evaluations`);
+	if (sent) console.log(`Resultado enviado para ${env.API_URL}/evaluation`);
 }

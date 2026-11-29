@@ -38,7 +38,7 @@ const webAnswerSchema = z.object({
 });
 
 // Rotas e plugins reais, com IA e banco vetorial falsos no container
-describe("POST /questions", () => {
+describe("POST /question", () => {
 	let fastify: FastifyInstance;
 	// Grava devagar de propósito: a resposta não pode esperar a API
 	const recorder = {
@@ -127,7 +127,7 @@ describe("POST /questions", () => {
 		const started = Date.now();
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/questions",
+			url: "/question",
 			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
 			remoteAddress: "10.0.0.31",
 		});
@@ -149,7 +149,7 @@ describe("POST /questions", () => {
 		conversationContext.recent.mockClear();
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/questions",
+			url: "/question",
 			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
 			remoteAddress: "10.0.0.41",
 		});
@@ -173,7 +173,7 @@ describe("POST /questions", () => {
 		const id = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/questions",
+			url: "/question",
 			payload: {
 				question: "E depois de 30 dias?",
 				referenceDate: "2026-10-28",
@@ -202,7 +202,7 @@ describe("POST /questions", () => {
 		const id = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/questions",
+			url: "/question",
 			payload: {
 				question: "E depois de 30 dias?",
 				referenceDate: "2026-10-28",
@@ -221,7 +221,7 @@ describe("POST /questions", () => {
 	it("conversationId que não é UUID é 400", async () => {
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/questions",
+			url: "/question",
 			payload: { question: "Qual a taxa fixa?", conversationId: "x" },
 			remoteAddress: "10.0.0.43",
 		});
@@ -232,7 +232,7 @@ describe("POST /questions", () => {
 	it("responde no formato que o front espera", async () => {
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/questions",
+			url: "/question",
 			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
 		});
 		expect(res.statusCode).toBe(200);
@@ -246,7 +246,7 @@ describe("POST /questions", () => {
 		]) {
 			const res = await fastify.inject({
 				method: "POST",
-				url: "/questions",
+				url: "/question",
 				payload,
 			});
 			expect(res.statusCode).toBe(400);
@@ -259,7 +259,7 @@ describe("POST /questions", () => {
 		for (let i = 0; i < 4; i++) {
 			const res = await fastify.inject({
 				method: "POST",
-				url: "/questions",
+				url: "/question",
 				payload: { question: "Qual a taxa fixa?" },
 				remoteAddress: "10.0.0.9",
 			});
@@ -272,7 +272,7 @@ describe("POST /questions", () => {
 		const ask = (ip: string) =>
 			fastify.inject({
 				method: "POST",
-				url: "/questions",
+				url: "/question",
 				payload: { question: "Qual a taxa fixa?" },
 				remoteAddress: "10.0.0.20",
 				headers: {
@@ -303,6 +303,10 @@ describe("POST /questions", () => {
 			"indexed",
 		);
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
-		expect(spec.paths["/questions/"]).toBeDefined();
+		expect(spec.paths["/question"]).toBeDefined();
+		expect(spec.paths["/incident-summary"]).toBeDefined();
+		expect(
+			Object.keys(spec.paths).filter((p) => p !== "/" && p.endsWith("/")),
+		).toEqual([]);
 	});
 });

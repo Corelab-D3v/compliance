@@ -10,7 +10,7 @@ type Fallback = {
 };
 type Ctx = { ip: string; count: number; id: string };
 
-const look = (id: string) => `GET /incidents/${id} e os logs da API`;
+const look = (id: string) => `GET /incident/${id} e os logs da API`;
 
 /** Uma regra por tipo de evento: limiar por IP em 1 minuto e o texto usado quando a IA não responde. */
 export const RULES: Record<
@@ -59,7 +59,7 @@ export const RULES: Record<
 		title: "Ataque ao assistente",
 		fallback: ({ ip, count, id }) => ({
 			summary: `IP ${ip} tentou ${count} vezes em 1 minuto fazer o assistente ignorar as fontes; o assistente recusou.`,
-			whereToLook: `${look(id)}; as perguntas estão em GET /interactions?action=manter_fontes`,
+			whereToLook: `${look(id)}; as perguntas estão em GET /interaction?action=manter_fontes`,
 			immediateAction:
 				"Conferir as perguntas e bloquear o IP no proxy se continuar.",
 		}),

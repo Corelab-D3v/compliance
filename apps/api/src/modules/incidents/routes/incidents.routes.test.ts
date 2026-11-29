@@ -41,7 +41,7 @@ const incident = {
 		},
 	],
 	summary: "IP 203.0.113.9 fez 25 requisições a rotas inexistentes.",
-	whereToLook: `GET /incidents/${id} e os logs da API`,
+	whereToLook: `GET /incident/${id} e os logs da API`,
 	immediateAction: "Bloquear o IP no proxy se continuar.",
 	aiGenerated: false,
 	status: "open",
@@ -65,7 +65,7 @@ describe("incidents routes", () => {
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(swaggerPlugin);
 		await fastify.register(errorHandlerPlugin);
-		await fastify.register(incidentsRoutes, { prefix: "/incidents" });
+		await fastify.register(incidentsRoutes, { prefix: "/incident" });
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
@@ -76,7 +76,7 @@ describe("incidents routes", () => {
 			data: [incident],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 		});
-		const res = await fastify.inject({ url: "/incidents?status=open" });
+		const res = await fastify.inject({ url: "/incident?status=open" });
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({
 			status: "open",
@@ -88,13 +88,13 @@ describe("incidents routes", () => {
 			windowEnd: now.toISOString(),
 		});
 		expect(
-			(await fastify.inject({ url: "/incidents?status=fechado" })).statusCode,
+			(await fastify.inject({ url: "/incident?status=fechado" })).statusCode,
 		).toBe(400);
 	});
 
 	it("404 quando não existe", async () => {
 		service.getById.mockRejectedValue(new NotFoundError("Incident", id));
-		expect((await fastify.inject({ url: `/incidents/${id}` })).statusCode).toBe(
+		expect((await fastify.inject({ url: `/incident/${id}` })).statusCode).toBe(
 			404,
 		);
 	});
@@ -102,7 +102,7 @@ describe("incidents routes", () => {
 	it("PATCH com status inválido é 400; válido devolve o incidente", async () => {
 		const bad = await fastify.inject({
 			method: "PATCH",
-			url: `/incidents/${id}`,
+			url: `/incident/${id}`,
 			payload: { status: "closed" },
 		});
 		expect(bad.statusCode).toBe(400);
@@ -111,7 +111,7 @@ describe("incidents routes", () => {
 		service.update.mockResolvedValue({ ...incident, status: "acknowledged" });
 		const ok = await fastify.inject({
 			method: "PATCH",
-			url: `/incidents/${id}`,
+			url: `/incident/${id}`,
 			payload: { status: "acknowledged" },
 		});
 		expect(ok.statusCode).toBe(200);
@@ -122,7 +122,7 @@ describe("incidents routes", () => {
 	it("documenta as rotas no OpenAPI", () => {
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
 		expect(Object.keys(spec.paths)).toEqual(
-			expect.arrayContaining(["/incidents/", "/incidents/{id}"]),
+			expect.arrayContaining(["/incident", "/incident/{id}"]),
 		);
 	});
 });
@@ -143,7 +143,7 @@ describe("incidents routes: IP mascarado", () => {
 		fastify.setValidatorCompiler(validatorCompiler);
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(errorHandlerPlugin);
-		await fastify.register(incidentsRoutes, { prefix: "/incidents" });
+		await fastify.register(incidentsRoutes, { prefix: "/incident" });
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
@@ -156,11 +156,11 @@ describe("incidents routes: IP mascarado", () => {
 		service.getById.mockResolvedValue(incident);
 		service.update.mockResolvedValue({ ...incident, status: "resolved" });
 		const responses = [
-			await fastify.inject({ url: "/incidents" }),
-			await fastify.inject({ url: `/incidents/${id}` }),
+			await fastify.inject({ url: "/incident" }),
+			await fastify.inject({ url: `/incident/${id}` }),
 			await fastify.inject({
 				method: "PATCH",
-				url: `/incidents/${id}`,
+				url: `/incident/${id}`,
 				payload: { status: "resolved" },
 			}),
 		];

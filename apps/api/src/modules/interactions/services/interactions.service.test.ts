@@ -43,7 +43,7 @@ describe("InteractionsService.create", () => {
 			ip: "203.0.113.9",
 			type: "manipulation",
 			method: "POST",
-			path: "/interactions/i1",
+			path: "/interaction/i1",
 			status: 201,
 		});
 	});

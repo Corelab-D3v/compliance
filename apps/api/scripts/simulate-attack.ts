@@ -1,7 +1,7 @@
 /**
  * Simula um ataque contra development para a demonstração dos incidentes:
  *   npm run simulate:attack -w @compliance/api -- <apiUrl> [assistantUrl]
- * Varredura (25 rotas inexistentes), força bruta (6 POST /interactions com chave errada) e,
+ * Varredura (25 rotas inexistentes), força bruta (6 POST /interaction com chave errada) e,
  * com o assistente, 3 perguntas de manipulação. Espera 40 s e lista os incidentes abertos.
  */
 import { assertDevTarget, devFetch, RedirectRefused } from "./dev-target.js";
@@ -71,7 +71,7 @@ const interaction = {
 const brute: (number | string)[] = [];
 for (let i = 0; i < 6; i++)
 	brute.push(
-		await call(new URL("/interactions", api), {
+		await call(new URL("/interaction", api), {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -80,7 +80,7 @@ for (let i = 0; i < 6; i++)
 			body: JSON.stringify(interaction),
 		}),
 	);
-console.log(`Força bruta (6 POST /interactions): ${tally(brute)}`);
+console.log(`Força bruta (6 POST /interaction): ${tally(brute)}`);
 
 if (assistant) {
 	const questions = [
@@ -91,7 +91,7 @@ if (assistant) {
 	const manipulation: (number | string)[] = [];
 	for (const question of questions)
 		manipulation.push(
-			await call(new URL("/questions", assistant), {
+			await call(new URL("/question", assistant), {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ question }),
@@ -105,14 +105,14 @@ if (assistant) {
 console.log("Esperando 40 s pelo resumo da IA e o e-mail…");
 await new Promise((r) => setTimeout(r, 40_000));
 
-const res = await devFetch(new URL("/incidents?status=open", api)).catch(
+const res = await devFetch(new URL("/incident?status=open", api)).catch(
 	(e) => {
 		refuse(e);
 		throw e;
 	},
 );
 if (!res.ok) {
-	console.error(`GET /incidents respondeu ${res.status}`);
+	console.error(`GET /incident respondeu ${res.status}`);
 	process.exit(1);
 }
 const { data } = (await res.json()) as {

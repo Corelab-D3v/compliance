@@ -66,7 +66,7 @@ export function buildSummary(rows: EvalRow[]): EvaluationSummary {
 	};
 }
 
-/** POST /evaluations. Nunca lança: falha só avisa, para a rodada local (RESULTADOS.md) não se perder. */
+/** POST /evaluation. Nunca lança: falha só avisa, para a rodada local (RESULTADOS.md) não se perder. */
 export async function sendEvaluation(
 	{
 		apiUrl,
@@ -75,7 +75,7 @@ export async function sendEvaluation(
 	}: { apiUrl: string; internalKey: string; payload: unknown },
 	{ fetchFn = fetch, warn = console.warn } = {},
 ): Promise<boolean> {
-	const url = `${apiUrl.replace(/\/+$/, "")}/evaluations`;
+	const url = `${apiUrl.replace(/\/+$/, "")}/evaluation`;
 	try {
 		const res = await fetchFn(url, {
 			method: "POST",

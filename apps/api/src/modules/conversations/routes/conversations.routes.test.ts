@@ -58,7 +58,7 @@ describe("conversations routes", () => {
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(swaggerPlugin);
 		await fastify.register(errorHandlerPlugin);
-		await fastify.register(conversationsRoutes, { prefix: "/conversations" });
+		await fastify.register(conversationsRoutes, { prefix: "/conversation" });
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
@@ -67,7 +67,7 @@ describe("conversations routes", () => {
 	it("context exige a chave interna", async () => {
 		for (const headers of [{}, { "x-internal-key": "errada" }]) {
 			const res = await fastify.inject({
-				url: `/conversations/${id}/context`,
+				url: `/conversation/${id}/context`,
 				headers,
 			});
 			expect(res.statusCode).toBe(401);
@@ -78,7 +78,7 @@ describe("conversations routes", () => {
 	it("context sem trocas devolve turns vazio", async () => {
 		service.context.mockResolvedValue({ turns: [] });
 		const res = await fastify.inject({
-			url: `/conversations/${id}/context?clientIp=200.1.2.3`,
+			url: `/conversation/${id}/context?clientIp=200.1.2.3`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.statusCode).toBe(200);
@@ -89,14 +89,14 @@ describe("conversations routes", () => {
 	it("context sem clientIp devolve turns vazio (não 400); IP inválido é 400", async () => {
 		service.context.mockResolvedValue({ turns: [] });
 		const res = await fastify.inject({
-			url: `/conversations/${id}/context`,
+			url: `/conversation/${id}/context`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.statusCode).toBe(200);
 		expect(res.json()).toEqual({ turns: [] });
 		expect(service.context).toHaveBeenCalledWith(id, undefined);
 		const bad = await fastify.inject({
-			url: `/conversations/${id}/context?clientIp=nao-e-ip`,
+			url: `/conversation/${id}/context?clientIp=nao-e-ip`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(bad.statusCode).toBe(400);
@@ -107,7 +107,7 @@ describe("conversations routes", () => {
 			turns: [{ ...turn, question: "q", answer: "a" }],
 		});
 		const res = await fastify.inject({
-			url: `/conversations/${id}/context`,
+			url: `/conversation/${id}/context`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.json()).toEqual({
@@ -115,13 +115,13 @@ describe("conversations routes", () => {
 		});
 	});
 
-	it("GET /conversations/:id inexistente é 404", async () => {
+	it("GET /conversation/:id inexistente é 404", async () => {
 		service.getById.mockRejectedValue(new NotFoundError("Conversation", id));
-		const res = await fastify.inject({ url: `/conversations/${id}` });
+		const res = await fastify.inject({ url: `/conversation/${id}` });
 		expect(res.statusCode).toBe(404);
 		expect(res.json().error).toBe("NOT_FOUND");
 		expect(
-			(await fastify.inject({ url: "/conversations/abc" })).statusCode,
+			(await fastify.inject({ url: "/conversation/abc" })).statusCode,
 		).toBe(400);
 	});
 
@@ -132,7 +132,7 @@ describe("conversations routes", () => {
 			lastAt: at,
 			turns: [turn],
 		});
-		const res = await fastify.inject({ url: `/conversations/${id}` });
+		const res = await fastify.inject({ url: `/conversation/${id}` });
 		expect(res.statusCode).toBe(200);
 		expect(res.json().turns[0].clientIp).toBe("200.1.2.x");
 		expect(res.body).not.toContain("200.1.2.3");
@@ -152,7 +152,7 @@ describe("conversations routes", () => {
 			],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 		});
-		const res = await fastify.inject({ url: "/conversations?page=1&limit=20" });
+		const res = await fastify.inject({ url: "/conversation?page=1&limit=20" });
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({ page: 1, limit: 20 });
 		expect(res.json().data[0]).toMatchObject({
@@ -166,9 +166,9 @@ describe("conversations routes", () => {
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
 		expect(Object.keys(spec.paths)).toEqual(
 			expect.arrayContaining([
-				"/conversations/",
-				"/conversations/{id}",
-				"/conversations/{id}/context",
+				"/conversation",
+				"/conversation/{id}",
+				"/conversation/{id}/context",
 			]),
 		);
 	});

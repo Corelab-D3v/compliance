@@ -12,12 +12,12 @@ import { interactionsRoutes } from "./interactions/routes/index.js";
  * Ao adicionar um novo módulo via scaffolding, basta registrar a rota aqui.
  */
 export async function appModules(fastify: FastifyInstance) {
-	await fastify.register(interactionsRoutes, { prefix: "/interactions" });
-	await fastify.register(handoffsRoutes, { prefix: "/handoffs" });
-	await fastify.register(documentsRoutes, { prefix: "/documents" });
-	await fastify.register(evaluationsRoutes, { prefix: "/evaluations" });
-	await fastify.register(incidentsRoutes, { prefix: "/incidents" });
-	await fastify.register(conversationsRoutes, { prefix: "/conversations" });
-	// Caminhos completos (/handoffs/:id/attachments, /attachments/:id/download)
+	await fastify.register(interactionsRoutes, { prefix: "/interaction" });
+	await fastify.register(handoffsRoutes, { prefix: "/handoff" });
+	await fastify.register(documentsRoutes, { prefix: "/document" });
+	await fastify.register(evaluationsRoutes, { prefix: "/evaluation" });
+	await fastify.register(incidentsRoutes, { prefix: "/incident" });
+	await fastify.register(conversationsRoutes, { prefix: "/conversation" });
+	// Caminhos completos (/handoff/:id/attachment, /attachment/:id/download)
 	await fastify.register(attachmentsRoutes);
 }

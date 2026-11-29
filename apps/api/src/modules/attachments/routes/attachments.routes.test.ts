@@ -78,7 +78,7 @@ describe("attachments routes", () => {
 		service.upload.mockResolvedValue(row);
 		const res = await fastify.inject({
 			method: "POST",
-			url: `/handoffs/${handoffId}/attachments`,
+			url: `/handoff/${handoffId}/attachment`,
 			remoteAddress: "10.1.1.1",
 			...form("print.png", "x"),
 		});
@@ -103,7 +103,7 @@ describe("attachments routes", () => {
 	it("sem arquivo é 400", async () => {
 		const res = await fastify.inject({
 			method: "POST",
-			url: `/handoffs/${handoffId}/attachments`,
+			url: `/handoff/${handoffId}/attachment`,
 			remoteAddress: "10.1.1.2",
 			payload: "--b--\r\n",
 			headers: { "content-type": "multipart/form-data; boundary=b" },
@@ -115,7 +115,7 @@ describe("attachments routes", () => {
 		service.upload.mockRejectedValue(new NotFoundError("Handoff", handoffId));
 		const res = await fastify.inject({
 			method: "POST",
-			url: `/handoffs/${handoffId}/attachments`,
+			url: `/handoff/${handoffId}/attachment`,
 			remoteAddress: "10.1.1.3",
 			...form("print.png", "x"),
 		});
@@ -130,7 +130,7 @@ describe("attachments routes", () => {
 				(
 					await fastify.inject({
 						method: "POST",
-						url: `/handoffs/${handoffId}/attachments`,
+						url: `/handoff/${handoffId}/attachment`,
 						remoteAddress: "10.9.9.9",
 						...form("print.png", "x"),
 					})
@@ -140,10 +140,10 @@ describe("attachments routes", () => {
 		expect(codes[5]).toBe(429);
 	});
 
-	it("GET /handoffs/:id/attachments lista", async () => {
+	it("GET /handoff/:id/attachment lista", async () => {
 		service.list.mockResolvedValue([row]);
 		const res = await fastify.inject({
-			url: `/handoffs/${handoffId}/attachments`,
+			url: `/handoff/${handoffId}/attachment`,
 		});
 		expect(res.statusCode).toBe(200);
 		expect(res.json().data).toHaveLength(1);
@@ -153,7 +153,7 @@ describe("attachments routes", () => {
 
 	it("download redireciona para a URL assinada", async () => {
 		service.downloadUrl.mockResolvedValue("https://r2.example/signed");
-		const res = await fastify.inject({ url: `/attachments/${id}/download` });
+		const res = await fastify.inject({ url: `/attachment/${id}/download` });
 		expect(res.statusCode).toBe(302);
 		expect(res.headers.location).toBe("https://r2.example/signed");
 		expect(service.downloadUrl).toHaveBeenCalledWith(id);
@@ -161,13 +161,13 @@ describe("attachments routes", () => {
 
 	it("id inválido é 400", async () => {
 		for (const url of [
-			"/handoffs/nao-e-uuid/attachments",
-			"/attachments/nao-e-uuid/download",
+			"/handoff/nao-e-uuid/attachment",
+			"/attachment/nao-e-uuid/download",
 		])
 			expect((await fastify.inject({ url })).statusCode).toBe(400);
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/handoffs/nao-e-uuid/attachments",
+			url: "/handoff/nao-e-uuid/attachment",
 			remoteAddress: "10.1.1.4",
 			...form("print.png", "x"),
 		});

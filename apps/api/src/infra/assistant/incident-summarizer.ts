@@ -30,7 +30,7 @@ export function assistantIncidentSummarizer(o: {
 		async summarize(incident) {
 			try {
 				const res = await (o.fetchImpl ?? fetch)(
-					new URL("/incident-summaries", o.assistantUrl),
+					new URL("/incident-summary", o.assistantUrl),
 					{
 						method: "POST",
 						headers: {

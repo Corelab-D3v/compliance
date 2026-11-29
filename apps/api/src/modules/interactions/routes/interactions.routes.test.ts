@@ -116,7 +116,7 @@ describe("interactions routes", () => {
 		for (const headers of [{}, { "x-internal-key": "errada" }]) {
 			const res = await fastify.inject({
 				method: "POST",
-				url: "/interactions",
+				url: "/interaction",
 				payload,
 				headers,
 			});
@@ -129,7 +129,7 @@ describe("interactions routes", () => {
 		service.create.mockResolvedValue({ ...row, handoffId: id });
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/interactions",
+			url: "/interaction",
 			payload,
 			headers: { "x-internal-key": KEY },
 		});
@@ -143,7 +143,7 @@ describe("interactions routes", () => {
 	it("POST rejeita ação fora do vocabulário do assistente", async () => {
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/interactions",
+			url: "/interaction",
 			payload: { ...payload, action: "talvez" },
 			headers: { "x-internal-key": KEY },
 		});
@@ -158,7 +158,7 @@ describe("interactions routes", () => {
 		});
 		const ok = await fastify.inject({
 			method: "POST",
-			url: "/interactions",
+			url: "/interaction",
 			payload: { ...payload, clientIp: "200.1.2.3" },
 			headers: { "x-internal-key": KEY },
 		});
@@ -168,7 +168,7 @@ describe("interactions routes", () => {
 		);
 		const bad = await fastify.inject({
 			method: "POST",
-			url: "/interactions",
+			url: "/interaction",
 			payload: { ...payload, clientIp: "abc" },
 			headers: { "x-internal-key": KEY },
 		});
@@ -187,7 +187,7 @@ describe("interactions routes", () => {
 		});
 		const ok = await fastify.inject({
 			method: "POST",
-			url: "/interactions",
+			url: "/interaction",
 			payload: { ...payload, conversationId: id, rewrittenQuestion },
 			headers: { "x-internal-key": KEY },
 		});
@@ -208,7 +208,7 @@ describe("interactions routes", () => {
 		]) {
 			const bad = await fastify.inject({
 				method: "POST",
-				url: "/interactions",
+				url: "/interaction",
 				payload: { ...payload, ...extra },
 				headers: { "x-internal-key": KEY },
 			});
@@ -228,7 +228,7 @@ describe("interactions routes", () => {
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 		});
 		service.getById.mockResolvedValue(withIp);
-		const list = await fastify.inject({ url: "/interactions" });
+		const list = await fastify.inject({ url: "/interaction" });
 		expect(list.statusCode).toBe(200);
 		expect(list.json().data[0]).toMatchObject({
 			clientIp: "200.1.2.x",
@@ -236,7 +236,7 @@ describe("interactions routes", () => {
 			rewrittenQuestion: null,
 		});
 		expect(list.body).not.toContain("200.1.2.3");
-		const one = await fastify.inject({ url: `/interactions/${id}` });
+		const one = await fastify.inject({ url: `/interaction/${id}` });
 		expect(one.statusCode).toBe(200);
 		expect(one.json().clientIp).toBe("200.1.2.x");
 		expect(one.body).not.toContain("200.1.2.3");
@@ -248,7 +248,7 @@ describe("interactions routes", () => {
 			meta: { total: 1, page: 2, limit: 5, totalPages: 1 },
 		});
 		const res = await fastify.inject({
-			url: "/interactions?action=responder&page=2&limit=5",
+			url: "/interaction?action=responder&page=2&limit=5",
 		});
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({
@@ -258,7 +258,7 @@ describe("interactions routes", () => {
 		});
 	});
 
-	it("GET /interactions/stats repassa o período", async () => {
+	it("GET /interaction/stats repassa o período", async () => {
 		service.stats.mockResolvedValue({
 			total: 0,
 			byAction: { responder: 0, abster_e_encaminhar: 0, manter_fontes: 0 },
@@ -266,7 +266,7 @@ describe("interactions routes", () => {
 			handoffs: { pending: 0, in_progress: 0, resolved: 0 },
 		});
 		const res = await fastify.inject({
-			url: "/interactions/stats?from=2026-11-01&to=2026-11-30",
+			url: "/interaction/stats?from=2026-11-01&to=2026-11-30",
 		});
 		expect(res.statusCode).toBe(200);
 		expect(service.stats).toHaveBeenCalledWith({
@@ -275,7 +275,7 @@ describe("interactions routes", () => {
 		});
 		expect(service.getById).not.toHaveBeenCalled();
 		const bad = await fastify.inject({
-			url: "/interactions/stats?from=01/11/2026",
+			url: "/interaction/stats?from=01/11/2026",
 		});
 		expect(bad.statusCode).toBe(400);
 	});
@@ -284,11 +284,40 @@ describe("interactions routes", () => {
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
 		expect(Object.keys(spec.paths)).toEqual(
 			expect.arrayContaining([
-				"/interactions/",
-				"/interactions/{id}",
-				"/handoffs/",
-				"/handoffs/{id}",
+				"/interaction",
+				"/interaction/stats",
+				"/interaction/{id}",
+				"/handoff",
+				"/handoff/{id}",
+				"/handoff/{id}/attachment",
+				"/attachment/{id}/download",
+				"/document",
+				"/document/corpus",
+				"/document/{id}",
+				"/document/{id}/download",
+				"/evaluation",
+				"/evaluation/latest",
+				"/evaluation/{id}/report",
+				"/incident",
+				"/incident/{id}",
+				"/conversation",
+				"/conversation/{id}",
+				"/conversation/{id}/context",
 			]),
 		);
+	});
+
+	it("nenhum path do OpenAPI termina com barra", () => {
+		const spec = fastify.swagger() as { paths: Record<string, unknown> };
+		expect(
+			Object.keys(spec.paths).filter((p) => p !== "/" && p.endsWith("/")),
+		).toEqual([]);
+	});
+
+	it("a lista não responde com barra no final", async () => {
+		// Sem a rota "/interaction/", o pedido cai em /:id com id vazio, que não é UUID
+		const res = await fastify.inject({ url: "/interaction/" });
+		expect(res.statusCode).toBe(400);
+		expect(service.list).not.toHaveBeenCalled();
 	});
 });

@@ -106,7 +106,7 @@ describe("sendEvaluation", () => {
 			),
 		).toBe(true);
 		const [url, init] = fetchFn.mock.calls[0];
-		expect(url).toBe("http://api/evaluations");
+		expect(url).toBe("http://api/evaluation");
 		expect(init.headers["x-internal-key"]).toBe("k");
 		expect(JSON.parse(init.body)).toEqual(payload);
 	});

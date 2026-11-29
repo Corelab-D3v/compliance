@@ -9,7 +9,7 @@ import {
 } from "@/modules/attachments/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Registrado sem prefixo: as rotas ficam sob /handoffs/:id e /attachments/:id
+// Registrado sem prefixo: as rotas ficam sob /handoff/:id e /attachment/:id
 export async function attachmentsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<AttachmentsController>(
@@ -17,7 +17,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.post(
-		"/handoffs/:id/attachments",
+		"/handoff/:id/attachment",
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
 			schema: {
@@ -39,7 +39,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/handoffs/:id/attachments",
+		"/handoff/:id/attachment",
 		{
 			schema: {
 				tags: ["Attachments"],
@@ -52,7 +52,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/attachments/:id/download",
+		"/attachment/:id/download",
 		{
 			schema: {
 				tags: ["Attachments"],

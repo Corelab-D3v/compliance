@@ -18,7 +18,7 @@ export async function handoffsRoutes(app: FastifyInstance) {
 		container.resolve<HandoffsController>("handoffsController");
 
 	fastify.get(
-		"/",
+		"",
 		{
 			schema: {
 				tags: ["Handoffs"],

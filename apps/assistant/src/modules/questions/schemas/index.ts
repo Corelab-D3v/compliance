@@ -35,7 +35,7 @@ export const AskResponseSchema = AnswerSchema.extend({
 	rewrittenQuestion: z.string().nullable(),
 });
 
-/** Uma troca anterior da conversa, como a API devolve em GET /conversations/:id/context. */
+/** Uma troca anterior da conversa, como a API devolve em GET /conversation/:id/context. */
 export const TurnSchema = z.object({
 	question: z.string(),
 	answer: z.string(),

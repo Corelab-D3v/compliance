@@ -76,7 +76,7 @@ describe("documents routes", () => {
 			limits: { fileSize: 10 * 1024 * 1024, files: 1 },
 		});
 		await fastify.register(errorHandlerPlugin);
-		await fastify.register(documentsRoutes, { prefix: "/documents" });
+		await fastify.register(documentsRoutes, { prefix: "/document" });
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
@@ -86,7 +86,7 @@ describe("documents routes", () => {
 		service.upload.mockResolvedValue({ document: row, created: true });
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/documents",
+			url: "/document",
 			remoteAddress: "10.1.1.1",
 			...form("regulamento-v3.md", "# x"),
 		});
@@ -105,7 +105,7 @@ describe("documents routes", () => {
 		service.upload.mockResolvedValue({ document: row, created: false });
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/documents",
+			url: "/document",
 			remoteAddress: "10.1.1.2",
 			...form("regulamento-v3.md", "# x"),
 		});
@@ -118,7 +118,7 @@ describe("documents routes", () => {
 		);
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/documents",
+			url: "/document",
 			remoteAddress: "10.1.1.3",
 			...form("virus.exe", "MZ"),
 		});
@@ -129,7 +129,7 @@ describe("documents routes", () => {
 	it("sem arquivo é 400", async () => {
 		const res = await fastify.inject({
 			method: "POST",
-			url: "/documents",
+			url: "/document",
 			remoteAddress: "10.1.1.4",
 			payload: "--b--\r\n",
 			headers: { "content-type": "multipart/form-data; boundary=b" },
@@ -145,7 +145,7 @@ describe("documents routes", () => {
 				(
 					await fastify.inject({
 						method: "POST",
-						url: "/documents",
+						url: "/document",
 						remoteAddress: "10.9.9.9",
 						...form("a.md", "# x"),
 					})
@@ -155,7 +155,7 @@ describe("documents routes", () => {
 		expect(codes[5]).toBe(429);
 	});
 
-	it("GET /documents/corpus devolve o texto e não cai em /:id", async () => {
+	it("GET /document/corpus devolve o texto e não cai em /:id", async () => {
 		service.corpus.mockResolvedValue([
 			{
 				filename: "a.md",
@@ -166,7 +166,7 @@ describe("documents routes", () => {
 				text: "# T",
 			},
 		]);
-		const res = await fastify.inject({ url: "/documents/corpus" });
+		const res = await fastify.inject({ url: "/document/corpus" });
 		expect(res.statusCode).toBe(200);
 		expect(res.json().data[0].text).toBe("# T");
 		expect(service.getById).not.toHaveBeenCalled();
@@ -177,7 +177,7 @@ describe("documents routes", () => {
 			data: [row],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 		});
-		const res = await fastify.inject({ url: "/documents?active=false" });
+		const res = await fastify.inject({ url: "/document?active=false" });
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({
 			active: false,
@@ -188,7 +188,7 @@ describe("documents routes", () => {
 
 	it("download redireciona para a URL assinada", async () => {
 		service.downloadUrl.mockResolvedValue("https://r2.example/signed");
-		const res = await fastify.inject({ url: `/documents/${id}/download` });
+		const res = await fastify.inject({ url: `/document/${id}/download` });
 		expect(res.statusCode).toBe(302);
 		expect(res.headers.location).toBe("https://r2.example/signed");
 	});
@@ -198,7 +198,7 @@ describe("documents routes", () => {
 			(
 				await fastify.inject({
 					method: "PATCH",
-					url: `/documents/${id}`,
+					url: `/document/${id}`,
 					payload: { active: "x" },
 				})
 			).statusCode,
@@ -210,7 +210,7 @@ describe("documents routes", () => {
 		});
 		const res = await fastify.inject({
 			method: "PATCH",
-			url: `/documents/${id}`,
+			url: `/document/${id}`,
 			payload: { active: false },
 		});
 		expect(res.statusCode).toBe(200);

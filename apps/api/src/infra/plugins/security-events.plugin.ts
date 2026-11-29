@@ -9,7 +9,7 @@ const BY_STATUS: Record<number, SecurityEventType> = {
 };
 // O healthcheck do Coolify bate em /health o tempo todo; /docs é a documentação
 const IGNORED = /^\/(health|ready)\/?$|^\/docs(\/|$)/;
-const UPLOAD = /^\/(documents|handoffs\/[^/]+\/attachments)\/?$/;
+const UPLOAD = /^\/(document|handoff\/[^/]+\/attachment)$/;
 
 /**
  * Grava requisições suspeitas como eventos de segurança (base das regras de incidente).

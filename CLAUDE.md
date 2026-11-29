@@ -8,7 +8,7 @@ Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: 
 |---|---|---|
 | `@compliance/web` | `apps/web` | Next.js 16 (App Router, Cache Components) + React 19 + Tailwind 4 + zod |
 | `@compliance/assistant` | `apps/assistant` | Assistente RAG: Fastify + Zod, modelos abertos da NVIDIA (Nemotron) e Qdrant. Ver `apps/assistant/README.md` |
-| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`): registro das respostas (`/interactions`) e fila do humano (`/handoffs`). Rotas em `apps/api/CLAUDE.md` |
+| `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`): registro das respostas (`/interaction`) e fila do humano (`/handoff`). Rotas em `apps/api/CLAUDE.md` |
 
 ## Comandos (na raiz)
 
@@ -65,6 +65,6 @@ Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfi
 
 - **Fluxo:** tudo vai primeiro para `dev`. Produção (`main`) só depois de validado em development e combinado com o time.
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
-- Sem login: a API é aberta. Só `POST /interactions` exige `x-internal-key` (`INTERNAL_API_KEY`), porque só o assistente grava.
-- Documentos oficiais: a API é a dona (R2 + Postgres, `POST /documents`); o assistente lê `GET /documents/corpus` e reindexa quando a API chama `POST /reindex` (com `x-internal-key`). A API precisa de `ASSISTANT_URL`; o assistente, de `API_URL`.
-- O web lê `API_URL`, `ASSISTANT_URL` e `INTERNAL_API_KEY` em runtime (só no servidor). A mesma `INTERNAL_API_KEY` vale para web, assistente e API em cada ambiente: o web assina o repasse do IP do visitante (`x-client-ip`) e o assistente assina a gravação em `POST /interactions`.
+- Sem login: a API é aberta. Só `POST /interaction` exige `x-internal-key` (`INTERNAL_API_KEY`), porque só o assistente grava.
+- Documentos oficiais: a API é a dona (R2 + Postgres, `POST /document`); o assistente lê `GET /document/corpus` e reindexa quando a API chama `POST /reindex` (com `x-internal-key`). A API precisa de `ASSISTANT_URL`; o assistente, de `API_URL`.
+- O web lê `API_URL`, `ASSISTANT_URL` e `INTERNAL_API_KEY` em runtime (só no servidor). A mesma `INTERNAL_API_KEY` vale para web, assistente e API em cada ambiente: o web assina o repasse do IP do visitante (`x-client-ip`) e o assistente assina a gravação em `POST /interaction`.

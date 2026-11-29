@@ -22,7 +22,7 @@ export type InteractionRecord = {
 	rewrittenQuestion?: string;
 };
 
-/** Grava a resposta na API (POST /interactions). Nunca lança: o registro não pode derrubar a resposta. */
+/** Grava a resposta na API (POST /interaction). Nunca lança: o registro não pode derrubar a resposta. */
 export interface IInteractionsRecorder {
 	record(data: InteractionRecord): Promise<void>;
 }
@@ -41,7 +41,7 @@ export function apiInteractionsRecorder(o: {
 	return {
 		async record(data) {
 			try {
-				const res = await (o.fetchImpl ?? fetch)(`${o.apiUrl}/interactions`, {
+				const res = await (o.fetchImpl ?? fetch)(`${o.apiUrl}/interaction`, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",

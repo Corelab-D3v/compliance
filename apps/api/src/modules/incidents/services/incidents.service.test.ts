@@ -109,7 +109,7 @@ describe("IncidentsService.evaluate", () => {
 		expect(
 			JSON.stringify([row.summary, row.whereToLook, row.immediateAction]),
 		).not.toContain("203.0.113.9");
-		expect(row.whereToLook).toContain(`GET /incidents/${row.id}`);
+		expect(row.whereToLook).toContain(`GET /incident/${row.id}`);
 		expect(created?.id).toBe(row.id);
 	});
 
@@ -136,7 +136,7 @@ describe("IncidentsService.track", () => {
 			ip: "203.0.113.9",
 			type: "bad_key" as const,
 			method: "POST",
-			path: "/interactions",
+			path: "/interaction",
 			status: 401,
 		};
 		await service.track(e);

@@ -23,7 +23,7 @@ export async function interactionsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.post(
-		"/",
+		"",
 		{
 			// Só o assistente grava (x-internal-key). Todo tráfego vem do IP dele, então sem rate limit por IP.
 			config: { rateLimit: false },
@@ -44,7 +44,7 @@ export async function interactionsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/",
+		"",
 		{
 			schema: {
 				tags: ["Interactions"],

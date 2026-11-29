@@ -77,7 +77,7 @@ describe("evaluations routes", () => {
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(swaggerPlugin);
 		await fastify.register(errorHandlerPlugin);
-		await fastify.register(evaluationsRoutes, { prefix: "/evaluations" });
+		await fastify.register(evaluationsRoutes, { prefix: "/evaluation" });
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
@@ -86,7 +86,7 @@ describe("evaluations routes", () => {
 	const post = (payload: unknown, headers: Record<string, string> = {}) =>
 		fastify.inject({
 			method: "POST",
-			url: "/evaluations",
+			url: "/evaluation",
 			payload: payload as object,
 			headers,
 		});
@@ -148,36 +148,36 @@ describe("evaluations routes", () => {
 		expect(service.create).not.toHaveBeenCalled();
 	});
 
-	it("GET /evaluations/latest é 200", async () => {
+	it("GET /evaluation/latest é 200", async () => {
 		service.latest.mockResolvedValue(row);
-		const res = await fastify.inject({ url: "/evaluations/latest" });
+		const res = await fastify.inject({ url: "/evaluation/latest" });
 		expect(res.statusCode).toBe(200);
 		expect(res.json().id).toBe(id);
 		expect(res.json().r2Key).toBeUndefined();
 	});
 
-	it("/evaluations/latest não cai em /:id/report", async () => {
+	it("/evaluation/latest não cai em /:id/report", async () => {
 		service.latest.mockResolvedValue(row);
-		await fastify.inject({ url: "/evaluations/latest" });
+		await fastify.inject({ url: "/evaluation/latest" });
 		expect(service.reportUrl).not.toHaveBeenCalled();
-		const res = await fastify.inject({ url: "/evaluations/latest/report" });
+		const res = await fastify.inject({ url: "/evaluation/latest/report" });
 		expect(res.statusCode).toBe(400);
 		expect(service.reportUrl).not.toHaveBeenCalled();
 	});
 
-	it("GET /evaluations lista paginado", async () => {
+	it("GET /evaluation lista paginado", async () => {
 		service.list.mockResolvedValue({
 			data: [row],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 		});
-		const res = await fastify.inject({ url: "/evaluations?page=1&limit=20" });
+		const res = await fastify.inject({ url: "/evaluation?page=1&limit=20" });
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({ page: 1, limit: 20 });
 	});
 
-	it("GET /evaluations/:id/report redireciona para o R2", async () => {
+	it("GET /evaluation/:id/report redireciona para o R2", async () => {
 		service.reportUrl.mockResolvedValue("https://r2.example/signed");
-		const res = await fastify.inject({ url: `/evaluations/${id}/report` });
+		const res = await fastify.inject({ url: `/evaluation/${id}/report` });
 		expect(res.statusCode).toBe(302);
 		expect(res.headers.location).toBe("https://r2.example/signed");
 	});
@@ -186,9 +186,9 @@ describe("evaluations routes", () => {
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
 		expect(Object.keys(spec.paths)).toEqual(
 			expect.arrayContaining([
-				"/evaluations/",
-				"/evaluations/latest",
-				"/evaluations/{id}/report",
+				"/evaluation",
+				"/evaluation/latest",
+				"/evaluation/{id}/report",
 			]),
 		);
 	});

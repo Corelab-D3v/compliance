@@ -34,7 +34,7 @@ export class InteractionsService implements IInteractionsService {
 				ip,
 				type: "manipulation",
 				method: "POST",
-				path: `/interactions/${interaction.id}`,
+				path: `/interaction/${interaction.id}`,
 				status: 201,
 			});
 		return { ...interaction, handoffId: handoff?.id ?? null };

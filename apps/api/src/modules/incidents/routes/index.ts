@@ -19,7 +19,7 @@ export async function incidentsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/",
+		"",
 		{
 			schema: {
 				tags: ["Incidents"],

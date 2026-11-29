@@ -23,7 +23,7 @@ const incident = {
 
 const ai = {
 	summary: "Varredura de 25 rotas.",
-	whereToLook: "GET /incidents/i1",
+	whereToLook: "GET /incident/i1",
 	immediateAction: "Bloquear o IP.",
 };
 
@@ -47,7 +47,7 @@ describe("assistantIncidentSummarizer", () => {
 			URL,
 			RequestInit,
 		];
-		expect(String(url)).toBe("http://assistant.test/incident-summaries");
+		expect(String(url)).toBe("http://assistant.test/incident-summary");
 		expect((init.headers as Record<string, string>)["x-internal-key"]).toBe(
 			"k".repeat(32),
 		);

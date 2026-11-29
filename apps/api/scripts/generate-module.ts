@@ -454,7 +454,7 @@ export async function ${moduleName}Routes(app: FastifyInstance) {
     );
 
     fastify.post(
-        "/",
+        "",
         {
             schema: {
                 tags: ["${capitalizedName}"],
@@ -544,8 +544,8 @@ describe("${capitalizedName} Routes", () => {
 
         const controller = new ${capitalizedName}Controller({ ${moduleName}Service: mockService as unknown as I${capitalizedName}Service });
 
-        fastify.get("/${moduleName}/:id", controller.getById);
-        fastify.post("/${moduleName}", controller.create);
+        fastify.get("/${singularName}/:id", controller.getById);
+        fastify.post("/${singularName}", controller.create);
 
         await fastify.ready();
     });
@@ -554,13 +554,13 @@ describe("${capitalizedName} Routes", () => {
         await fastify.close();
     });
 
-    it("GET /${moduleName}/:id should return item", async () => {
+    it("GET /${singularName}/:id should return item", async () => {
         const item = { id: "123" };
         mockService.getById.mockResolvedValue(item);
 
         const response = await fastify.inject({
             method: "GET",
-            url: "/${moduleName}/123",
+            url: "/${singularName}/123",
         });
 
         expect(response.statusCode).toBe(200);
@@ -635,7 +635,7 @@ if (fs.existsSync(indexPath)) {
 	if (!indexContent.includes(importStatement)) {
 		indexContent = `${importStatement}\n${indexContent}`;
 	}
-	const registerStatement = `    await fastify.register(${moduleName}Routes, { prefix: "/${moduleName}" });`;
+	const registerStatement = `    await fastify.register(${moduleName}Routes, { prefix: "/${singularName}" });`;
 	if (!indexContent.includes(registerStatement)) {
 		indexContent = indexContent.replace(/}\s*$/, `${registerStatement}\n}`);
 	}

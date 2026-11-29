@@ -80,7 +80,7 @@ export class IncidentEnricher implements IIncidentEnricher {
 					`Onde olhar: ${text.whereToLook}`,
 					`Ação imediata: ${text.immediateAction}`,
 					`IP: ${incident.ip}`,
-					`Detalhes: GET /incidents/${incident.id} na API.`,
+					`Detalhes: GET /incident/${incident.id} na API.`,
 				].join("\n\n"),
 			});
 			if (sent) await this.repo.update(incident.id, { emailedAt: new Date() });

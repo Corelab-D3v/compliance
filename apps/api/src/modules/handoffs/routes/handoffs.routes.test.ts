@@ -63,7 +63,7 @@ describe("handoffs routes", () => {
 		fastify.setValidatorCompiler(validatorCompiler);
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(errorHandlerPlugin);
-		await fastify.register(handoffsRoutes, { prefix: "/handoffs" });
+		await fastify.register(handoffsRoutes, { prefix: "/handoff" });
 		await fastify.ready();
 	});
 	afterAll(() => fastify.close());
@@ -72,7 +72,7 @@ describe("handoffs routes", () => {
 	it("resolver sem resposta é 400", async () => {
 		const res = await fastify.inject({
 			method: "PATCH",
-			url: `/handoffs/${id}`,
+			url: `/handoff/${id}`,
 			payload: { status: "resolved" },
 		});
 		expect(res.statusCode).toBe(400);
@@ -83,7 +83,7 @@ describe("handoffs routes", () => {
 		service.update.mockResolvedValue(handoff);
 		const res = await fastify.inject({
 			method: "PATCH",
-			url: `/handoffs/${id}`,
+			url: `/handoff/${id}`,
 			payload: { status: "resolved", resolution: handoff.resolution },
 		});
 		expect(res.statusCode).toBe(200);
@@ -98,7 +98,7 @@ describe("handoffs routes", () => {
 			data: [],
 			meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
 		});
-		const res = await fastify.inject({ url: "/handoffs?status=pending" });
+		const res = await fastify.inject({ url: "/handoff?status=pending" });
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({
 			status: "pending",
@@ -106,7 +106,7 @@ describe("handoffs routes", () => {
 			limit: 20,
 		});
 		expect(
-			(await fastify.inject({ url: "/handoffs?status=feito" })).statusCode,
+			(await fastify.inject({ url: "/handoff?status=feito" })).statusCode,
 		).toBe(400);
 	});
 
@@ -122,11 +122,11 @@ describe("handoffs routes", () => {
 		service.getById.mockResolvedValue(withIp);
 		service.update.mockResolvedValue(withIp);
 		const responses = [
-			await fastify.inject({ url: "/handoffs" }),
-			await fastify.inject({ url: `/handoffs/${id}` }),
+			await fastify.inject({ url: "/handoff" }),
+			await fastify.inject({ url: `/handoff/${id}` }),
 			await fastify.inject({
 				method: "PATCH",
-				url: `/handoffs/${id}`,
+				url: `/handoff/${id}`,
 				payload: { status: "resolved", resolution: handoff.resolution },
 			}),
 		];
@@ -139,7 +139,7 @@ describe("handoffs routes", () => {
 
 	it("404 quando não existe", async () => {
 		service.getById.mockRejectedValue(new NotFoundError("Handoff", id));
-		const res = await fastify.inject({ url: `/handoffs/${id}` });
+		const res = await fastify.inject({ url: `/handoff/${id}` });
 		expect(res.statusCode).toBe(404);
 	});
 });

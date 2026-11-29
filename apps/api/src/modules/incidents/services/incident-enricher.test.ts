@@ -10,7 +10,7 @@ const incident = {
 	ip: "203.0.113.9",
 	eventCount: 25,
 	summary: "Texto padrão do resumo.",
-	whereToLook: "GET /incidents/inc-1 e os logs da API",
+	whereToLook: "GET /incident/inc-1 e os logs da API",
 	immediateAction: "Bloquear o IP no proxy se continuar.",
 	aiGenerated: false,
 	emailedAt: null,
@@ -74,7 +74,7 @@ describe("IncidentEnricher.enrich", () => {
 		expect(mail.text).toContain("Resumo da IA.");
 		expect(mail.text).toContain("Onde olhar segundo a IA.");
 		expect(mail.text).toContain("Ação da IA.");
-		expect(mail.text).toContain("GET /incidents/inc-1");
+		expect(mail.text).toContain("GET /incident/inc-1");
 		expect(mail.text.split("\n")).toContain("IP: 203.0.113.9");
 		expect(incidentsRepository.update).toHaveBeenNthCalledWith(2, "inc-1", {
 			emailedAt: expect.any(Date),

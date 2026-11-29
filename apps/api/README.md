@@ -96,7 +96,7 @@ do repositório (os métodos vêm como stub).
 
 ## Acesso
 
-Não há login: todas as rotas são abertas. A única exceção é `POST /interactions`, que só o assistente chama:
+Não há login: todas as rotas são abertas. A única exceção é `POST /interaction`, que só o assistente chama:
 ele manda o header `x-internal-key` com o valor de `INTERNAL_API_KEY` (preHandler `requireInternalKey`).
 
 ## Cache

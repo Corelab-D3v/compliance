@@ -21,7 +21,7 @@ export async function documentsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.post(
-		"/",
+		"",
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
 			schema: {
@@ -44,7 +44,7 @@ export async function documentsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/",
+		"",
 		{
 			schema: {
 				tags: ["Documents"],

@@ -24,7 +24,7 @@ describe("RULES", () => {
 		});
 		expect(text.summary).toContain("203.0.113.9");
 		expect(text.summary).toContain("25");
-		expect(text.whereToLook).toContain("GET /incidents/abc");
+		expect(text.whereToLook).toContain("GET /incident/abc");
 		expect(text.immediateAction).not.toBe("");
 	});
 });

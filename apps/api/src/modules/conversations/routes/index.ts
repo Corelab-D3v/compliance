@@ -21,7 +21,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
-		"/",
+		"",
 		{
 			schema: {
 				tags: ["Conversations"],

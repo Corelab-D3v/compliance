@@ -12,6 +12,8 @@ export function getDb() {
 		pool = new Pool({
 			connectionString: env.DATABASE_URL,
 			max: 20,
+			// Pool cheio: falha em 5 s em vez de enfileirar sem limite
+			connectionTimeoutMillis: 5000,
 		});
 	}
 	return drizzle(pool, { schema });

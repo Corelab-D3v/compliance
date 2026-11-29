@@ -1,5 +1,13 @@
 import type { FastifyBaseLogger } from "fastify";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import type { Incident, NewIncident } from "@/infra/db/schema/index.js";
 import type { IIncidentsRepository } from "@/modules/incidents/interfaces/incidents.repository.interface.js";
 import type { ISecurityEventsRepository } from "@/modules/incidents/interfaces/security-events.repository.interface.js";
@@ -20,6 +28,7 @@ beforeAll(() => {
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(NOW);
 });
+afterEach(() => vi.setSystemTime(NOW));
 afterAll(() => vi.useRealTimers());
 
 const setup = (count: number) => {
@@ -136,5 +145,36 @@ describe("IncidentsService.track", () => {
 		securityEventsRepository.record.mockRejectedValue(new Error("banco fora"));
 		await expect(service.track(e)).resolves.toBeUndefined();
 		expect(logger.error).toHaveBeenCalled();
+	});
+});
+
+describe("IncidentsService.track: limite por tipo e IP", () => {
+	const e = (ip: string) => ({
+		ip,
+		type: "not_found" as const,
+		method: "GET",
+		path: "/x",
+		status: 404,
+	});
+
+	it("grava no máximo 30 eventos por tipo e IP por minuto; outro IP não é afetado", async () => {
+		const { service, securityEventsRepository } = setup(0);
+		for (let i = 0; i < 100; i++) await service.track(e("203.0.113.9"));
+		expect(securityEventsRepository.record).toHaveBeenCalledTimes(30);
+		expect(securityEventsRepository.countSince).toHaveBeenCalledTimes(30);
+
+		await service.track(e("198.51.100.7"));
+		expect(securityEventsRepository.record).toHaveBeenCalledTimes(31);
+		await service.track({ ...e("203.0.113.9"), type: "bad_key" });
+		expect(securityEventsRepository.record).toHaveBeenCalledTimes(32);
+	});
+
+	it("janela vencida libera de novo", async () => {
+		const { service, securityEventsRepository } = setup(0);
+		for (let i = 0; i < 31; i++) await service.track(e("203.0.113.9"));
+		expect(securityEventsRepository.record).toHaveBeenCalledTimes(30);
+		vi.setSystemTime(NOW.getTime() + 60_000);
+		await service.track(e("203.0.113.9"));
+		expect(securityEventsRepository.record).toHaveBeenCalledTimes(31);
 	});
 });

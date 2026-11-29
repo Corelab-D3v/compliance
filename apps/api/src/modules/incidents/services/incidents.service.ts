@@ -16,16 +16,20 @@ import type {
 	UpdateIncidentBody,
 } from "@/modules/incidents/schemas/index.js";
 import { RULES } from "./rules.js";
+import { WindowCounter } from "./window-counter.js";
 
 const WINDOW_MS = 60_000;
 const DEDUP_MS = 10 * 60_000;
 const SAMPLE_SIZE = 20;
+// Acima dos limiares das regras (máx. 20): o resto do minuto não muda nada e só pesaria no banco
+const MAX_EVENTS_PER_KEY = 30;
 
 export class IncidentsService implements IIncidentsService {
 	private events: ISecurityEventsRepository;
 	private repo: IIncidentsRepository;
 	private enricher: IIncidentEnricher;
 	private logger: FastifyBaseLogger;
+	private perKey = new WindowCounter({ windowMs: WINDOW_MS, maxKeys: 10_000 });
 	constructor({
 		securityEventsRepository,
 		incidentsRepository,
@@ -44,6 +48,8 @@ export class IncidentsService implements IIncidentsService {
 	}
 
 	async track(event: SecurityEventInput) {
+		if (this.perKey.hit(`${event.type}:${event.ip}`) > MAX_EVENTS_PER_KEY)
+			return;
 		try {
 			// Grava antes de contar, senão a contagem perde o evento atual
 			await this.events.record(event);

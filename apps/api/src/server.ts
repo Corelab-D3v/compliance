@@ -16,6 +16,7 @@ import { closeDb, getDb } from "./infra/db/client.js";
 import { runMigrations } from "./infra/db/migrate.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
+import { setNotFoundWithRateLimit } from "./infra/plugins/not-found.js";
 import securityEventsPlugin from "./infra/plugins/security-events.plugin.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
 import { initSentry, Sentry } from "./infra/sentry.js";
@@ -48,6 +49,7 @@ async function bootstrap() {
 		max: env.RATE_LIMIT_MAX,
 		timeWindow: env.RATE_LIMIT_WINDOW,
 	});
+	setNotFoundWithRateLimit(fastify);
 
 	// Upload de documentos: um arquivo por requisição, até 10 MB (PDF); o service aplica o limite por tipo
 	await fastify.register(multipart, {

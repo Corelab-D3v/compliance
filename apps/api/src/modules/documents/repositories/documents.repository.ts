@@ -1,6 +1,7 @@
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { ConflictError } from "@/core/errors/index.js";
 import type { Db } from "@/infra/db/client.js";
+import { isUniqueViolation } from "@/infra/db/errors.js";
 import { documents, type NewDocumentRow } from "@/infra/db/schema/index.js";
 import type { IDocumentsRepository } from "@/modules/documents/interfaces/documents.repository.interface.js";
 import { supersede } from "@/modules/documents/services/supersede.js";
@@ -51,7 +52,7 @@ export class DocumentsRepository implements IDocumentsRepository {
 				return created;
 			});
 		} catch (error) {
-			if ((error as { code?: string }).code === "23505")
+			if (isUniqueViolation(error))
 				throw new ConflictError(
 					`Já existe a versão ${row.version} de "${row.title}".`,
 				);

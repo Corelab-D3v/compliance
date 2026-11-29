@@ -12,6 +12,8 @@ import { WindowCounter } from "./window-counter.js";
 
 // Teto global: muitos IPs (um /64 IPv6) abririam um incidente cada, e cada um gastaria IA e e-mail
 const MAX_PER_HOUR = 10;
+// A amostra tem paths escolhidos por quem atacou: um link no texto da IA chegaria clicável no e-mail
+const HAS_URL = /https?:\/\/|www\./i;
 
 const titleOf = (rule: Incident["rule"]) =>
 	Object.values(RULES).find((r) => r.rule === rule)?.title ?? rule;
@@ -56,7 +58,11 @@ export class IncidentEnricher implements IIncidentEnricher {
 		let text: AiSummary = incident;
 		try {
 			const ai = await this.summarizer.summarize(incident);
-			if (ai) {
+			if (ai && HAS_URL.test(Object.values(ai).join(" "))) {
+				this.logger.warn(
+					"resumo da IA com link descartado; fica o texto padrão",
+				);
+			} else if (ai) {
 				text = ai;
 				// Grava antes do e-mail: falha no envio não perde o resumo
 				await this.repo.update(incident.id, { ...ai, aiGenerated: true });

@@ -100,6 +100,27 @@ describe("IncidentEnricher.enrich", () => {
 		}
 	});
 
+	it("IA com URL em qualquer campo: descarta e fica o texto padrão", async () => {
+		for (const bad of [
+			{ ...ai, immediateAction: "Acesse https://evil.example/fix agora." },
+			{ ...ai, summary: "Veja HTTP://evil.example" },
+			{ ...ai, whereToLook: "WWW.evil.example" },
+		]) {
+			const { enricher, mailer, incidentsRepository } = setup({
+				summary: bad,
+				sent: true,
+			});
+			await enricher.enrich(incident);
+			expect(incidentsRepository.update).not.toHaveBeenCalledWith(
+				"inc-1",
+				expect.objectContaining({ aiGenerated: true }),
+			);
+			const [mail] = mailer.send.mock.calls[0] as unknown as [{ text: string }];
+			expect(mail.text).toContain("Texto padrão do resumo.");
+			expect(mail.text).not.toMatch(/evil/);
+		}
+	});
+
 	it("e-mail falhou: emailedAt nulo, sem retentativa", async () => {
 		for (const sent of [false, new Error("rede")]) {
 			const { enricher, mailer, incidentsRepository } = setup({

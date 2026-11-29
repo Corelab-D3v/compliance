@@ -24,7 +24,7 @@ describe("apiConversationContext", () => {
 		expect(await ctx(fetchImpl).recent(ID, "2001:db8::1")).toEqual(turns);
 		const [url, init] = fetchImpl.mock.calls[0];
 		expect(url).toBe(
-			`https://api.test/conversations/${ID}/context?clientIp=2001%3Adb8%3A%3A1`,
+			`https://api.test/conversation/${ID}/context?clientIp=2001%3Adb8%3A%3A1`,
 		);
 		expect(init.headers["x-internal-key"]).toBe("k".repeat(32));
 	});

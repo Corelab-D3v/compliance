@@ -24,7 +24,7 @@ export type CorpusSnapshot = {
 };
 
 /**
- * Corpus oficial: vem da API (GET /documents/corpus), com a vigência gravada no banco (a versão
+ * Corpus oficial: vem da API (GET /document/corpus), com a vigência gravada no banco (a versão
  * nova encerra a anterior lá, não no texto). Sem a API, usa os arquivos do repositório.
  */
 export async function loadCorpusSource(o: {
@@ -36,7 +36,7 @@ export async function loadCorpusSource(o: {
 	if (o.apiUrl) {
 		try {
 			const res = await (o.fetchImpl ?? fetch)(
-				new URL("/documents/corpus", o.apiUrl),
+				new URL("/document/corpus", o.apiUrl),
 				{
 					signal: AbortSignal.timeout(10_000),
 				},

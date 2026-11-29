@@ -6,7 +6,7 @@ const ContextSchema = z.object({ turns: z.array(TurnSchema) });
 
 /**
  * Últimas trocas da conversa feitas pelo mesmo IP de quem pergunta agora, lidas na API
- * (GET /conversations/:id/context?clientIp=). Sem IP → []. Nunca lança: sem contexto a
+ * (GET /conversation/:id/context?clientIp=). Sem IP → []. Nunca lança: sem contexto a
  * pergunta é tratada sozinha.
  */
 export interface IConversationContext {
@@ -31,7 +31,7 @@ export function apiConversationContext(o: {
 			if (!clientIp) return [];
 			try {
 				const res = await (o.fetchImpl ?? fetch)(
-					`${o.apiUrl}/conversations/${encodeURIComponent(conversationId)}/context?${new URLSearchParams({ clientIp })}`,
+					`${o.apiUrl}/conversation/${encodeURIComponent(conversationId)}/context?${new URLSearchParams({ clientIp })}`,
 					{
 						headers: { "x-internal-key": o.internalKey },
 						signal: AbortSignal.timeout(o.timeoutMs ?? 2000),

@@ -30,7 +30,7 @@ describe("apiInteractionsRecorder", () => {
 			logger: silentLog,
 		}).record(record);
 		const [url, init] = fetchImpl.mock.calls[0];
-		expect(url).toBe("https://api.test/interactions");
+		expect(url).toBe("https://api.test/interaction");
 		expect(init.headers["x-internal-key"]).toBe("k".repeat(32));
 		expect(JSON.parse(init.body)).toMatchObject({
 			clientIp: "200.1.2.3",

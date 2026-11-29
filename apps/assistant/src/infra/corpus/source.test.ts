@@ -35,7 +35,7 @@ describe("loadCorpusSource", () => {
 		});
 		expect(res.origin).toBe("api");
 		expect(fetchImpl.mock.calls[0][0].toString()).toBe(
-			"https://api.test/documents/corpus",
+			"https://api.test/document/corpus",
 		);
 		expect(res.chunks).toHaveLength(1);
 		expect(res.chunks[0]).toMatchObject({

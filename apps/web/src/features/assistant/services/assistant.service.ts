@@ -9,7 +9,7 @@ export function askQuestion(input: AskInput, clientIp?: string) {
       ? { "x-internal-key": env.INTERNAL_API_KEY, "x-client-ip": clientIp }
       : {};
   return apiFetch(
-    "/questions",
+    "/question",
     answerSchema,
     { method: "POST", body: JSON.stringify(input), headers },
     env.ASSISTANT_URL,

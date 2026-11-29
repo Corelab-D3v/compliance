@@ -17,7 +17,7 @@ export async function incidentSummariesRoutes(app: FastifyInstance) {
 	);
 
 	fastify.post(
-		"/incident-summaries",
+		"/incident-summary",
 		{
 			// Chave antes da validação: sem ela é 401, qualquer que seja o corpo
 			onRequest: async (request) => {

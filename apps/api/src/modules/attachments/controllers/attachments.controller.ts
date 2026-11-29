@@ -1,0 +1,43 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { AppError } from "@/core/errors/index.js";
+import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
+import type { AttachmentParams } from "@/modules/attachments/schemas/index.js";
+
+export class AttachmentsController {
+	private service: IAttachmentsService;
+	constructor({
+		attachmentsService,
+	}: { attachmentsService: IAttachmentsService }) {
+		this.service = attachmentsService;
+	}
+
+	upload = async (
+		request: FastifyRequest<{ Params: AttachmentParams }>,
+		reply: FastifyReply,
+	) => {
+		const file = await request.file();
+		if (!file)
+			throw new AppError(
+				"Envie o arquivo no campo 'file'.",
+				400,
+				"FILE_REQUIRED",
+			);
+		const attachment = await this.service.upload({
+			handoffId: request.params.id,
+			filename: file.filename,
+			buffer: await file.toBuffer(),
+			ip: request.ip ?? null,
+		});
+		return reply.status(201).send(attachment);
+	};
+
+	list = async (
+		request: FastifyRequest<{ Params: AttachmentParams }>,
+		reply: FastifyReply,
+	) => reply.send({ data: await this.service.list(request.params.id) });
+
+	download = async (
+		request: FastifyRequest<{ Params: AttachmentParams }>,
+		reply: FastifyReply,
+	) => reply.redirect(await this.service.downloadUrl(request.params.id), 302);
+}

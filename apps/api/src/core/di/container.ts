@@ -19,6 +19,9 @@ import {
 	noopMalwareScanner,
 } from "@/infra/security/file-checks.js";
 import { r2Storage } from "@/infra/storage/r2.js";
+import { AttachmentsController } from "@/modules/attachments/controllers/attachments.controller.js";
+import { AttachmentsRepository } from "@/modules/attachments/repositories/attachments.repository.js";
+import { AttachmentsService } from "@/modules/attachments/services/attachments.service.js";
 import { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
 import { DocumentsRepository } from "@/modules/documents/repositories/documents.repository.js";
 import {
@@ -39,6 +42,7 @@ export const container = createContainer({
 export function setupContainer(logger: FastifyBaseLogger) {
 	container.register({
 		// Infra
+		logger: asValue(logger),
 		db: asValue(getDb()),
 		redis: asValue(getRedis()),
 		cache: asClass(CacheService).singleton(),
@@ -76,16 +80,19 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		interactionsRepository: asClass(InteractionsRepository).singleton(),
 		documentsRepository: asClass(DocumentsRepository).singleton(),
 		handoffsRepository: asClass(HandoffsRepository).singleton(),
+		attachmentsRepository: asClass(AttachmentsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
 		documentsService: asClass(DocumentsService).singleton(),
 		handoffsService: asClass(HandoffsService).singleton(),
+		attachmentsService: asClass(AttachmentsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
 		documentsController: asClass(DocumentsController).singleton(),
 		handoffsController: asClass(HandoffsController).singleton(),
+		attachmentsController: asClass(AttachmentsController).singleton(),
 	});
 
 	return container;

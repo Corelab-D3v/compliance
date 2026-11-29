@@ -77,6 +77,11 @@ describe("interactions routes", () => {
 				download: vi.fn(),
 				setActive: vi.fn(),
 			}),
+			attachmentsController: asValue({
+				upload: vi.fn(),
+				list: vi.fn(),
+				download: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

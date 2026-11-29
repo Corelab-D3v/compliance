@@ -47,7 +47,25 @@ const KIND_LABEL: Record<FileKind, string> = {
 	image: "imagem PNG, JPG ou WebP",
 };
 
-const MAX_MEGAPIXELS = 40;
+const MAX_MEGAPIXELS = 16;
+
+// Decodificar imagem ou abrir PDF ocupa a thread por segundos: no máximo 2 por vez no processo
+const MAX_HEAVY = 2;
+let heavyRunning = 0;
+const heavyQueue: (() => void)[] = [];
+
+async function heavy<T>(work: () => Promise<T>): Promise<T> {
+	if (heavyRunning < MAX_HEAVY) heavyRunning++;
+	else await new Promise<void>((resolve) => heavyQueue.push(resolve));
+	try {
+		return await work();
+	} finally {
+		// Passa a vaga direto para o próximo da fila
+		const next = heavyQueue.shift();
+		if (next) next();
+		else heavyRunning--;
+	}
+}
 
 // Nomes que fazem o PDF agir sozinho ao abrir (script, ação, executável, anexo, mídia)
 const DANGEROUS_NAMES = new Set([
@@ -268,26 +286,30 @@ async function checkPdf(buffer: Buffer) {
 		throw new UnprocessableError(
 			`PDF recusado: contém /${name} (script, ação automática, arquivo embutido ou mídia).`,
 		);
-	// O pdf.js lê também o que está comprimido em object streams, que a varredura não vê
-	let found: string | null = null;
+	// O pdf.js lê também object streams com filtro que a varredura não decodifica
+	let found: string | null;
 	try {
-		const doc = await getDocumentProxy(new Uint8Array(buffer));
-		try {
-			if (hasContent(await doc.getJSActions())) found = "JavaScript";
-			else if (hasContent(await doc.getAttachments()))
-				found = "arquivo embutido";
-			else
-				for (let i = 1; i <= doc.numPages && !found; i++) {
-					const page = await doc.getPage(i);
-					if (hasContent(await page.getJSActions())) found = "JavaScript";
-				}
-		} finally {
-			await doc.loadingTask.destroy();
-		}
+		found = await heavy(() => findWithPdfJs(buffer));
 	} catch {
 		throw new UnprocessableError("Não foi possível ler o PDF.");
 	}
 	if (found) throw new UnprocessableError(`PDF recusado: contém ${found}.`);
+}
+
+/** O que o pdf.js reporta: JavaScript (inclusive no /OpenAction) ou arquivo embutido. */
+async function findWithPdfJs(buffer: Buffer) {
+	const doc = await getDocumentProxy(new Uint8Array(buffer));
+	try {
+		if (hasContent(await doc.getJSActions())) return "JavaScript";
+		if (hasContent(await doc.getAttachments())) return "arquivo embutido";
+		for (let i = 1; i <= doc.numPages; i++) {
+			const page = await doc.getPage(i);
+			if (hasContent(await page.getJSActions())) return "JavaScript";
+		}
+		return null;
+	} finally {
+		await doc.loadingTask.destroy();
+	}
 }
 
 /** Largura e altura lidas do cabeçalho, sem decodificar. */
@@ -354,13 +376,15 @@ async function reencodeImage(ext: Ext, buffer: Buffer) {
 			`Imagem grande demais (${size.width}×${size.height}; limite ${MAX_MEGAPIXELS} megapixels).`,
 		);
 	try {
-		if (ext === "webp")
-			return await webpFormat.encode(await webpFormat.decode(buffer));
-		const image = await Jimp.fromBuffer(buffer);
-		// icc: false converte para sRGB e não grava o perfil (sem metadados)
-		return ext === "png"
-			? await image.getBuffer("image/png", { icc: false })
-			: await image.getBuffer("image/jpeg", { icc: false });
+		return await heavy(async () => {
+			if (ext === "webp")
+				return await webpFormat.encode(await webpFormat.decode(buffer));
+			const image = await Jimp.fromBuffer(buffer);
+			// icc: false converte para sRGB e não grava o perfil (sem metadados)
+			return ext === "png"
+				? await image.getBuffer("image/png", { icc: false })
+				: await image.getBuffer("image/jpeg", { icc: false });
+		});
 	} catch {
 		throw new UnprocessableError("Não foi possível ler a imagem.");
 	}

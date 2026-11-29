@@ -339,7 +339,7 @@ describe("fileChecker", () => {
 		await expect(check("a.png", broken)).rejects.toEqual(unprocessable());
 	});
 
-	it("imagem acima de 40 megapixels é recusada sem decodificar", async () => {
+	it("imagem acima de 16 megapixels é recusada sem decodificar", async () => {
 		const bomb = Buffer.from(png);
 		bomb.writeUInt32BE(50_000, 16); // IHDR: largura
 		bomb.writeUInt32BE(50_000, 20); // IHDR: altura
@@ -349,6 +349,37 @@ describe("fileChecker", () => {
 		);
 		expect(decode).not.toHaveBeenCalled();
 		decode.mockRestore();
+	});
+
+	it("PNG de 20 megapixels (abaixo do antigo teto de 40) é recusado sem decodificar", async () => {
+		const big = Buffer.from(png);
+		big.writeUInt32BE(5_000, 16);
+		big.writeUInt32BE(4_000, 20);
+		const decode = vi.spyOn(Jimp, "fromBuffer");
+		await expect(check("grande.png", big)).rejects.toEqual(
+			unprocessable(/limite 16 megapixels/),
+		);
+		expect(decode).not.toHaveBeenCalled();
+		decode.mockRestore();
+	});
+
+	it("no máximo 2 decodificações pesadas ao mesmo tempo, as demais em fila", async () => {
+		let running = 0;
+		let peak = 0;
+		const decode = vi
+			.spyOn(Jimp, "fromBuffer")
+			.mockImplementation((async () => {
+				running++;
+				peak = Math.max(peak, running);
+				await new Promise((r) => setTimeout(r, 20));
+				running--;
+				return { getBuffer: async () => png };
+			}) as unknown as typeof Jimp.fromBuffer);
+		const results = await Promise.all([1, 2, 3].map(() => check("a.png", png)));
+		expect(decode).toHaveBeenCalledTimes(3);
+		decode.mockRestore();
+		expect(results.every((r) => r.buffer === png)).toBe(true);
+		expect(peak).toBe(2);
 	});
 
 	// JPEG: SOF0 em FF C0 (altura em +5, largura em +7). WebP: cabeçalho VP8X montado à mão.
@@ -377,7 +408,7 @@ describe("fileChecker", () => {
 			},
 		],
 	])(
-		"%s acima de 40 megapixels é recusado sem decodificar",
+		"%s acima de 16 megapixels é recusado sem decodificar",
 		async (name, make) => {
 			const decode = vi.spyOn(Jimp, "fromBuffer");
 			await expect(check(name, make())).rejects.toEqual(

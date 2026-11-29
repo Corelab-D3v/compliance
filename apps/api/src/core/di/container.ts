@@ -34,6 +34,7 @@ import { EvaluationsService } from "@/modules/evaluations/services/evaluations.s
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
 import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
+import { SecurityEventsRepository } from "@/modules/incidents/repositories/security-events.repository.js";
 import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
 import { InteractionsRepository } from "@/modules/interactions/repositories/interactions.repository.js";
 import { InteractionsService } from "@/modules/interactions/services/interactions.service.js";
@@ -85,6 +86,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		handoffsRepository: asClass(HandoffsRepository).singleton(),
 		attachmentsRepository: asClass(AttachmentsRepository).singleton(),
 		evaluationsRepository: asClass(EvaluationsRepository).singleton(),
+		securityEventsRepository: asClass(SecurityEventsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),

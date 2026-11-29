@@ -3,3 +3,4 @@ export * from "./documents.js";
 export * from "./evaluations.js";
 export * from "./handoffs.js";
 export * from "./interactions.js";
+export * from "./security-events.js";

@@ -1,4 +1,6 @@
+import type { FastifyBaseLogger } from "fastify";
 import { describe, expect, it, vi } from "vitest";
+import type { ISecurityEventsRepository } from "@/modules/incidents/interfaces/security-events.repository.interface.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
 import type { CreateInteractionBody } from "@/modules/interactions/schemas/index.js";
 import { InteractionsService } from "./interactions.service.js";
@@ -27,11 +29,45 @@ describe("InteractionsService.create", () => {
 				}),
 			),
 		};
+		const securityEventsRepository = { record: vi.fn(async () => {}) };
 		const service = new InteractionsService({
 			interactionsRepository: repo as unknown as IInteractionsRepository,
+			securityEventsRepository:
+				securityEventsRepository as unknown as ISecurityEventsRepository,
+			logger: { error: vi.fn() } as unknown as FastifyBaseLogger,
 		});
-		return { repo, service };
+		return { repo, service, securityEventsRepository };
 	};
+
+	it("manter_fontes grava manipulation com o clientIp", async () => {
+		const { service, securityEventsRepository } = setup();
+		await service.create({ ...body("manter_fontes"), clientIp: "203.0.113.9" });
+		expect(securityEventsRepository.record).toHaveBeenCalledWith({
+			ip: "203.0.113.9",
+			type: "manipulation",
+			method: "POST",
+			path: "/interactions/i1",
+			status: 201,
+		});
+	});
+
+	it("sem clientIp ou fora de manter_fontes não grava evento", async () => {
+		const { service, securityEventsRepository } = setup();
+		await service.create(body("manter_fontes"));
+		await service.create({ ...body("responder"), clientIp: "203.0.113.9" });
+		expect(securityEventsRepository.record).not.toHaveBeenCalled();
+	});
+
+	it("falha ao gravar o evento não derruba a interação", async () => {
+		const { service, securityEventsRepository } = setup();
+		securityEventsRepository.record.mockRejectedValue(new Error("banco fora"));
+		const res = await service.create({
+			...body("manter_fontes"),
+			clientIp: "203.0.113.9",
+		});
+		expect(res.id).toBe("i1");
+		await new Promise((r) => setImmediate(r));
+	});
 
 	it("abstenção abre handoff", async () => {
 		const { repo, service } = setup();
@@ -62,6 +98,8 @@ describe("InteractionsService.stats", () => {
 		};
 		const service = new InteractionsService({
 			interactionsRepository: repo as unknown as IInteractionsRepository,
+			securityEventsRepository: {} as ISecurityEventsRepository,
+			logger: {} as FastifyBaseLogger,
 		});
 		return { repo, service };
 	};

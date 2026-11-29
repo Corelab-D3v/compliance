@@ -16,9 +16,11 @@ import { closeDb, getDb } from "./infra/db/client.js";
 import { runMigrations } from "./infra/db/migrate.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
+import securityEventsPlugin from "./infra/plugins/security-events.plugin.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
 import { initSentry, Sentry } from "./infra/sentry.js";
 import { seedDocuments } from "./modules/documents/services/seed.js";
+import type { ISecurityEventsRepository } from "./modules/incidents/interfaces/security-events.repository.interface.js";
 import { appModules } from "./modules/index.js";
 
 const fastify = Fastify({
@@ -54,6 +56,12 @@ async function bootstrap() {
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);
 	await fastify.register(healthPlugin);
+	const securityEventsRepository = container.resolve<ISecurityEventsRepository>(
+		"securityEventsRepository",
+	);
+	await fastify.register(securityEventsPlugin, {
+		record: (e) => securityEventsRepository.record(e),
+	});
 
 	await fastify.register(appModules);
 

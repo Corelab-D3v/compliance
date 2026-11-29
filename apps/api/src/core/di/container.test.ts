@@ -25,6 +25,7 @@ describe("setupContainer", () => {
 		"attachmentsController",
 		"evaluationsService",
 		"evaluationsController",
+		"securityEventsRepository",
 	])("resolve %s", (name) => {
 		expect(setupContainer(logger).resolve(name)).toBeDefined();
 	});

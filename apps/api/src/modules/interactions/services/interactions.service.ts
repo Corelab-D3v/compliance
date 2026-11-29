@@ -1,4 +1,6 @@
+import type { FastifyBaseLogger } from "fastify";
 import { NotFoundError } from "@/core/errors/index.js";
+import type { ISecurityEventsRepository } from "@/modules/incidents/interfaces/security-events.repository.interface.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
 import type { IInteractionsService } from "@/modules/interactions/interfaces/interactions.service.interface.js";
 import type {
@@ -9,18 +11,42 @@ import type {
 
 export class InteractionsService implements IInteractionsService {
 	private repo: IInteractionsRepository;
+	private securityEvents: ISecurityEventsRepository;
+	private logger: FastifyBaseLogger;
 	constructor({
 		interactionsRepository,
+		securityEventsRepository,
+		logger,
 	}: {
 		interactionsRepository: IInteractionsRepository;
+		securityEventsRepository: ISecurityEventsRepository;
+		logger: FastifyBaseLogger;
 	}) {
 		this.repo = interactionsRepository;
+		this.securityEvents = securityEventsRepository;
+		this.logger = logger;
 	}
 
 	async create(data: CreateInteractionBody) {
 		// Toda resposta "vou chamar alguém" abre um item na fila da pessoa de compliance
 		const withHandoff = data.action === "abster_e_encaminhar";
 		const { interaction, handoff } = await this.repo.create(data, withHandoff);
+		// Manipulação barrada conta para a regra de ataque ao assistente; fora do caminho da resposta
+		const ip = data.clientIp;
+		if (data.action === "manter_fontes" && ip)
+			Promise.resolve()
+				.then(() =>
+					this.securityEvents.record({
+						ip,
+						type: "manipulation",
+						method: "POST",
+						path: `/interactions/${interaction.id}`,
+						status: 201,
+					}),
+				)
+				.catch((err) =>
+					this.logger.error(err, "falha ao gravar evento de manipulação"),
+				);
 		return { ...interaction, handoffId: handoff?.id ?? null };
 	}
 

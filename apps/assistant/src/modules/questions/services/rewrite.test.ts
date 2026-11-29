@@ -66,7 +66,7 @@ describe("rewriteQuestion", () => {
 describe("rewriteQuestion: teto e log", () => {
 	afterEach(() => vi.useRealTimers());
 
-	it("chat lento: desiste em 15 s com null, sem esperar o timeout da IA", async () => {
+	it("chat lento: desiste em 25 s com null, sem esperar o timeout da IA", async () => {
 		vi.useFakeTimers();
 		const warn = vi.fn();
 		const slow = fakeChat(() => new Promise(() => {}));
@@ -76,7 +76,7 @@ describe("rewriteQuestion: teto e log", () => {
 		}).then((r) => {
 			result = r;
 		});
-		await vi.advanceTimersByTimeAsync(14_999);
+		await vi.advanceTimersByTimeAsync(24_999);
 		expect(result).toBeUndefined();
 		await vi.advanceTimersByTimeAsync(1);
 		expect(result).toBeNull();

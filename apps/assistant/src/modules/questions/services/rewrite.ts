@@ -20,7 +20,8 @@ Responda só com um objeto JSON neste formato:
 const ReplySchema = z.object({ pergunta: z.string() });
 
 // Teto próprio, menor que AI_TIMEOUT_S: a reescrita é curta e, sem ela, a pergunta segue sozinha
-export const REWRITE_TIMEOUT_MS = 15_000;
+// O Nemotron Ultra leva de 3 a 11 s nessa chamada (medido em 2026-11-29); 15 s descartava reescritas válidas
+export const REWRITE_TIMEOUT_MS = 25_000;
 const TIMED_OUT = Symbol("timeout");
 
 /** JSON num bloco só; "<" escapado para um texto não fechar o bloco (como em incidents/prompt.ts). */

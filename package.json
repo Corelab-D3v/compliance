@@ -36,6 +36,9 @@
   "overrides": {
     "@qdrant/js-client-rest": {
       "undici": "7.30.2"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.28.2"
     }
   }
 }

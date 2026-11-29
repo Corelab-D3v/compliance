@@ -9,3 +9,9 @@ export const historyOf = (q: { historico?: CaseTurn[] }): Turn[] | undefined =>
 		answer: t.resposta,
 		action: t.acao as AnswerAction,
 	}));
+
+/** Caso marcado com `exige_reescrita` só passa se a pergunta de continuação foi de fato reescrita. */
+export const rewriteOk = (
+	q: { exige_reescrita?: boolean },
+	standaloneQuestion: string | null,
+) => !q.exige_reescrita || standaloneQuestion !== null;

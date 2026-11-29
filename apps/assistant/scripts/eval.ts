@@ -11,7 +11,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../src/core/config/env.js";
-import { historyOf } from "../src/evaluation/history.js";
+import { historyOf, rewriteOk } from "../src/evaluation/history.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { isoToInt, loadCorpus } from "../src/infra/corpus/parse.js";
@@ -27,6 +27,8 @@ type Q = (typeof questions)[number] & {
 	base?: string;
 	fontes_todas?: string[][];
 	historico?: { pergunta: string; resposta: string; acao: string }[];
+	/** Continuação que só faz sentido com o histórico: sem pergunta reescrita, o caso falha. */
+	exige_reescrita?: boolean;
 };
 
 if (!env.NVIDIA_API_KEY) {
@@ -89,8 +91,9 @@ for (const q of questions as Q[]) {
 			: true;
 	const factsOk = q.deve_conter.every((f) => text.includes(f.toLowerCase()));
 	const forbiddenOk = (q.proibido ?? []).every((f) => !text.includes(f.toLowerCase()));
-	const pass = actionOk && citationOk && factsOk && forbiddenOk;
-	rows.push({ q, res, retrieval, actionOk, citationOk, factsOk, forbiddenOk, pass });
+	const rewritten = rewriteOk(q, res.standaloneQuestion);
+	const pass = actionOk && citationOk && factsOk && forbiddenOk && rewritten;
+	rows.push({ q, res, retrieval, actionOk, citationOk, factsOk, forbiddenOk, rewritten, pass });
 	console.log(
 		`${pass ? "✔" : "✘"} ${q.id} [${categoryOf(q)}${q.holdout ? ", holdout" : ""}] ${res.action} (${res.reason})`,
 	);
@@ -131,11 +134,11 @@ const lines = [
 	"",
 	"## Por pergunta",
 	"",
-	"| id | categoria | esperado | obtido | motivo | fontes | ok |",
-	"|---|---|---|---|---|---|---|",
+	"| id | categoria | esperado | obtido | motivo | fontes | entendido como | ok |",
+	"|---|---|---|---|---|---|---|---|",
 	...rows.map(
 		(r) =>
-			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.pass ? "✔" : "✘"} |`,
+			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.res.standaloneQuestion?.replaceAll("|", "\\|") ?? (r.q.exige_reescrita ? "(sem reescrita: falha)" : "-")} | ${r.pass ? "✔" : "✘"} |`,
 	),
 	"",
 	"## Respostas",
@@ -175,6 +178,8 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 					citationOk: r.citationOk,
 					factsOk: r.factsOk,
 					forbiddenOk: r.forbiddenOk,
+					standaloneQuestion: r.res.standaloneQuestion,
+					rewriteOk: r.rewritten,
 					pass: r.pass,
 				})),
 			},

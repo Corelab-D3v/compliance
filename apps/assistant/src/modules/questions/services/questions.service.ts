@@ -12,7 +12,11 @@ import type {
 	AskResult,
 	IQuestionsService,
 } from "@/modules/questions/interfaces/questions.service.interface.js";
-import { ModelReplySchema } from "@/modules/questions/schemas/index.js";
+import {
+	ModelReplySchema,
+	type OnStep,
+	type StepEvent,
+} from "@/modules/questions/schemas/index.js";
 import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
 
@@ -129,11 +133,20 @@ export class QuestionsService implements IQuestionsService {
 		return { created, chunks: chunks.length, collection };
 	}
 
-	async ask({
-		question,
-		referenceDate = todayInSaoPaulo(),
-		history = [],
-	}: AskInput): Promise<AskResult> {
+	/**
+	 * `onStep` (opcional) recebe as etapas enquanto acontecem (reescrita, trechos recuperados),
+	 * nunca texto do modelo. Sem ele, o resultado é o mesmo.
+	 */
+	async ask(
+		{ question, referenceDate = todayInSaoPaulo(), history = [] }: AskInput,
+		onStep?: OnStep,
+	): Promise<AskResult> {
+		// Quem ouve (a conexão SSE) não pode mudar a resposta: erro no callback é ignorado
+		const emit = (step: StepEvent) => {
+			try {
+				onStep?.(step);
+			} catch {}
+		};
 		let standaloneQuestion: string | null = null;
 		const abstain = (reason: string): AskResult => ({
 			action: "abster_e_encaminhar",
@@ -151,6 +164,11 @@ export class QuestionsService implements IQuestionsService {
 			standaloneQuestion = await rewriteQuestion(this.chat, question, history, {
 				logger: this.log,
 			});
+		if (standaloneQuestion)
+			emit({
+				event: "rewrite",
+				data: { rewrittenQuestion: standaloneQuestion },
+			});
 		const asked = standaloneQuestion ?? question;
 
 		let hits: Hit[];
@@ -159,6 +177,16 @@ export class QuestionsService implements IQuestionsService {
 			const [vector] = await this.embedder.embed([asked], "query");
 			hits = await this.repo.search(vector, isoToInt(referenceDate), this.topK);
 			if (hits.length === 0) return abstain("no_retrieval");
+			emit({
+				event: "retrieval",
+				data: {
+					hits: hits.map((hit, i) => ({
+						label: label(i),
+						...toSource(hit),
+						score: hit.score,
+					})),
+				},
+			});
 			reply = await this.chat.completeJson(
 				SYSTEM_PROMPT,
 				renderUserMessage(asked, referenceDate, hits, question),

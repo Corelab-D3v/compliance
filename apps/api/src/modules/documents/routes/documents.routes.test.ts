@@ -22,6 +22,8 @@ import { DocumentsController } from "@/modules/documents/controllers/documents.c
 import type { IDocumentsService } from "@/modules/documents/interfaces/documents.service.interface.js";
 import { documentsRoutes } from "./index.js";
 
+const KEY = "test-internal-key-0123456789abcdef";
+const auth = { "x-internal-key": KEY };
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 const row = {
 	id,
@@ -45,7 +47,10 @@ const form = (filename: string, content: string) => {
 	const boundary = "----b";
 	return {
 		payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n${content}\r\n--${boundary}--\r\n`,
-		headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+		headers: {
+			"content-type": `multipart/form-data; boundary=${boundary}`,
+			...auth,
+		},
 	};
 };
 
@@ -132,7 +137,7 @@ describe("documents routes", () => {
 			url: "/document",
 			remoteAddress: "10.1.1.4",
 			payload: "--b--\r\n",
-			headers: { "content-type": "multipart/form-data; boundary=b" },
+			headers: { "content-type": "multipart/form-data; boundary=b", ...auth },
 		});
 		expect(res.statusCode).toBe(400);
 	});
@@ -199,6 +204,7 @@ describe("documents routes", () => {
 				await fastify.inject({
 					method: "PATCH",
 					url: `/document/${id}`,
+					headers: auth,
 					payload: { active: "x" },
 				})
 			).statusCode,
@@ -211,9 +217,51 @@ describe("documents routes", () => {
 		const res = await fastify.inject({
 			method: "PATCH",
 			url: `/document/${id}`,
+			headers: auth,
 			payload: { active: false },
 		});
 		expect(res.statusCode).toBe(200);
 		expect(service.setActive).toHaveBeenCalledWith(id, false);
+	});
+
+	it("POST sem chave ou com chave errada é 401 e não chega ao service", async () => {
+		for (const key of [null, "errada"]) {
+			const { payload, headers } = form("regulamento-v3.md", "# x");
+			const { "x-internal-key": _, ...semChave } = headers;
+			const res = await fastify.inject({
+				method: "POST",
+				url: "/document",
+				remoteAddress: `10.2.2.${key ? 2 : 1}`,
+				payload,
+				headers: key ? { ...semChave, "x-internal-key": key } : semChave,
+			});
+			expect(res.statusCode).toBe(401);
+		}
+		expect(service.upload).not.toHaveBeenCalled();
+	});
+
+	it("PATCH sem chave ou com chave errada é 401 e não chega ao service", async () => {
+		for (const headers of [{}, { "x-internal-key": "errada" }]) {
+			const res = await fastify.inject({
+				method: "PATCH",
+				url: `/document/${id}`,
+				headers,
+				payload: { active: false },
+			});
+			expect(res.statusCode).toBe(401);
+		}
+		expect(service.setActive).not.toHaveBeenCalled();
+	});
+
+	it("leitura continua pública (sem chave)", async () => {
+		service.list.mockResolvedValue({
+			data: [],
+			meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+		});
+		service.getById.mockResolvedValue(row);
+		expect((await fastify.inject({ url: "/document" })).statusCode).toBe(200);
+		expect((await fastify.inject({ url: `/document/${id}` })).statusCode).toBe(
+			200,
+		);
 	});
 });

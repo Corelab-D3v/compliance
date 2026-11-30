@@ -20,11 +20,13 @@ import { QuestionsController } from "@/modules/questions/controllers/questions.c
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
 import { REWRITE_PROMPT } from "@/modules/questions/services/rewrite.js";
+import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import { appModules } from "../../index.js";
 
 // Cópia do contrato que apps/web valida (features/assistant/types): se a API mudar, este teste quebra.
 const webAnswerSchema = z.object({
+	interactionId: z.uuid().nullish(),
 	action: z.enum(["responder", "abster_e_encaminhar", "manter_fontes"]),
 	answer: z.string(),
 	sources: z.array(
@@ -106,6 +108,9 @@ describe("POST /question", () => {
 					corpusSource: async () => ({ ...corpus, origin: "repo" as const }),
 				}),
 			),
+			speechController: asValue(
+				new SpeechController({ speech: null, logger: silentLog }),
+			),
 			incidentSummariesController: asValue(
 				new IncidentSummariesController({
 					incidentSummariesService: new IncidentSummariesService({
@@ -170,6 +175,9 @@ describe("POST /question", () => {
 			Record<string, unknown>,
 		];
 		expect(recorded.conversationId).toBe(conversationId);
+		// Mesmo id na resposta e na gravação: o web lê a resposta em voz alta por ele
+		expect(res.json().interactionId).toEqual(expect.any(String));
+		expect(recorded.id).toBe(res.json().interactionId);
 		expect(recorded).not.toHaveProperty("rewrittenQuestion");
 	});
 
@@ -358,11 +366,17 @@ describe("POST /question", () => {
 			payload,
 			remoteAddress: "10.0.0.52",
 		});
-		const { conversationId, ...answer } = events[1].data;
+		const { conversationId, interactionId, ...answer } = events[1].data;
 		expect(conversationId).toEqual(expect.any(String));
-		expect({ ...json.json(), conversationId: undefined }).toEqual({
+		expect(interactionId).toEqual(expect.any(String));
+		expect({
+			...json.json(),
+			conversationId: undefined,
+			interactionId: undefined,
+		}).toEqual({
 			...answer,
 			conversationId: undefined,
+			interactionId: undefined,
 		});
 	});
 

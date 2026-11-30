@@ -34,6 +34,9 @@ export const answerSchema = z.object({
   answer: z.string(),
   sources: z.array(sourceSchema),
   conversationId: z.uuid(),
+  // Id da resposta gravada na API: é por ele que o navegador pede o áudio (GET /api/speech).
+  // nullish: assistente antigo ainda não manda.
+  interactionId: z.uuid().nullish(),
   // Pergunta completa que o assistente usou, quando reescreveu uma de continuação.
   rewrittenQuestion: z.string().nullish(),
 });
@@ -58,6 +61,9 @@ export const streamEventSchema = z.discriminatedUnion("event", [
     data: z.object({ message: z.string() }),
   }),
 ]);
+
+// O navegador só manda o id da resposta, nunca texto: a Lina só lê o que ela mesma respondeu.
+export const speechQuerySchema = z.strictObject({ interactionId: z.uuid() });
 
 export type Hit = z.infer<typeof hitSchema>;
 export type AnswerAction = z.infer<typeof answerActionSchema>;

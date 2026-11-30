@@ -1,4 +1,5 @@
 import "server-only";
+import { visitorIp } from "@/lib/client-ip";
 import { env } from "@/lib/env";
 import { askInputSchema } from "../types";
 
@@ -12,12 +13,7 @@ export async function proxyQuestionStream(request: Request) {
       { status: 400 },
     );
   }
-  // Último IP do X-Forwarded-For: o que o proxy do Coolify acrescentou (o primeiro o visitante pode forjar)
-  const clientIp = request.headers
-    .get("x-forwarded-for")
-    ?.split(",")
-    .at(-1)
-    ?.trim();
+  const clientIp = visitorIp(request.headers);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "text/event-stream",

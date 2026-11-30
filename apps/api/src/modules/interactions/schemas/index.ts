@@ -38,6 +38,8 @@ export const InteractionSchema = z.object({
 });
 
 export const CreateInteractionBodySchema = z.object({
+	/** Gerado pelo assistente, que já o devolveu ao visitante (o web lê a resposta em voz alta por ele). */
+	id: UuidSchema.optional(),
 	question: z.string().trim().min(1).max(2000),
 	referenceDate: z.iso.date(),
 	action: AnswerActionSchema,

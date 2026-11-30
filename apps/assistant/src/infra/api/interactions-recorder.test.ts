@@ -6,6 +6,7 @@ import {
 } from "./interactions-recorder.js";
 
 const record: InteractionRecord = {
+	id: "0b6f1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b",
 	question: "Como declaro no IR?",
 	referenceDate: "2026-11-28",
 	action: "abster_e_encaminhar",

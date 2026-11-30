@@ -105,6 +105,7 @@ export class QuestionsController {
 				onStep,
 			);
 		const latencyMs = Date.now() - started;
+		const interactionId = randomUUID();
 		// Registro de cada resposta com a fonte (cenário fictício: a pergunta é dado de teste)
 		request.log.info(
 			{
@@ -125,6 +126,7 @@ export class QuestionsController {
 		);
 		// Sem await: a resposta não espera a API
 		void this.recorder.record({
+			id: interactionId,
 			question,
 			referenceDate,
 			...answer,
@@ -139,6 +141,7 @@ export class QuestionsController {
 		return {
 			...answer,
 			conversationId,
+			interactionId,
 			rewrittenQuestion: standaloneQuestion,
 		};
 	};

@@ -1,5 +1,5 @@
 /**
- * Portas para os modelos (embeddings e chat) e o adaptador para os modelos abertos da
+ * Portas para os modelos (embeddings, chat e voz) e o adaptador para os modelos abertos da
  * NVIDIA (endpoint compatível com OpenAI de build.nvidia.com), por fetch puro.
  * A porta existe porque a NVIDIA descontinua modelos com frequência e os testes usam fakes.
  * Nunca lê nem loga o corpo de um erro (pode ecoar a requisição e a chave).
@@ -15,6 +15,13 @@ export interface ChatModel {
 	readonly model: string;
 	/** Devolve o JSON da resposta já parseado (a validação do formato fica com quem chama). */
 	completeJson(system: string, user: string): Promise<unknown>;
+}
+
+/** Lê em voz alta um texto que o próprio sistema produziu (nunca texto vindo do navegador). */
+export interface SpeechModel {
+	readonly voice: string;
+	/** WAV PCM mono. */
+	synthesize(text: string): Promise<Buffer>;
 }
 
 export class AIError extends Error {}
@@ -41,27 +48,38 @@ function retryWait(res: Response, fallbackMs: number) {
 		: fallbackMs;
 }
 
-async function post(o: NvidiaOptions, route: string, body: unknown) {
+/** Uma chamada com timeout e nova tentativa em 429. `label` vai na mensagem de erro, nunca o corpo. */
+async function send(
+	o: Omit<NvidiaOptions, "baseUrl">,
+	url: string,
+	label: string,
+	init: { headers?: Record<string, string>; body: BodyInit },
+) {
 	const delays = o.retryDelaysMs ?? RETRY_DELAYS_MS;
 	let res: Response;
 	for (let attempt = 0; ; attempt++) {
 		try {
-			res = await (o.fetchImpl ?? fetch)(`${o.baseUrl}${route}`, {
+			res = await (o.fetchImpl ?? fetch)(url, {
 				method: "POST",
-				headers: {
-					authorization: `Bearer ${o.apiKey}`,
-					"content-type": "application/json",
-				},
-				body: JSON.stringify(body),
+				headers: { authorization: `Bearer ${o.apiKey}`, ...init.headers },
+				body: init.body,
 				signal: AbortSignal.timeout(o.timeoutS * 1000),
 			});
 		} catch (error) {
-			throw new AIError(`NVIDIA ${route} request failed`, { cause: error });
+			throw new AIError(`NVIDIA ${label} request failed`, { cause: error });
 		}
 		if (res.status !== 429 || attempt >= delays.length) break;
 		await sleep(retryWait(res, delays[attempt]));
 	}
-	if (!res.ok) throw new AIError(`NVIDIA ${route} answered ${res.status}`);
+	if (!res.ok) throw new AIError(`NVIDIA ${label} answered ${res.status}`);
+	return res;
+}
+
+async function post(o: NvidiaOptions, route: string, body: unknown) {
+	const res = await send(o, `${o.baseUrl}${route}`, route, {
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
 	try {
 		return (await res.json()) as Record<string, unknown>;
 	} catch (error) {
@@ -122,6 +140,33 @@ export function nvidiaChat(o: NvidiaOptions & { model: string }): ChatModel {
 			} catch (error) {
 				throw new AIError("Answer is not valid JSON", { cause: error });
 			}
+		},
+	};
+}
+
+/**
+ * Magpie TTS Multilingual hospedado (REST, sem streaming): multipart → WAV PCM s16le mono 22050 Hz.
+ * `url` é o endpoint completo (`.../v1/audio/synthesize` da função NVCF), porque a NVIDIA troca a função.
+ */
+export function nvidiaSpeech(
+	o: Omit<NvidiaOptions, "baseUrl"> & { url: string; voice: string },
+): SpeechModel {
+	return {
+		voice: o.voice,
+		async synthesize(text) {
+			const form = new FormData();
+			form.set("text", text);
+			form.set("language", "pt-BR");
+			form.set("voice", o.voice);
+			form.set("encoding", "LINEAR_PCM");
+			form.set("sample_rate_hz", "22050");
+			// Sem content-type: o fetch põe o boundary do multipart
+			const res = await send(o, o.url, "/audio/synthesize", {
+				body: form,
+			});
+			const audio = Buffer.from(await res.arrayBuffer());
+			if (!audio.length) throw new AIError("NVIDIA speech: empty audio");
+			return audio;
 		},
 	};
 }

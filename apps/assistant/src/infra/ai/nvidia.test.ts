@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AIError, nvidiaEmbedder } from "./nvidia.js";
+import { AIError, nvidiaEmbedder, nvidiaSpeech } from "./nvidia.js";
 
 const ok = () =>
 	new Response(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }), {
@@ -68,5 +68,93 @@ describe("nvidia: limite de requisições (429)", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe("nvidia: voz (Magpie TTS)", () => {
+	const WAV = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
+	const speech = (fetchImpl: typeof fetch, timeoutS = 5) =>
+		nvidiaSpeech({
+			apiKey: "segredo-da-chave",
+			url: "http://tts.test/v1/audio/synthesize",
+			voice: "Magpie-Multilingual.PT-BR.Isabela",
+			timeoutS,
+			fetchImpl,
+			retryDelaysMs: [0, 0],
+		});
+
+	it("manda multipart com texto, idioma e voz, e devolve o WAV", async () => {
+		const fetchImpl = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(new Response(WAV, { status: 200 }));
+		const audio = await speech(fetchImpl).synthesize("Taxa de US$ 10.");
+		expect([...audio]).toEqual([...WAV]);
+		const [url, init] = fetchImpl.mock.calls[0];
+		expect(url).toBe("http://tts.test/v1/audio/synthesize");
+		const form = init?.body as FormData;
+		expect(form.get("text")).toBe("Taxa de US$ 10.");
+		expect(form.get("language")).toBe("pt-BR");
+		expect(form.get("voice")).toBe("Magpie-Multilingual.PT-BR.Isabela");
+		expect(form.get("encoding")).toBe("LINEAR_PCM");
+		// O fetch põe o boundary: content-type manual quebraria o multipart
+		expect(init?.headers).toEqual({
+			authorization: "Bearer segredo-da-chave",
+		});
+	});
+
+	it("tenta de novo depois de um 429", async () => {
+		const fetchImpl = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(tooMany())
+			.mockResolvedValueOnce(new Response(WAV, { status: 200 }));
+		await expect(speech(fetchImpl).synthesize("oi")).resolves.toHaveLength(
+			WAV.length,
+		);
+		expect(fetchImpl).toHaveBeenCalledTimes(2);
+	});
+
+	it("erro não vaza o corpo nem a chave", async () => {
+		const fetchImpl = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(
+				new Response("eco: Bearer segredo-da-chave texto=oi", { status: 400 }),
+			);
+		const error = await speech(fetchImpl)
+			.synthesize("oi")
+			.catch((e: Error) => e);
+		expect(error).toBeInstanceOf(AIError);
+		expect((error as Error).message).toBe(
+			"NVIDIA /audio/synthesize answered 400",
+		);
+		expect(JSON.stringify(error)).not.toContain("segredo");
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+	});
+
+	it("timeout vira AIError", async () => {
+		// Fetch que só termina quando o signal do timeout aborta
+		const fetchImpl = vi.fn<typeof fetch>(
+			(_url, init) =>
+				new Promise((_resolve, reject) =>
+					init?.signal?.addEventListener("abort", () =>
+						reject(init.signal?.reason),
+					),
+				),
+		);
+		const error = await speech(fetchImpl, 0.01)
+			.synthesize("oi")
+			.catch((e: Error) => e);
+		expect(error).toBeInstanceOf(AIError);
+		expect((error as Error).message).toBe(
+			"NVIDIA /audio/synthesize request failed",
+		);
+	});
+
+	it("áudio vazio é erro", async () => {
+		const fetchImpl = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(new Response(new Uint8Array(), { status: 200 }));
+		await expect(speech(fetchImpl).synthesize("oi")).rejects.toBeInstanceOf(
+			AIError,
+		);
 	});
 });

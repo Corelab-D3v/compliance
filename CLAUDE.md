@@ -21,7 +21,7 @@ npm run eval         # avaliação do assistente contra o gabarito (gasta cota d
 npm run lint         # biome em cada workspace
 npm run format       # biome --write
 npm run typecheck
-npm test             # testes da API (vitest)
+npm test             # testes da API, do assistente e do web (vitest)
 docker build -f apps/api/Dockerfile .   # imagem da API, contexto na raiz
 ```
 
@@ -47,6 +47,15 @@ lib/                 # api-client (fetch + parse zod), env (zod), cn
 - Importe direto do arquivo (`@/components/ui/button`), sem barrel `index.ts` de componentes.
 - Antes de escrever React/Next, siga a skill `.claude/skills/vercel-react-best-practices` e leia a doc do Next instalado em `node_modules/next/dist/docs/` (ver `apps/web/AGENTS.md`).
 
+## Voz da Lina (contrato para o front)
+
+A Lina lê em voz alta **só uma resposta que ela mesma deu e que já foi gravada**. O navegador nunca manda texto para virar áudio.
+
+- Cada resposta (`answer` do SSE de `/api/lina/stream` e do `POST /question`) traz `interactionId` (UUID, `nullish` no zod do web). No histórico ("Conversas"), é o `id` de cada turno; `use-lina-chat` já preenche.
+- O navegador toca `GET /api/speech?interactionId=<uuid>` (`app/api/speech/route.ts` → `features/assistant/services/speech.service.ts`). Use `fetch(url)` e toque o blob (`new Audio(URL.createObjectURL(blob))`, com `revokeObjectURL` ao terminar), não `<audio src={url}>`: o elemento pode pedir Range várias vezes (cada pedido é uma síntese e conta no limite), o Safari pode exigir 206, e só pelo `fetch` dá para mostrar o `message` do erro. Exemplo mínimo: `features/assistant/components/listen-button.tsx`.
+- Respostas: `200 audio/wav` (PCM mono 22050 Hz, ~44 KB por segundo de fala, 1 a 2,5 s para começar, sem streaming), com `Cache-Control: private, max-age=86400`, então ouvir de novo no mesmo navegador não gasta cota. Erros em JSON `{ message }`: 400 (qualquer parâmetro além de `interactionId`, ou id inválido), 403 (pedido de outro site), 404 (resposta ainda não gravada: logo depois da resposta, tente de novo em 1 s), 413 (resposta com mais de 1000 caracteres), 429 (limite de leituras por minuto), 502/503 (API, assistente ou NVIDIA fora; sem `INTERNAL_API_KEY` no web).
+- Fluxo: web → `GET /interaction/:id` na API (texto validado pelo assistente) → `POST /speech` no assistente com `x-internal-key` e `x-client-ip` → Magpie TTS (voz Isabela).
+
 ## Regras do desafio que afetam o código
 
 - Só dados fictícios; nenhum segredo ou dado pessoal no repositório.
@@ -67,4 +76,5 @@ Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfi
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
 - Sem login: a API é aberta para leitura. As escritas internas exigem `x-internal-key` (`INTERNAL_API_KEY`): `POST /interaction` (só o assistente grava) e a escrita do corpus oficial (`POST /document`, `PATCH /document/:id`).
 - Documentos oficiais: a API é a dona (R2 + Postgres, `POST /document` e `PATCH /document/:id`, ambos com `x-internal-key`); o assistente lê `GET /document/corpus` e reindexa quando a API chama `POST /reindex` (com `x-internal-key`). A API precisa de `ASSISTANT_URL`; o assistente, de `API_URL`.
-- O web lê `API_URL`, `ASSISTANT_URL` e `INTERNAL_API_KEY` em runtime (só no servidor). A mesma `INTERNAL_API_KEY` vale para web, assistente e API em cada ambiente: o web assina o repasse do IP do visitante (`x-client-ip`) e o assistente assina a gravação em `POST /interaction`.
+- O web lê `API_URL`, `ASSISTANT_URL` e `INTERNAL_API_KEY` em runtime (só no servidor). A mesma `INTERNAL_API_KEY` vale para web, assistente e API em cada ambiente: o web assina o repasse do IP do visitante (`x-client-ip`) e as chamadas ao `POST /speech` do assistente, e o assistente assina a gravação em `POST /interaction`. Sem `INTERNAL_API_KEY` no web, a voz responde 503.
+- Voz no assistente: `NVIDIA_API_KEY` (a mesma do chat), `AI_TTS_URL` e `AI_TTS_VOICE` (os padrões já servem) e `SPEECH_RATE_LIMIT_MAX` (padrão 10 por minuto por visitante). Deploy: API antes do assistente, senão a API descarta o `id` e a leitura dá 404 até ela subir.

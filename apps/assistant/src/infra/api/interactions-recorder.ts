@@ -2,6 +2,8 @@ import type { FastifyBaseLogger } from "fastify";
 import type { AnswerAction } from "@/modules/questions/schemas/index.js";
 
 export type InteractionRecord = {
+	/** Gerado pelo assistente, para devolver na resposta sem esperar a API. */
+	id: string;
 	question: string;
 	referenceDate: string;
 	action: AnswerAction;

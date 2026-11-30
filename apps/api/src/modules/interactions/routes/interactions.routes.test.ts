@@ -142,6 +142,27 @@ describe("interactions routes", () => {
 		});
 	});
 
+	it("POST aceita o id gerado pelo assistente e rejeita id inválido", async () => {
+		service.create.mockResolvedValue({ ...row, handoffId: id });
+		const ok = await fastify.inject({
+			method: "POST",
+			url: "/interaction",
+			payload: { ...payload, id },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(ok.statusCode).toBe(201);
+		expect(service.create).toHaveBeenCalledWith(
+			expect.objectContaining({ id }),
+		);
+		const bad = await fastify.inject({
+			method: "POST",
+			url: "/interaction",
+			payload: { ...payload, id: "abc" },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(bad.statusCode).toBe(400);
+	});
+
 	it("POST rejeita ação fora do vocabulário do assistente", async () => {
 		const res = await fastify.inject({
 			method: "POST",

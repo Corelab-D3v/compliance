@@ -117,6 +117,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
           answer: t.answer,
           sources: t.sources,
           conversationId: c.id,
+          interactionId: t.id,
           rewrittenQuestion: t.rewrittenQuestion,
         },
       })),

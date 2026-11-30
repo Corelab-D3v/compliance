@@ -1,4 +1,5 @@
 import { NotFoundError } from "@/core/errors/index.js";
+import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import type { IHandoffsRepository } from "@/modules/handoffs/interfaces/handoffs.repository.interface.js";
 import type { IHandoffsService } from "@/modules/handoffs/interfaces/handoffs.service.interface.js";
 import type {
@@ -8,10 +9,16 @@ import type {
 
 export class HandoffsService implements IHandoffsService {
 	private repo: IHandoffsRepository;
+	private attachments: IAttachmentsService;
 	constructor({
 		handoffsRepository,
-	}: { handoffsRepository: IHandoffsRepository }) {
+		attachmentsService,
+	}: {
+		handoffsRepository: IHandoffsRepository;
+		attachmentsService: IAttachmentsService;
+	}) {
 		this.repo = handoffsRepository;
+		this.attachments = attachmentsService;
 	}
 
 	async list(query: ListHandoffsQuery) {
@@ -37,6 +44,11 @@ export class HandoffsService implements IHandoffsService {
 	async update(id: string, data: UpdateHandoffBody) {
 		if (!(await this.repo.update(id, data)))
 			throw new NotFoundError("Handoff", id);
-		return this.getById(id);
+		const handoff = await this.getById(id);
+		// Resolvido: os arquivos que o visitante enviou saem se a conversa já terminou (nunca lança)
+		const { conversationId } = handoff.interaction;
+		if (handoff.status === "resolved" && conversationId)
+			await this.attachments.purgeConversation(conversationId);
+		return handoff;
 	}
 }

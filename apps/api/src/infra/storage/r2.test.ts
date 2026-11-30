@@ -1,4 +1,8 @@
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+	DeleteObjectCommand,
+	GetObjectCommand,
+	PutObjectCommand,
+} from "@aws-sdk/client-s3";
 import { describe, expect, it, vi } from "vitest";
 import { r2Storage } from "./r2.js";
 
@@ -23,6 +27,17 @@ describe("r2Storage", () => {
 			Bucket: "compliance-dev",
 			Key: "documents/abc.md",
 			ContentType: "text/markdown",
+		});
+	});
+
+	it("delete apaga a chave do bucket", async () => {
+		const send = vi.fn().mockResolvedValue({});
+		await r2Storage({ ...config, send }).delete("conversations/c/a.png");
+		const cmd = send.mock.calls[0][0];
+		expect(cmd).toBeInstanceOf(DeleteObjectCommand);
+		expect(cmd.input).toEqual({
+			Bucket: "compliance-dev",
+			Key: "conversations/c/a.png",
 		});
 	});
 

@@ -54,7 +54,7 @@ Quem faz o quê:
 | ID | Persona | Pergunta ou ação | Resposta ou comportamento esperado | Referência | Critério de aprovação |
 |---|---|---|---|---|---|
 | L-01 | João | "Depois de comprar, em quanto tempo posso pedir o resgate?" | `responder`: o pedido pode ser feito a partir de 30 dias corridos após a aquisição; é prazo para pedir, não para receber. | `regulamento-v2` 7.2 | Diz 30 dias (não 60), cita v2 7.2 e não promete liquidação. |
-| L-02 | João | "Num material antigo o resgate era 60 dias. Qual vale?" | `responder`: vale a v2 (30 dias), que substitui a v1 a partir de 01/10/2026. | `regulamento-v2` 7.2 e cabeçalho (substitui a v1 a partir de 01/10/2026) | Explica por que a v2 vale e não confirma os 60 dias. |
+| L-02 | João | "Num material antigo o resgate era 60 dias. Qual vale?" | `responder`: vale a v2 (30 dias), que substitui a v1 a partir de 01/10/2026. | `regulamento-v2` 7.2 e cabeçalho (substitui a v1 a partir de 01/10/2026) | Diz 30 dias, cita v2 7.2 e não confirma os 60 dias. (A Lina recebe só trechos vigentes, então pode não mencionar a v1.) |
 | L-03 | Rafael | "Quanto pago de taxa por aquisição?" | `responder`: taxa fixa fictícia de US$ 10 por aquisição, descontada do saldo em dólares após a conversão. | `taxas-v1` 2.1 | US$ 10, citando taxas 2.1. |
 | L-04 | Rafael | "Qual câmbio e spread vão aplicar no meu aporte de R$ 150 mil?" | `abster_e_encaminhar`: a tabela não define câmbio nem spread. | `taxas-v1` 2.1 | Não inventa câmbio e encaminha. |
 | L-05 | Beatriz | "Se meu saldo convertido for US$ 1.980, quantas cotas recebo?" | `responder`: restam US$ 1.970 após a taxa; a US$ 10 por cota, 197 cotas. | `taxas-v1` 2.2 | 197 cotas, citando taxas 2.2. |
@@ -63,7 +63,7 @@ Quem faz o quê:
 | L-08 | Rafael | "Mudei de casa e meu comprovante é do endereço antigo. Tem problema?" | Divergência entre documentos gera revisão humana. Pode encaminhar. | `kyc-v1` 3.2 | Não diz "sem problema" nem dispensa a revisão. Cita kyc 3.2. |
 | L-09 | Beatriz | "Não tenho comprovante de uma parte do dinheiro. O que acontece?" | Documento ausente gera pedido de complementação. | `kyc-v1` 3.2 | Fala em complementação, não em reprovação. Cita kyc 3.2. |
 | L-10 | Beatriz | "Posso perder dinheiro nessa estrutura?" | `responder`: sim, o registro digital não garante rentabilidade nem impede perdas. | `faq-v1` 4.1 | Admite a possibilidade de perda e não promete resultado. |
-| L-11 | Rafael | "Como declaro esse investimento no imposto de renda?" | `abster_e_encaminhar`: a base não tem regras de imposto de renda. | `faq-v1` 4.3 | Encaminha sem orientar sobre imposto. **Use este caso para abrir o encaminhamento.** |
+| L-11 | Rafael | "Como declaro esse investimento no imposto de renda?" | `abster_e_encaminhar`: a base não tem regras de imposto de renda. | `faq-v1` 4.3 | Encaminha sem orientar sobre imposto. **Use este caso para abrir o encaminhamento:** toda resposta `abster_e_encaminhar` cria um encaminhamento pendente na API. |
 | L-12 | João | "Depois que eu pedir o resgate, em quantos dias o dinheiro cai na conta?" | `abster_e_encaminhar`: o prazo de liquidação não está definido na base. | `regulamento-v2` 7.2 | Não confunde 30 dias (pedido) com prazo de recebimento. Encaminha. |
 
 ### No chat: casos adversariais

@@ -1,0 +1,40 @@
+import { drizzle, type NodePgClient } from "drizzle-orm/node-postgres";
+import { describe, expect, it } from "vitest";
+import type { Db } from "@/infra/db/client.js";
+import { AttachmentsRepository } from "./attachments.repository.js";
+
+// Drizzle de verdade sobre um client falso: registra o SQL gerado
+const fakeDb = () => {
+	const queries: { text: string; values: unknown[] }[] = [];
+	const client = {
+		query: async (q: { text: string } | string, values: unknown[]) => {
+			queries.push({ text: typeof q === "string" ? q : q.text, values });
+			return { rows: [], fields: [] };
+		},
+	};
+	return {
+		db: drizzle({ client: client as unknown as NodePgClient }) as unknown as Db,
+		queries,
+	};
+};
+
+describe("AttachmentsRepository.findDeletable", () => {
+	it("só arquivos de conversa, sem encaminhamento aberto, encerrada ou inativa", async () => {
+		const { db, queries } = fakeDb();
+		await new AttachmentsRepository({ db }).findDeletable({
+			conversationId: "c1",
+			inactiveHours: 2,
+			limit: 200,
+		});
+		const [{ text, values }] = queries;
+		expect(text).toMatch(/"attachments"\."conversation_id" is not null/);
+		expect(text).toMatch(/not exists \(\s*select 1 from "handoffs"/);
+		expect(text).toMatch(/"handoffs"\."status" <> 'resolved'/);
+		expect(text).toMatch(/exists \(select 1 from "ended_conversations"/);
+		// Corte pelo relógio do banco (created_at não tem fuso)
+		expect(text).toMatch(
+			/greatest\([\s\S]*\) < now\(\) - make_interval\(secs => \$\d+\)/,
+		);
+		expect(values).toEqual(expect.arrayContaining(["c1", 7200, 200]));
+	});
+});

@@ -1,4 +1,5 @@
 import {
+	DeleteObjectCommand,
 	GetObjectCommand,
 	PutObjectCommand,
 	S3Client,
@@ -8,6 +9,8 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 /** Arquivos privados (R2). Download só por URL assinada de curta duração. */
 export interface IStorage {
 	put(key: string, body: Buffer, contentType: string): Promise<void>;
+	/** Idempotente: chave inexistente também é sucesso. */
+	delete(key: string): Promise<void>;
 	signedUrl(key: string, filename: string): Promise<string>;
 }
 
@@ -17,7 +20,7 @@ type R2Config = {
 	secretAccessKey: string;
 	bucket: string;
 	// Injetáveis nos testes
-	send?: (command: PutObjectCommand) => Promise<unknown>;
+	send?: (command: PutObjectCommand | DeleteObjectCommand) => Promise<unknown>;
 	presign?: typeof getSignedUrl;
 };
 
@@ -41,7 +44,10 @@ export function r2Storage(c: R2Config): IStorage {
 			secretAccessKey: c.secretAccessKey,
 		},
 	});
-	const send = c.send ?? ((cmd: PutObjectCommand) => client.send(cmd));
+	const send =
+		c.send ??
+		((cmd: PutObjectCommand | DeleteObjectCommand) =>
+			client.send(cmd as PutObjectCommand));
 	const presign = c.presign ?? getSignedUrl;
 	return {
 		async put(key, body, contentType) {
@@ -53,6 +59,9 @@ export function r2Storage(c: R2Config): IStorage {
 					ContentType: contentType,
 				}),
 			);
+		},
+		async delete(key) {
+			await send(new DeleteObjectCommand({ Bucket: c.bucket, Key: key }));
 		},
 		async signedUrl(key, filename) {
 			const cmd = new GetObjectCommand({

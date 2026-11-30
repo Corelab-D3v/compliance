@@ -81,6 +81,8 @@ describe("interactions routes", () => {
 			}),
 			attachmentsController: asValue({
 				upload: vi.fn(),
+				uploadToConversation: vi.fn(),
+				endConversation: vi.fn(),
 				list: vi.fn(),
 				download: vi.fn(),
 			}),

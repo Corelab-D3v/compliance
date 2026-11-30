@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
+import { env } from "@/core/config/env.js";
 import {
 	AppError,
 	NotFoundError,
@@ -9,12 +10,17 @@ import type { IFileChecker } from "@/infra/security/file-checks.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IAttachmentsRepository } from "@/modules/attachments/interfaces/attachments.repository.interface.js";
 import type {
+	EndConversationResult,
 	IAttachmentsService,
 	UploadAttachmentInput,
 } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import type { IHandoffsRepository } from "@/modules/handoffs/interfaces/handoffs.repository.interface.js";
 
 const MAX_BYTES = { image: 5 * 1024 * 1024, pdf: 10 * 1024 * 1024 };
+// Arquivos que o visitante pode enviar numa conversa
+export const MAX_CONVERSATION_FILES = 5;
+// Por rodada da faxina; o resto fica para a próxima
+const PURGE_BATCH = 200;
 
 export class AttachmentsService implements IAttachmentsService {
 	private repo: IAttachmentsRepository;
@@ -54,18 +60,51 @@ export class AttachmentsService implements IAttachmentsService {
 	}
 
 	private async requireHandoff(id: string) {
-		if (!(await this.handoffs.findById(id)))
-			throw new NotFoundError("Handoff", id);
+		const handoff = await this.handoffs.findById(id);
+		if (!handoff) throw new NotFoundError("Handoff", id);
+		return handoff;
 	}
 
 	async upload({
 		handoffId,
-		filename,
-		buffer: input,
-		ip,
-	}: UploadAttachmentInput) {
+		...file
+	}: UploadAttachmentInput & { handoffId: string }) {
 		// Antes de olhar o arquivo: encaminhamento inexistente não grava nada
 		await this.requireHandoff(handoffId);
+		return this.store(file, { handoffId }, `attachments/${handoffId}`);
+	}
+
+	async uploadToConversation({
+		conversationId,
+		...file
+	}: UploadAttachmentInput & { conversationId: string }) {
+		const state = await this.repo.conversationState(conversationId);
+		if (!state.exists) throw new NotFoundError("Conversation", conversationId);
+		if (state.ended)
+			throw new AppError(
+				"Conversa encerrada: os arquivos dela já foram excluídos e ela não recebe novos.",
+				409,
+				"CONVERSATION_ENDED",
+			);
+		// shortcut: contagem sem trava, dois envios simultâneos podem passar de 5; o rate limit (5/min) segura
+		if (state.files >= MAX_CONVERSATION_FILES)
+			throw new AppError(
+				`Limite de ${MAX_CONVERSATION_FILES} arquivos por conversa atingido.`,
+				409,
+				"ATTACHMENT_LIMIT",
+			);
+		return this.store(
+			file,
+			{ conversationId },
+			`conversations/${conversationId}`,
+		);
+	}
+
+	private async store(
+		{ filename, buffer: input, ip }: UploadAttachmentInput,
+		owner: { handoffId: string } | { conversationId: string },
+		prefix: string,
+	) {
 		if (filename.length > 255)
 			throw new UnprocessableError(
 				"Nome do arquivo longo demais (máximo 255 caracteres).",
@@ -79,11 +118,11 @@ export class AttachmentsService implements IAttachmentsService {
 		const storage = this.requireStorage();
 
 		// R2 primeiro: se falhar, não fica linha apontando para arquivo inexistente
-		const r2Key = `attachments/${handoffId}/${randomUUID()}.${ext}`;
+		const r2Key = `${prefix}/${randomUUID()}.${ext}`;
 		await storage.put(r2Key, buffer, mime);
 		try {
 			return await this.repo.create({
-				handoffId,
+				...owner,
 				filename,
 				mime,
 				sizeBytes: buffer.length,
@@ -101,8 +140,12 @@ export class AttachmentsService implements IAttachmentsService {
 	}
 
 	async list(handoffId: string) {
-		await this.requireHandoff(handoffId);
-		return this.repo.findByHandoff(handoffId);
+		const handoff = await this.requireHandoff(handoffId);
+		// Quem atende vê também o que o visitante enviou na conversa
+		return this.repo.findByHandoff(
+			handoffId,
+			handoff.interaction.conversationId,
+		);
 	}
 
 	async downloadUrl(id: string) {
@@ -110,5 +153,67 @@ export class AttachmentsService implements IAttachmentsService {
 		const row = await this.repo.findById(id);
 		if (!row) throw new NotFoundError("Attachment", id);
 		return storage.signedUrl(row.r2Key, row.filename);
+	}
+
+	async endConversation(
+		conversationId: string,
+	): Promise<EndConversationResult> {
+		const state = await this.repo.conversationState(conversationId);
+		if (!state.exists) throw new NotFoundError("Conversation", conversationId);
+		await this.repo.markEnded(conversationId);
+		// Encaminhamento aberto: a equipe precisa dos arquivos; saem quando ele for resolvido
+		if (state.openHandoff)
+			return { deleted: 0, keptForHandoff: state.files, pending: 0 };
+		const { deleted, pending } = await this.purge({ conversationId });
+		return { deleted, keptForHandoff: 0, pending };
+	}
+
+	async purgeConversation(conversationId: string) {
+		try {
+			await this.purge({ conversationId });
+		} catch (err) {
+			this.logger.error(err, "falha ao apagar arquivos da conversa");
+		}
+	}
+
+	async purgeInactive() {
+		try {
+			const { deleted, pending } = await this.purge({});
+			if (deleted || pending)
+				this.logger.info(
+					{ deleted, pending },
+					"faxina de arquivos de conversa",
+				);
+		} catch (err) {
+			this.logger.error(err, "falha na faxina de arquivos de conversa");
+		}
+	}
+
+	/**
+	 * R2 primeiro, banco depois: se o R2 falha a linha fica e a próxima faxina tenta de novo
+	 * (apagar no R2 é idempotente). Sem R2 configurado não há o que apagar lá; a linha fica.
+	 */
+	private async purge({ conversationId }: { conversationId?: string }) {
+		const rows = await this.repo.findDeletable({
+			conversationId,
+			inactiveHours: env.CONVERSATION_FILES_TTL_HOURS,
+			limit: PURGE_BATCH,
+		});
+		if (!rows.length) return { deleted: 0, pending: 0 };
+		const storage = this.requireStorage();
+		let deleted = 0;
+		for (const row of rows) {
+			try {
+				await storage.delete(row.r2Key);
+				await this.repo.deleteById(row.id);
+				deleted++;
+			} catch (err) {
+				this.logger.error(
+					{ r2Key: row.r2Key, err },
+					"arquivo de conversa não apagado; fica para a próxima faxina",
+				);
+			}
+		}
+		return { deleted, pending: rows.length - deleted };
 	}
 }

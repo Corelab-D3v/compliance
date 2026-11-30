@@ -6,10 +6,11 @@ import {
 	AttachmentListSchema,
 	AttachmentParamsSchema,
 	AttachmentSchema,
+	EndConversationSchema,
 } from "@/modules/attachments/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Registrado sem prefixo: as rotas ficam sob /handoff/:id e /attachment/:id
+// Registrado sem prefixo: as rotas ficam sob /handoff/:id, /conversation/:id e /attachment/:id
 export async function attachmentsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<AttachmentsController>(
@@ -38,12 +39,51 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 		controller.upload,
 	);
 
+	fastify.post(
+		"/conversation/:id/attachment",
+		{
+			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+			schema: {
+				tags: ["Attachments"],
+				summary: "Visitante envia imagem (PNG, JPG, WebP) ou PDF na conversa",
+				description:
+					"multipart/form-data, campo `file`. Mesmas regras do anexo de encaminhamento (imagem até 5 MB regravada, PDF até 10 MB e sem conteúdo ativo), até 5 arquivos por conversa. A Lina não lê o arquivo: ele serve à equipe se a conversa for encaminhada. Apagado quando a conversa é encerrada (ou fica inativa), salvo encaminhamento aberto. 404 se a conversa não tem trocas; 409 `CONVERSATION_ENDED` ou `ATTACHMENT_LIMIT`.",
+				consumes: ["multipart/form-data"],
+				params: AttachmentParamsSchema,
+				response: {
+					201: AttachmentSchema,
+					404: ErrorResponseSchema,
+					409: ErrorResponseSchema,
+					422: ErrorResponseSchema,
+					503: ErrorResponseSchema,
+				},
+			},
+		},
+		controller.uploadToConversation,
+	);
+
+	fastify.post(
+		"/conversation/:id/end",
+		{
+			schema: {
+				tags: ["Attachments"],
+				summary: "Encerra a conversa e exclui os arquivos do visitante",
+				description:
+					"Idempotente. Apaga os arquivos do R2 e do banco; com encaminhamento aberto eles ficam (`keptForHandoff`) até o encaminhamento ser resolvido. `pending`: falhou no R2, a faxina tenta de novo. Depois de encerrada, a conversa não aceita arquivo.",
+				params: AttachmentParamsSchema,
+				response: { 200: EndConversationSchema, 404: ErrorResponseSchema },
+			},
+		},
+		controller.endConversation,
+	);
+
 	fastify.get(
 		"/handoff/:id/attachment",
 		{
 			schema: {
 				tags: ["Attachments"],
-				summary: "Anexos do encaminhamento (mais antigos primeiro)",
+				summary:
+					"Anexos do encaminhamento e arquivos que o visitante enviou na conversa (mais antigos primeiro)",
 				params: AttachmentParamsSchema,
 				response: { 200: AttachmentListSchema, 404: ErrorResponseSchema },
 			},

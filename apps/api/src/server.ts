@@ -8,6 +8,7 @@ import {
 	serializerCompiler,
 	validatorCompiler,
 } from "fastify-type-provider-zod";
+import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { container, setupContainer } from "./core/di/container.js";
@@ -70,7 +71,18 @@ async function bootstrap() {
 		60 * 60_000,
 	);
 	purge.unref();
-	fastify.addHook("onClose", async () => clearInterval(purge));
+	// Arquivos do visitante: conversa encerrada ou inativa há CONVERSATION_FILES_TTL_HOURS, a cada 10 min
+	const attachmentsService =
+		container.resolve<IAttachmentsService>("attachmentsService");
+	const filesPurge = setInterval(
+		() => void attachmentsService.purgeInactive(),
+		10 * 60_000,
+	);
+	filesPurge.unref();
+	fastify.addHook("onClose", async () => {
+		clearInterval(purge);
+		clearInterval(filesPurge);
+	});
 
 	await fastify.register(appModules);
 

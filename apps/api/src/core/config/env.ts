@@ -29,6 +29,8 @@ const envSchema = z.object({
 	// Rate limit global
 	RATE_LIMIT_MAX: z.coerce.number().int().default(50),
 	RATE_LIMIT_WINDOW: z.string().default("1 minute"),
+	// Arquivos que o visitante envia na conversa: apagados após esse tempo sem atividade
+	CONVERSATION_FILES_TTL_HOURS: z.coerce.number().positive().default(2),
 	// Adicione outras variáveis conforme o projeto crescer
 });
 

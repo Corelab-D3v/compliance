@@ -16,7 +16,7 @@ import {
 	vi,
 } from "vitest";
 import { container } from "@/core/di/container.js";
-import { NotFoundError } from "@/core/errors/index.js";
+import { AppError, NotFoundError } from "@/core/errors/index.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import { AttachmentsController } from "@/modules/attachments/controllers/attachments.controller.js";
 import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
@@ -27,6 +27,7 @@ const id = "1c7f4b63-7b4f-4f2e-8e1f-3f4b2d8c0f22";
 const row = {
 	id,
 	handoffId,
+	conversationId: null,
 	filename: "print.png",
 	mime: "image/png",
 	sizeBytes: 120,
@@ -48,6 +49,8 @@ describe("attachments routes", () => {
 	let fastify: FastifyInstance;
 	const service = {
 		upload: vi.fn(),
+		uploadToConversation: vi.fn(),
+		endConversation: vi.fn(),
 		list: vi.fn(),
 		downloadUrl: vi.fn(),
 	};
@@ -86,6 +89,7 @@ describe("attachments routes", () => {
 		expect(res.json()).toEqual({
 			id,
 			handoffId,
+			conversationId: null,
 			filename: "print.png",
 			mime: "image/png",
 			sizeBytes: 120,
@@ -149,6 +153,60 @@ describe("attachments routes", () => {
 		expect(res.json().data).toHaveLength(1);
 		expect(res.json().data[0].r2Key).toBeUndefined();
 		expect(service.list).toHaveBeenCalledWith(handoffId);
+	});
+
+	it("visitante envia arquivo na conversa: 201 com conversationId e IP repassado", async () => {
+		service.uploadToConversation.mockResolvedValue({
+			...row,
+			handoffId: null,
+			conversationId: handoffId,
+		});
+		const res = await fastify.inject({
+			method: "POST",
+			url: `/conversation/${handoffId}/attachment`,
+			remoteAddress: "10.2.2.2",
+			...form("extrato.pdf", "x"),
+		});
+		expect(res.statusCode).toBe(201);
+		expect(res.json()).toMatchObject({
+			handoffId: null,
+			conversationId: handoffId,
+		});
+		expect(res.json().uploadedIp).toBeUndefined();
+		expect(service.uploadToConversation.mock.calls[0][0]).toMatchObject({
+			conversationId: handoffId,
+			filename: "extrato.pdf",
+			ip: "10.2.2.2",
+		});
+	});
+
+	it("conversa encerrada ou no limite é 409 com o código", async () => {
+		service.uploadToConversation.mockRejectedValue(
+			new AppError("Conversa encerrada", 409, "CONVERSATION_ENDED"),
+		);
+		const res = await fastify.inject({
+			method: "POST",
+			url: `/conversation/${handoffId}/attachment`,
+			remoteAddress: "10.2.2.3",
+			...form("print.png", "x"),
+		});
+		expect(res.statusCode).toBe(409);
+		expect(res.json().error).toBe("CONVERSATION_ENDED");
+	});
+
+	it("POST /conversation/:id/end devolve o resumo da exclusão", async () => {
+		service.endConversation.mockResolvedValue({
+			deleted: 2,
+			keptForHandoff: 0,
+			pending: 0,
+		});
+		const res = await fastify.inject({
+			method: "POST",
+			url: `/conversation/${handoffId}/end`,
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.json()).toEqual({ deleted: 2, keptForHandoff: 0, pending: 0 });
+		expect(service.endConversation).toHaveBeenCalledWith(handoffId);
 	});
 
 	it("download redireciona para a URL assinada", async () => {

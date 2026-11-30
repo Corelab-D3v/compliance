@@ -13,7 +13,8 @@ import {
 } from "@/modules/conversations/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Sem tabela própria: tudo vem de `interactions` agrupado por conversation_id
+// Sem tabela própria: tudo vem de `interactions` agrupado por conversation_id.
+// Leitura só com x-internal-key (assistente e servidor do site): perguntas e ids de visitantes não são públicos.
 export async function conversationsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<ConversationsController>(
@@ -23,13 +24,18 @@ export async function conversationsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"",
 		{
+			// Perguntas de visitantes: só o servidor do site lê, com a chave
+			preHandler: requireInternalKey,
 			schema: {
 				tags: ["Conversations"],
 				summary: "Lista conversas (última atividade primeiro)",
 				description:
-					"Uma linha por conversa: início, última troca, número de trocas, primeira pergunta e IP mascarado da primeira troca.",
+					"Uma linha por conversa: início, última troca, número de trocas, primeira pergunta e IP mascarado da primeira troca. Exige o header x-internal-key.",
 				querystring: ListConversationsQuerySchema,
-				response: { 200: PaginatedConversationsSchema },
+				response: {
+					200: PaginatedConversationsSchema,
+					401: ErrorResponseSchema,
+				},
 			},
 		},
 		controller.list,
@@ -38,11 +44,17 @@ export async function conversationsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"/:id",
 		{
+			preHandler: requireInternalKey,
 			schema: {
 				tags: ["Conversations"],
 				summary: "Trocas de uma conversa em ordem cronológica",
+				description: "Exige o header x-internal-key.",
 				params: ConversationParamsSchema,
-				response: { 200: ConversationSchema, 404: ErrorResponseSchema },
+				response: {
+					200: ConversationSchema,
+					401: ErrorResponseSchema,
+					404: ErrorResponseSchema,
+				},
 			},
 		},
 		controller.getById,

@@ -32,6 +32,9 @@ describe("security-events plugin", () => {
 		fastify.post("/handoff/:id/attachment", async (_req, reply) =>
 			reply.status(422).send(),
 		);
+		fastify.post("/conversation/:id/attachment", async (_req, reply) =>
+			reply.status(422).send(),
+		);
 		fastify.post("/outra", async (_req, reply) => reply.status(422).send());
 		fastify.get("/ok", async () => ({ ok: true }));
 		await fastify.ready();
@@ -68,15 +71,42 @@ describe("security-events plugin", () => {
 			method: "POST",
 			url: "/handoff/0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11/attachment",
 		});
+		await fastify.inject({
+			method: "POST",
+			url: "/conversation/0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11/attachment",
+		});
 		await fastify.inject({ method: "POST", url: "/outra" });
 		await fastify.inject({ url: "/ok" });
-		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(4));
+		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(5));
 		await tick();
 		expect(record.mock.calls.map(([e]) => [e.type, e.status])).toEqual([
 			["bad_key", 401],
 			["rate_limited", 429],
 			["upload_rejected", 422],
 			["upload_rejected", 422],
+			["upload_rejected", 422],
+		]);
+	});
+
+	it("upload_rejected leva o x-client-ip só quando vem com a chave interna", async () => {
+		const url = "/conversation/0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11/attachment";
+		await fastify.inject({
+			method: "POST",
+			url,
+			headers: { "x-client-ip": "200.9.9.9" },
+		});
+		await fastify.inject({
+			method: "POST",
+			url,
+			headers: {
+				"x-client-ip": "200.1.2.3",
+				"x-internal-key": "test-internal-key-0123456789abcdef",
+			},
+		});
+		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+		expect(record.mock.calls.map(([e]) => e.ip)).toEqual([
+			"127.0.0.1",
+			"200.1.2.3",
 		]);
 	});
 

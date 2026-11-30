@@ -22,6 +22,7 @@ import type { IConversationsService } from "@/modules/conversations/interfaces/c
 import { conversationsRoutes } from "./index.js";
 
 const KEY = "test-internal-key-0123456789abcdef";
+const AUTH = { "x-internal-key": KEY };
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 const at = new Date("2026-11-28T12:00:00Z");
 const turn = {
@@ -115,13 +116,27 @@ describe("conversations routes", () => {
 		});
 	});
 
+	it("listagem e detalhe exigem a chave interna: sem ela ou errada é 401 e nada é lido", async () => {
+		for (const url of ["/conversation", `/conversation/${id}`])
+			for (const headers of [{}, { "x-internal-key": "errada" }]) {
+				const res = await fastify.inject({ url, headers });
+				expect(res.statusCode).toBe(401);
+			}
+		expect(service.list).not.toHaveBeenCalled();
+		expect(service.getById).not.toHaveBeenCalled();
+	});
+
 	it("GET /conversation/:id inexistente é 404", async () => {
 		service.getById.mockRejectedValue(new NotFoundError("Conversation", id));
-		const res = await fastify.inject({ url: `/conversation/${id}` });
+		const res = await fastify.inject({
+			url: `/conversation/${id}`,
+			headers: AUTH,
+		});
 		expect(res.statusCode).toBe(404);
 		expect(res.json().error).toBe("NOT_FOUND");
 		expect(
-			(await fastify.inject({ url: "/conversation/abc" })).statusCode,
+			(await fastify.inject({ url: "/conversation/abc", headers: AUTH }))
+				.statusCode,
 		).toBe(400);
 	});
 
@@ -132,7 +147,10 @@ describe("conversations routes", () => {
 			lastAt: at,
 			turns: [turn],
 		});
-		const res = await fastify.inject({ url: `/conversation/${id}` });
+		const res = await fastify.inject({
+			url: `/conversation/${id}`,
+			headers: AUTH,
+		});
 		expect(res.statusCode).toBe(200);
 		expect(res.json().turns[0].clientIp).toBe("200.1.2.x");
 		expect(res.body).not.toContain("200.1.2.3");
@@ -152,7 +170,10 @@ describe("conversations routes", () => {
 			],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
 		});
-		const res = await fastify.inject({ url: "/conversation?page=1&limit=20" });
+		const res = await fastify.inject({
+			url: "/conversation?page=1&limit=20",
+			headers: AUTH,
+		});
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({ page: 1, limit: 20 });
 		expect(res.json().data[0]).toMatchObject({

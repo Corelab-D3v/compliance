@@ -1,6 +1,10 @@
 import type { Chunk } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
-import type { Answer, Turn } from "@/modules/questions/schemas/index.js";
+import type {
+	Answer,
+	OnStep,
+	Turn,
+} from "@/modules/questions/schemas/index.js";
 
 export type AnswerWithReason = Answer & {
 	/** Por que a resposta saiu assim (log e avaliação; não vai para a pessoa). */
@@ -21,7 +25,8 @@ export type AskResult = AnswerWithReason & {
 };
 
 export interface IQuestionsService {
-	ask(input: AskInput): Promise<AskResult>;
+	/** `onStep` recebe as etapas enquanto acontecem (stream); sem ele, nada muda. */
+	ask(input: AskInput, onStep?: OnStep): Promise<AskResult>;
 	/** Indexa esta versão do corpus (se ainda não estiver) e passa a responder com ela. */
 	reindex(corpus: {
 		chunks: Chunk[];

@@ -27,6 +27,9 @@ export async function uploadDocument(
     const res = await fetch(new URL("/document", env.API_URL), {
       method: "POST",
       body,
+      headers: env.INTERNAL_API_KEY
+        ? { "x-internal-key": env.INTERNAL_API_KEY }
+        : undefined,
     });
     const json: unknown = await res.json().catch(() => null);
     const message =

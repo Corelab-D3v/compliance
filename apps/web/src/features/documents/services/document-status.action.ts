@@ -19,7 +19,6 @@ export async function setDocumentActive(
     await apiFetch(`/document/${id}`, documentSchema, {
       method: "PATCH",
       body: JSON.stringify({ active }),
-      // A escrita do corpus oficial exige a chave interna
       headers: env.INTERNAL_API_KEY
         ? { "x-internal-key": env.INTERNAL_API_KEY }
         : undefined,

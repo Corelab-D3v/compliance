@@ -53,3 +53,27 @@ export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type AskBody = z.infer<typeof AskBodySchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
 export type Turn = z.infer<typeof TurnSchema>;
+
+/**
+ * O que o QuestionsService conta enquanto trabalha (POST /question/stream, issue #1).
+ * Nunca leva texto do modelo: a resposta só sai no fim, já verificada.
+ */
+export const StepEventSchema = z.discriminatedUnion("event", [
+	/** Só quando a pergunta de continuação foi reescrita. */
+	z.object({
+		event: z.literal("rewrite"),
+		data: z.object({ rewrittenQuestion: z.string() }),
+	}),
+	/** Os candidatos (top-k vigente) que vão para o prompt; as fontes oficiais são as citadas no `answer`. */
+	z.object({
+		event: z.literal("retrieval"),
+		data: z.object({
+			hits: z.array(
+				SourceSchema.extend({ label: z.string(), score: z.number() }),
+			),
+		}),
+	}),
+]);
+
+export type StepEvent = z.infer<typeof StepEventSchema>;
+export type OnStep = (step: StepEvent) => void;

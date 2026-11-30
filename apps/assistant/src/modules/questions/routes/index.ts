@@ -16,17 +16,20 @@ export async function questionsRoutes(app: FastifyInstance) {
 		"questionsController",
 	);
 
+	// Cada pergunta gasta cota da NVIDIA: limite próprio, mais apertado que o global, e um contador
+	// só para as duas rotas (com `config.rateLimit` cada rota teria o seu e a cota dobraria)
+	const askLimit = fastify.rateLimit({
+		max: env.ASK_RATE_LIMIT_MAX,
+		timeWindow: "1 minute",
+		keyGenerator: clientIp,
+	});
+	const config = { rateLimit: false as const };
+
 	fastify.post(
 		"",
 		{
-			// Cada pergunta gasta cota da NVIDIA: limite próprio, mais apertado que o global
-			config: {
-				rateLimit: {
-					max: env.ASK_RATE_LIMIT_MAX,
-					timeWindow: "1 minute",
-					keyGenerator: clientIp,
-				},
-			},
+			config,
+			onRequest: askLimit,
 			schema: {
 				tags: ["Questions"],
 				summary: "Pergunta ao assistente",
@@ -37,5 +40,22 @@ export async function questionsRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.ask,
+	);
+
+	fastify.post(
+		"/stream",
+		{
+			config,
+			onRequest: askLimit,
+			schema: {
+				tags: ["Questions"],
+				summary: "Pergunta ao assistente, com as etapas em tempo real (SSE)",
+				description:
+					"Mesmo corpo e mesmas garantias de `POST /question`. Responde `text/event-stream`, nesta ordem: `rewrite` ({rewrittenQuestion}, só se a continuação foi reescrita), `retrieval` ({hits: [{label, document, version, item, excerpt, score}]}, os candidatos vigentes que vão ao modelo; ausente quando abstém sem busca) e um único `answer` (o mesmo JSON de `POST /question`) ou `error` ({message}). Nenhum texto do modelo sai antes de `answer`. Comentários `: ping` a cada 10 s mantêm a conexão viva.",
+				body: AskBodySchema,
+				response: { 400: ErrorResponseSchema },
+			},
+		},
+		controller.askStream,
 	);
 }

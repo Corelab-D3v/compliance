@@ -3,6 +3,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AIError, type ChatModel } from "@/infra/ai/nvidia.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
+import {
+	type StepEvent,
+	StepEventSchema,
+} from "@/modules/questions/schemas/index.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import { PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt.js";
 import { HANDOFF, QuestionsService, stripLabels } from "./questions.service.js";
@@ -238,6 +242,76 @@ describe("QuestionsService.ask com histórico", () => {
 		expect(chat.systems[1]).toBe(SYSTEM_PROMPT);
 		expect(chat.calls[1]).not.toContain("Zebralunar");
 		expect(chat.calls[1]).not.toContain(history[0].question);
+	});
+});
+
+describe("QuestionsService.ask com onStep (stream)", () => {
+	const FULL = "Posso pedir resgate depois de 30 dias?";
+	const history = [
+		{
+			question: "Posso pedir resgate antes?",
+			answer: "Não.",
+			action: "responder" as const,
+		},
+	];
+	const chatWith = (answer: unknown) =>
+		fakeChat((system: string) =>
+			system === REWRITE_PROMPT ? { pergunta: FULL } : answer,
+		);
+	const input = {
+		question: "E depois desse prazo?",
+		referenceDate: "2026-10-28",
+		history,
+	};
+
+	it("emite rewrite e depois retrieval; o resultado é o mesmo sem callback", async () => {
+		const answer = { acao: "responder", resposta: "Pode.", citacoes: ["S1"] };
+		const steps: StepEvent[] = [];
+		const withSteps = await service(chatWith(answer)).ask(input, (s) =>
+			steps.push(s),
+		);
+		const without = await service(chatWith(answer)).ask(input);
+		expect(withSteps).toEqual(without);
+		expect(steps.map((s) => s.event)).toEqual(["rewrite", "retrieval"]);
+		for (const s of steps) expect(StepEventSchema.parse(s)).toEqual(s);
+		expect(steps[0].data).toEqual({ rewrittenQuestion: FULL });
+		const { hits } = steps[1].data as { hits: { label: string }[] };
+		expect(hits.map((h) => h.label)).toEqual(["S1", "S2", "S3", "S4"]);
+	});
+
+	it("callback que lança não muda a resposta", async () => {
+		const answer = { acao: "responder", resposta: "Pode.", citacoes: ["S1"] };
+		const res = await service(chatWith(answer)).ask(input, () => {
+			throw new Error("socket fechado");
+		});
+		expect(res.action).toBe("responder");
+	});
+
+	it("nenhum texto do modelo nas etapas, mesmo quando a citação é rejeitada", async () => {
+		for (const citacoes of [["S9"], ["TEXTO_SECRETO"]]) {
+			const steps: StepEvent[] = [];
+			const res = await service(
+				chatWith({ acao: "responder", resposta: "TEXTO_SECRETO", citacoes }),
+			).ask(
+				{ question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
+				(s) => steps.push(s),
+			);
+			expect(res).toMatchObject({
+				action: "abster_e_encaminhar",
+				answer: HANDOFF,
+			});
+			expect(JSON.stringify(steps)).not.toContain("TEXTO_SECRETO");
+		}
+	});
+
+	it("abstenção sem busca não emite retrieval", async () => {
+		const steps: StepEvent[] = [];
+		const res = await service(chatWith({})).ask(
+			{ question: "Qual a taxa fixa?", referenceDate: "1990-01-01" },
+			(s) => steps.push(s),
+		);
+		expect(res.reason).toBe("no_retrieval");
+		expect(steps).toEqual([]);
 	});
 });
 

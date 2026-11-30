@@ -144,6 +144,21 @@ export async function AvaliacoesPage() {
         </div>
       </div>
 
+      <section className="card mt-6 px-5 py-4 text-[14px]">
+        <h2 className="font-medium text-ink">Como repetir a avaliação</h2>
+        <p className="mt-1 text-ink-soft">
+          Tudo está no repositório: o gabarito em{" "}
+          <code>apps/assistant/eval/perguntas.json</code>, a base de documentos
+          fictícios e o script em <code>apps/assistant/scripts/eval.ts</code>.
+          Com o assistente configurado, rode na raiz{" "}
+          <code className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-ink">
+            npm run eval
+          </code>
+          . Com <code>API_URL</code> e <code>INTERNAL_API_KEY</code> definidos,
+          a rodada é registrada e aparece nesta página.
+        </p>
+      </section>
+
       {report ? (
         <section id="caderno" className="mt-10 scroll-mt-6">
           <h2 className="serif text-[24px]">Caderno de questões</h2>

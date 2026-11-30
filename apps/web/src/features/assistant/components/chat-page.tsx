@@ -16,6 +16,7 @@ import { HistoryDrawer } from "./history-drawer";
 import { LinaHeader } from "./lina-header";
 import { SearchStage } from "./search-stage";
 import { SourceDrawer } from "./source-drawer";
+import { TryExamples } from "./try-examples";
 
 const SUGESTOES = [
   "Resuma o regulamento",
@@ -196,12 +197,13 @@ export function ChatPage() {
                 </LinaBubble>
               </div>
               {turns.length === 0 ? (
-                <div className="animate-fade pl-[56px]">
+                <div className="animate-fade space-y-6 pl-[56px] max-sm:pl-0">
                   <Sugestoes
                     items={SUGESTOES}
                     onPick={(q) => ask(q)}
                     disabled={busy}
                   />
+                  <TryExamples onPick={(q) => ask(q)} disabled={busy} />
                 </div>
               ) : (
                 <ChatThread

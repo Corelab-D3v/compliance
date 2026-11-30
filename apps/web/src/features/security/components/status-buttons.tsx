@@ -1,0 +1,84 @@
+"use client";
+
+import { useActionState } from "react";
+import { cn } from "@/lib/cn";
+import {
+  type IncidentActionState,
+  updateIncident,
+} from "../services/incidents.action";
+import type { IncidentStatus } from "../types";
+
+const fisico =
+  "flex h-11 items-center rounded-[6px] px-4 transition-[transform,box-shadow] duration-150 active:translate-y-[2px] disabled:opacity-50";
+
+export function StatusButtons({
+  id,
+  status,
+}: {
+  id: string;
+  status: IncidentStatus;
+}) {
+  const [state, action, pending] = useActionState<
+    IncidentActionState,
+    FormData
+  >(updateIncident, { status: "idle" });
+  return (
+    <form
+      action={action}
+      className="flex flex-wrap items-center justify-end gap-2.5"
+    >
+      <input type="hidden" name="id" value={id} />
+      {state.status !== "idle" ? (
+        <p
+          role="status"
+          className={cn(
+            "mr-auto text-[13px]",
+            state.status === "error" ? "text-danger" : "text-ink-soft",
+          )}
+        >
+          {state.message}
+        </p>
+      ) : null}
+      {status === "open" ? (
+        <button
+          type="submit"
+          name="status"
+          value="acknowledged"
+          disabled={pending}
+          className={cn(
+            fisico,
+            "bg-inox text-ink shadow-[0_4px_0_var(--inox-escuro)]",
+          )}
+        >
+          <span className="placa text-[11.5px]">Assumir análise</span>
+        </button>
+      ) : null}
+      {status !== "resolved" ? (
+        <button
+          type="submit"
+          name="status"
+          value="resolved"
+          disabled={pending}
+          className={cn(
+            fisico,
+            "bg-placa text-placa-ink shadow-[0_4px_0_var(--painel)]",
+          )}
+        >
+          <span className="placa text-[11.5px]">
+            {pending ? "Registrando…" : "Encerrar ocorrência"}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="submit"
+          name="status"
+          value="open"
+          disabled={pending}
+          className={cn(fisico, "text-ink-soft hover:text-ink")}
+        >
+          <span className="placa text-[11.5px]">Reabrir</span>
+        </button>
+      )}
+    </form>
+  );
+}

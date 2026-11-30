@@ -43,19 +43,16 @@ export type AskInput = z.infer<typeof askInputSchema>;
 export type Source = z.infer<typeof sourceSchema>;
 export type Answer = z.infer<typeof answerSchema>;
 
-export type AskState =
-  | { status: "idle" }
-  // Erro guarda o id da conversa anterior: a próxima tentativa continua nela.
-  | {
-      status: "error";
-      message: string;
-      input?: AskInput;
-      conversationId?: string;
-    }
-  | { status: "success"; input: AskInput; data: Answer };
+export type AskResult =
+  | { ok: true; data: Answer }
+  | { ok: false; message: string };
 
-export function conversationIdOf(state: AskState) {
-  if (state.status === "success") return state.data.conversationId;
-  if (state.status === "error") return state.conversationId;
-  return undefined;
-}
+/** Uma troca na tela: a pergunta, a data usada e o que voltou. */
+export type Turn = {
+  id: string;
+  question: string;
+  referenceDate: string;
+  status: "pending" | "done" | "error";
+  answer?: Answer;
+  error?: string;
+};

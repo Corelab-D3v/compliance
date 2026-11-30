@@ -69,15 +69,21 @@ describe("POST /question", () => {
 		const chunksRepository = new MemoryChunksRepository();
 		const questionsService = new QuestionsService({
 			embedder: fakeEmbedder,
-			chat: fakeChat((system: string) =>
-				system === REWRITE_PROMPT
-					? { pergunta: REWRITTEN }
-					: {
-							acao: "responder",
-							resposta: "A taxa é de US$ 10.",
-							citacoes: ["S1"],
-						},
-			),
+			chat: fakeChat((system: string, user: string) => {
+				if (system === REWRITE_PROMPT) return { pergunta: REWRITTEN };
+				// Pergunta-armadilha: o modelo cita um trecho que não foi recuperado
+				if (user.includes("rejeitada"))
+					return {
+						acao: "responder",
+						resposta: "TEXTO_DO_MODELO",
+						citacoes: ["S9"],
+					};
+				return {
+					acao: "responder",
+					resposta: "A taxa é de US$ 10.",
+					citacoes: ["S1"],
+				};
+			}),
 			chunksRepository,
 			topK: 4,
 			collectionBase: "corpus",
@@ -297,6 +303,140 @@ describe("POST /question", () => {
 		expect(withKey.statusCode).toBe(202);
 	});
 
+	// Eventos na ordem em que chegaram; comentários (`: ping`) ficam de fora
+	const parseSse = (payload: string) =>
+		payload
+			.split("\n\n")
+			.filter((block) => block.startsWith("event:"))
+			.map((block) => {
+				const [event, data] = block.split("\n");
+				return {
+					event: event.slice("event: ".length),
+					data: JSON.parse(data.slice("data: ".length)),
+				};
+			});
+	const stream = (payload: object, remoteAddress: string) =>
+		fastify.inject({
+			method: "POST",
+			url: "/question/stream",
+			payload,
+			remoteAddress,
+		});
+
+	it("stream: retrieval antes do answer, e answer igual ao do POST /question", async () => {
+		recorder.record.mockClear();
+		const payload = {
+			question: "Qual a taxa fixa?",
+			referenceDate: "2026-10-28",
+		};
+		const res = await stream(payload, "10.0.0.51");
+		expect(res.statusCode).toBe(200);
+		expect(res.headers["content-type"]).toBe(
+			"text/event-stream; charset=utf-8",
+		);
+		expect(res.headers["cache-control"]).toBe("no-cache");
+		expect(res.headers["x-accel-buffering"]).toBe("no");
+		const events = parseSse(res.payload);
+		expect(events.map((e) => e.event)).toEqual(["retrieval", "answer"]);
+		expect(events[0].data.hits[0]).toEqual({
+			label: "S1",
+			document: expect.any(String),
+			version: expect.any(String),
+			item: expect.any(String),
+			excerpt: expect.any(String),
+			score: expect.any(Number),
+		});
+		// Grava uma vez, como o POST /question
+		expect(recorder.record).toHaveBeenCalledTimes(1);
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({ clientIp: "10.0.0.51", action: "responder" }),
+		);
+
+		const json = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload,
+			remoteAddress: "10.0.0.52",
+		});
+		const { conversationId, ...answer } = events[1].data;
+		expect(conversationId).toEqual(expect.any(String));
+		expect({ ...json.json(), conversationId: undefined }).toEqual({
+			...answer,
+			conversationId: undefined,
+		});
+	});
+
+	it("stream: continuação emite rewrite antes do retrieval", async () => {
+		const res = await stream(
+			{
+				question: "E depois de 30 dias?",
+				referenceDate: "2026-10-28",
+				conversationId: "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d",
+			},
+			OWNER_IP,
+		);
+		const events = parseSse(res.payload);
+		expect(events.map((e) => e.event)).toEqual([
+			"rewrite",
+			"retrieval",
+			"answer",
+		]);
+		expect(events[0].data).toEqual({ rewrittenQuestion: REWRITTEN });
+		expect(events[2].data.rewrittenQuestion).toBe(REWRITTEN);
+	});
+
+	it("stream: sem trecho vigente vai direto ao answer de encaminhamento", async () => {
+		const res = await stream(
+			{ question: "Qual a taxa fixa?", referenceDate: "1990-01-01" },
+			"10.0.0.53",
+		);
+		const events = parseSse(res.payload);
+		expect(events.map((e) => e.event)).toEqual(["answer"]);
+		expect(events[0].data).toMatchObject({
+			action: "abster_e_encaminhar",
+			sources: [],
+		});
+	});
+
+	it("stream: resposta rejeitada pela verificação não deixa sair texto do modelo", async () => {
+		const res = await stream(
+			{
+				question: "Pergunta rejeitada sobre a taxa",
+				referenceDate: "2026-10-28",
+			},
+			"10.0.0.54",
+		);
+		const events = parseSse(res.payload);
+		expect(events.map((e) => e.event)).toEqual(["retrieval", "answer"]);
+		expect(events[1].data.action).toBe("abster_e_encaminhar");
+		expect(res.payload).not.toContain("TEXTO_DO_MODELO");
+	});
+
+	it("stream: corpo inválido é 400 em JSON", async () => {
+		const res = await stream({ question: "" }, "10.0.0.55");
+		expect(res.statusCode).toBe(400);
+		expect(res.json().error).toBe("VALIDATION_ERROR");
+	});
+
+	it("stream e POST /question dividem o mesmo limite", async () => {
+		const ask = (url: string) =>
+			fastify.inject({
+				method: "POST",
+				url,
+				payload: { question: "Qual a taxa fixa?" },
+				remoteAddress: "10.0.0.56",
+			});
+		const codes = [];
+		for (const url of [
+			"/question",
+			"/question/stream",
+			"/question",
+			"/question/stream",
+		])
+			codes.push((await ask(url)).statusCode);
+		expect(codes.at(-1)).toBe(429);
+	});
+
 	it("health, ready e documentação", async () => {
 		expect((await fastify.inject({ url: "/health" })).statusCode).toBe(200);
 		expect((await fastify.inject({ url: "/ready" })).json().checks.corpus).toBe(
@@ -304,6 +444,7 @@ describe("POST /question", () => {
 		);
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
 		expect(spec.paths["/question"]).toBeDefined();
+		expect(spec.paths["/question/stream"]).toBeDefined();
 		expect(spec.paths["/incident-summary"]).toBeDefined();
 		expect(
 			Object.keys(spec.paths).filter((p) => p !== "/" && p.endsWith("/")),

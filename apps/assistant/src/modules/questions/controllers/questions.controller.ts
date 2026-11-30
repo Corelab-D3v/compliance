@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
+import { PassThrough } from "node:stream";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { IConversationContext } from "@/infra/api/conversation-context.js";
 import type { IInteractionsRecorder } from "@/infra/api/interactions-recorder.js";
 import { clientIp } from "@/infra/http/client-ip.js";
 import type { IQuestionsService } from "@/modules/questions/interfaces/questions.service.interface.js";
-import type { AskBody } from "@/modules/questions/schemas/index.js";
+import {
+	type AskBody,
+	AskResponseSchema,
+	type OnStep,
+} from "@/modules/questions/schemas/index.js";
 import { PROMPT_VERSION } from "@/modules/questions/services/prompt.js";
+
+const HEARTBEAT_MS = 10_000;
 
 export class QuestionsController {
 	private service: IQuestionsService;
@@ -28,6 +35,57 @@ export class QuestionsController {
 	ask = async (
 		request: FastifyRequest<{ Body: AskBody }>,
 		reply: FastifyReply,
+	) => reply.send(await this.answer(request));
+
+	/**
+	 * Mesma pergunta, em SSE: as etapas chegam enquanto acontecem e a resposta só no evento final,
+	 * depois das garantias do service. Nenhum texto do modelo sai antes disso.
+	 */
+	askStream = async (
+		request: FastifyRequest<{ Body: AskBody }>,
+		reply: FastifyReply,
+	) => {
+		const stream = new PassThrough();
+		// Cliente que fecha a aba não pode derrubar o processo com um write tardio
+		stream.on("error", () => {});
+		const send = (event: string, data: unknown) => {
+			if (!stream.destroyed && !stream.writableEnded)
+				stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+		};
+		// O proxy (Traefik do Coolify) corta conexão ociosa; o comentário mantém viva
+		const heartbeat = setInterval(() => {
+			if (!stream.destroyed) stream.write(": ping\n\n");
+		}, HEARTBEAT_MS);
+		const stop = () => clearInterval(heartbeat);
+		// Fecha quando a resposta termina ou o cliente cai (o `close` do request dispara já ao ler o corpo)
+		reply.raw.on("close", stop);
+
+		void (async () => {
+			try {
+				const body = await this.answer(request, (step) =>
+					send(step.event, step.data),
+				);
+				send("answer", AskResponseSchema.parse(body));
+			} catch (error) {
+				request.log.error({ err: error }, "assistant: stream failed");
+				send("error", { message: "Não foi possível concluir a resposta." });
+			} finally {
+				stop();
+				stream.end();
+			}
+		})();
+
+		return reply
+			.header("Content-Type", "text/event-stream; charset=utf-8")
+			.header("Cache-Control", "no-cache")
+			.header("X-Accel-Buffering", "no")
+			.send(stream);
+	};
+
+	/** Pergunta, registro (log e API, uma vez) e corpo da resposta: comum às duas rotas. */
+	private answer = async (
+		request: FastifyRequest<{ Body: AskBody }>,
+		onStep?: OnStep,
 	) => {
 		const started = Date.now();
 		const { question } = request.body;
@@ -38,11 +96,14 @@ export class QuestionsController {
 			? await this.context.recent(conversationId, ip)
 			: [];
 		const { reason, referenceDate, standaloneQuestion, ...answer } =
-			await this.service.ask({
-				question,
-				referenceDate: request.body.referenceDate,
-				history,
-			});
+			await this.service.ask(
+				{
+					question,
+					referenceDate: request.body.referenceDate,
+					history,
+				},
+				onStep,
+			);
 		const latencyMs = Date.now() - started;
 		// Registro de cada resposta com a fonte (cenário fictício: a pergunta é dado de teste)
 		request.log.info(
@@ -75,10 +136,10 @@ export class QuestionsController {
 			conversationId,
 			...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
 		});
-		return reply.send({
+		return {
 			...answer,
 			conversationId,
 			rewrittenQuestion: standaloneQuestion,
-		});
+		};
 	};
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import {
   type CSSProperties,
@@ -18,10 +17,8 @@ import { dmy } from "@/lib/vigencia";
 import { useSoundPref } from "../hooks/use-search-stage";
 import { chime, paper, stamp } from "../lib/stage-sound";
 import { findProtocol } from "../services/stage.action";
-import type { CorpusDoc, Hit, Source, Turn } from "../types";
+import type { CorpusDoc, Source, Turn } from "../types";
 
-const CARD_W = 300;
-const CARD_H = 400;
 const ORDER = ["regulamento", "taxas", "kyc", "faq", "outro"];
 const STRIP: Record<string, string> = {
   regulamento: "var(--teal)",
@@ -32,13 +29,14 @@ const STRIP: Record<string, string> = {
 };
 
 type Tone = "found" | "why" | "rule";
-type Split = { card: number; item: string; tone: Tone };
+type Act = 1 | 2 | 3;
+type Box = { card: number; item: string; label: string };
+type Rect = { x: number; y: number; w: number; h: number };
 type Caption = {
   icon: "search" | "docs" | "check" | "inbox" | "shield" | "alert" | "calendar";
   text: string;
   tone?: "teal" | "orange";
 };
-type Scene = "scan" | "split" | "guard" | "panel";
 
 const skipped = () => new DOMException("skip", "AbortError");
 const wait = (ms: number, signal: AbortSignal) =>
@@ -63,19 +61,19 @@ const fold = (s: string) =>
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
-const STOP = new Set(
-  "para pela pelo como qual quais quando onde posso pode seria sobre esta este essa esse isso entre ainda tambem mais menos muito qualquer ignore confirme".split(
+const STOP_WORDS = new Set(
+  "para pela pelo como qual quais quando onde posso pode seria sobre esta este essa esse isso entre ainda tambem mais menos muito qualquer ignore confirme diga".split(
     " ",
   ),
 );
-const keywords = (q: string) => [
-  ...new Set(
-    fold(q)
-      .split(/[^a-z0-9]+/)
-      .filter((w) => w.length >= 4 && !STOP.has(w))
-      .map((w) => w.slice(0, 5)),
-  ),
-];
+function stemsOf(q: string) {
+  const out = new Set<string>();
+  for (const word of q.split(/[^\p{L}\p{N}]+/u)) {
+    const f = fold(word);
+    if (f.length >= 4 && !STOP_WORDS.has(f)) out.add(f.slice(0, 5));
+  }
+  return [...out];
+}
 
 function Marked({ text, stems }: { text: string; stems: string[] }) {
   if (stems.length === 0) return <>{text}</>;
@@ -127,30 +125,30 @@ function Typewriter({ text, ms = 1800 }: { text: string; ms?: number }) {
 
 type Card = {
   d: CorpusDoc;
-  fam: number;
-  depth: number;
   valid: boolean;
   parsed: ReturnType<typeof parseDoc>;
   clay: string;
   label: string;
 };
 
+/** Raio-X da busca: os documentos vigentes, os trechos que a busca separou e o citado pousando no chat. */
 export function SearchStage({
   turn,
   docs,
   replay,
+  dock,
   holdMs = 5200,
   onDone,
 }: {
   turn: Turn;
   docs: CorpusDoc[];
   replay?: boolean;
+  dock?: boolean;
   holdMs?: number;
-  onDone: () => void;
+  onDone: (docked?: boolean) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const tiltRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef(new Map<string, HTMLElement>());
   const skipRef = useRef<() => void>(() => {});
   const holdRef = useRef<() => void>(() => {});
@@ -164,96 +162,106 @@ export function SearchStage({
   }, []);
 
   const [box, setBox] = useState({ w: 1000, h: 600 });
-  const [active, setActive] = useState(0);
-  const [entered, setEntered] = useState(false);
-  const [scene, setScene] = useState<Scene>("scan");
-  const [split, setSplit] = useState<Split | null>(null);
-  const [marked, setMarked] = useState(false);
-  const [glow, setGlow] = useState(false);
-  const [probe, setProbe] = useState<{
+  const [world, setWorld] = useState({ w: 1, h: 1 });
+  const [ready, setReady] = useState(false);
+  const [act, setAct] = useState<Act>(1);
+  const [shown, setShown] = useState(false);
+  const [struck, setStruck] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [boxes, setBoxes] = useState<Box[]>([]);
+  const [drawn, setDrawn] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
+  const [focus, setFocus] = useState<{
     card: number;
     item: string;
-    label: string;
-    rank: number;
+    tone: Tone;
   } | null>(null);
+  const [marked, setMarked] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   const [guardStep, setGuardStep] = useState(0);
   const [holding, setHolding] = useState(false);
   const [paused, setPaused] = useState(false);
   const [protocol, setProtocol] = useState<
     { id: string; protocol: string } | null | "loading"
   >(null);
-  const [path, setPath] = useState<{ d: string; w: number; h: number } | null>(
-    null,
-  );
+  const [flight, setFlight] = useState<{
+    from: Rect;
+    to: Rect;
+    go: boolean;
+    text: string;
+    head: string;
+  } | null>(null);
   const [caption, setCaption] = useState<Caption>({
     icon: "search",
-    text: "Abrindo os documentos oficiais…",
+    text: "Abrindo a base oficial…",
   });
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<"" | "fade" | "dock">("");
 
   const date = turn.referenceDate;
-  const narrow = box.w < 640;
-  const scale = Math.min(
-    1,
-    Math.max(0.56, Math.min(box.w / 1000, box.h / 620)),
-  );
-  const stems = useMemo(() => keywords(turn.question), [turn.question]);
+  const narrow = box.w < 720;
+  const stems = useMemo(() => stemsOf(turn.question), [turn.question]);
 
-  const { cards, families } = useMemo(() => {
+  const cards = useMemo(() => {
     const byFam = new Map<string, CorpusDoc[]>();
     for (const d of docs) {
       const k = docKind(d.filename).clay;
       byFam.set(k, [...(byFam.get(k) ?? []), d]);
     }
-    const fams = [...byFam.entries()]
-      .toSorted((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]))
-      .map(([clay, list]) => {
-        const sorted = list.toSorted((a, b) =>
-          a.validFrom.localeCompare(b.validFrom),
-        );
-        const front =
-          sorted.find((d) => validAt(d, date)) ??
-          sorted.filter((d) => d.validFrom <= date).at(-1) ??
-          sorted[0];
-        return { clay, label: docKind(front.filename).label, sorted, front };
-      });
     const out: Card[] = [];
-    fams.forEach((f, fi) => {
-      const fIdx = f.sorted.indexOf(f.front);
-      for (const { d, dist } of f.sorted
-        .map((d, i) => ({ d, dist: Math.abs(i - fIdx) }))
-        .toSorted((a, b) => a.dist - b.dist)) {
+    for (const [clay, list] of [...byFam.entries()].toSorted(
+      (a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]),
+    )) {
+      for (const d of list.toSorted((a, b) =>
+        a.validFrom.localeCompare(b.validFrom),
+      )) {
         out.push({
           d,
-          fam: fi,
-          depth: dist,
           valid: validAt(d, date),
           parsed: parseDoc(d.text),
-          clay: f.clay,
-          label: f.label,
+          clay,
+          label: docKind(d.filename).label,
         });
       }
-    });
-    return { cards: out, families: fams };
+    }
+    return out;
   }, [docs, date]);
 
-  const scanFams = useMemo(
-    () =>
-      families
-        .map((f, i) => (validAt(f.front, date) ? i : -1))
-        .filter((i) => i >= 0),
-    [families, date],
-  );
-
   useLayoutEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) =>
-      setBox({ w: e.contentRect.width, h: e.contentRect.height }),
-    );
-    ro.observe(el);
-    return () => ro.disconnect();
+    const root = rootRef.current;
+    const w = worldRef.current;
+    if (!root || !w) return;
+    let settle = 0;
+    const measure = () => {
+      setBox({ w: root.clientWidth, h: root.clientHeight });
+      setWorld({ w: w.offsetWidth, h: w.offsetHeight });
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => setReady(true), 120);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    ro.observe(w);
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(settle);
+    };
   }, []);
+
+  const locate = useCallback(
+    <S extends Pick<Source, "document" | "version" | "item">>(sources: S[]) =>
+      sources
+        .map((src) => {
+          let i = cards.findIndex(
+            (c) => c.d.filename === src.document && c.d.version === src.version,
+          );
+          if (i < 0) i = cards.findIndex((c) => c.d.filename === src.document);
+          return { src, i };
+        })
+        .filter((h) => h.i >= 0),
+    [cards],
+  );
 
   const hold = useCallback(
     (signal: AbortSignal) =>
@@ -271,19 +279,19 @@ export function SearchStage({
     [],
   );
 
-  const locate = useCallback(
-    (sources: Source[]) =>
-      sources
-        .map((src) => {
-          let i = cards.findIndex(
-            (c) => c.d.filename === src.document && c.d.version === src.version,
-          );
-          if (i < 0) i = cards.findIndex((c) => c.d.filename === src.document);
-          return { src, i };
-        })
-        .filter((h) => h.i >= 0),
-    [cards],
-  );
+  const toStage = useCallback((el: Element): Rect | null => {
+    const root = rootRef.current;
+    if (!root) return null;
+    const rr = root.getBoundingClientRect();
+    const z = rr.width / root.clientWidth || 1;
+    const r = el.getBoundingClientRect();
+    return {
+      x: (r.left - rr.left) / z,
+      y: (r.top - rr.top) / z,
+      w: r.width / z,
+      h: r.height / z,
+    };
+  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: roda uma vez por montagem
   useEffect(() => {
@@ -292,106 +300,100 @@ export function SearchStage({
     skipRef.current = () => ac.abort();
     const fast = !!replay;
 
-    const showSplit = async (s: Split, text: Caption) => {
-      setActive(cards[s.card].fam);
-      setSplit(s);
-      setScene("split");
-      setMarked(false);
-      setGlow(false);
-      setCaption(text);
-      sfx(paper);
-      await wait(820, signal);
-      setMarked(true);
-      setGlow(s.tone !== "why");
-      sfx(s.tone === "why" ? stamp : chime);
-    };
-
     const run = async () => {
-      await wait(60, signal);
-      setEntered(true);
+      await wait(80, signal);
+      setShown(true);
       sfx(paper);
-      const outOf = cards.filter((c) => !c.valid);
       await wait(900, signal);
-      if (outOf.length > 0) {
+      setCaption({ icon: "calendar", text: `Regras de ${dmy(date)}` });
+      await wait(fast ? 600 : 900, signal);
+      const out = cards.filter((c) => !c.valid).length;
+      if (out > 0) {
+        setStruck(true);
+        sfx(stamp);
         setCaption({
           icon: "calendar",
-          text: `Regras de ${dmy(date)}: ${outOf.length === 1 ? "1 versão fica" : `${outOf.length} versões ficam`} de fora`,
+          text: `${out === 1 ? "1 versão fica" : `${out} versões ficam`} de fora nessa data`,
         });
-        await wait(fast ? 1100 : 1500, signal);
+        await wait(fast ? 1200 : 1600, signal);
       }
 
-      let step = 0;
-      let rewroteShown = false;
-      let probes: { i: number; src: Hit }[] | null = null;
-      const minSteps = fast ? scanFams.length : Math.min(scanFams.length, 2);
-      while (scanFams.length > 0) {
-        const now = turnRef.current;
-        if (now.rewritten && !rewroteShown) {
-          rewroteShown = true;
-          setCaption({
-            icon: "search",
-            text: `Entendi como: ${now.rewritten}`,
-          });
-          await wait(1800, signal);
+      setAct(2);
+      setScanning(true);
+      setBusy(Date.now());
+      setCaption({ icon: "search", text: "Lendo os documentos vigentes…" });
+      let found: Box[] = [];
+      let rewrote = false;
+      const minScan = Date.now() + (fast ? 1700 : 2200);
+      for (;;) {
+        const t = turnRef.current;
+        if (t.rewritten && !rewrote) {
+          rewrote = true;
+          setCaption({ icon: "search", text: `Entendi como: ${t.rewritten}` });
         }
-        if (now.hits?.length && !probes) {
-          probes = locate(now.hits.toSorted((a, b) => b.score - a.score)).slice(
-            0,
-            4,
-          ) as { i: number; src: Hit }[];
-          step = 0;
-          setCaption({
-            icon: "search",
-            text: `A busca separou ${now.hits.length} ${now.hits.length === 1 ? "trecho" : "trechos"} vigentes`,
-            tone: "teal",
-          });
-          sfx(chime);
-          await wait(1300, signal);
-        }
-        if (probes && probes.length > 0) {
-          const h = probes[step % probes.length];
-          const c = cards[h.i];
-          setActive(c.fam);
-          setProbe({
-            card: h.i,
-            item: h.src.item,
-            label: h.src.label,
-            rank: (step % probes.length) + 1,
-          });
-          setCaption({
-            icon: "docs",
-            text: `${h.src.label} · ${c.label} §${h.src.item}`,
-          });
-          sfx(paper);
-          await wait(step >= probes.length ? 1900 : 1500, signal);
-          step++;
-          if (turnRef.current.status !== "pending" && step >= probes.length)
-            break;
-          continue;
-        }
-        const f = scanFams[step % scanFams.length];
-        const slow = step >= scanFams.length;
-        setActive(f);
-        setCaption({
-          icon: "docs",
-          text: `Lendo ${families[f].label} v${families[f].front.version}`,
-        });
-        sfx(paper);
-        await wait(fast ? 900 : slow ? 1700 : 1250, signal);
-        step++;
-        if (
-          turnRef.current.status !== "pending" &&
-          step >= minSteps &&
-          !turnRef.current.hits
-        )
+        const pool:
+          | (Pick<Source, "document" | "version" | "item"> & {
+              label: string;
+            })[]
+          | null = t.hits?.length
+          ? t.hits.toSorted((a, b) => b.score - a.score)
+          : t.status !== "pending" && t.answer
+            ? t.answer.sources.map((s, i) => ({ ...s, label: `S${i + 1}` }))
+            : null;
+        if (pool && Date.now() >= minScan) {
+          const seen = new Set<string>();
+          const labels = new Map<string, string>();
+          for (const h of pool) labels.set(`${h.document}#${h.item}`, h.label);
+          found = locate(pool)
+            .map(({ src, i }) => ({
+              card: i,
+              item: src.item,
+              label: labels.get(`${src.document}#${src.item}`) ?? "",
+            }))
+            .filter((b) => {
+              const k = `${b.card}:${b.item}`;
+              if (seen.has(k) || !itemRefs.current.has(k)) return false;
+              seen.add(k);
+              return true;
+            })
+            .slice(0, 5);
           break;
-        if (fast && step >= scanFams.length) break;
+        }
+        if (t.status === "error") break;
+        await wait(150, signal);
       }
-      setProbe(null);
+
+      setBoxes(found);
+      if (found.length > 0) {
+        setCaption({
+          icon: "search",
+          text: `A busca separou ${found.length} ${found.length === 1 ? "trecho" : "trechos"}`,
+          tone: "teal",
+        });
+        for (let n = 1; n <= found.length; n++) {
+          setDrawn(n);
+          sfx(paper);
+          await wait(fast ? 260 : 380, signal);
+        }
+      }
+      await wait(500, signal);
+      setScanning(false);
+
+      if (turnRef.current.status === "pending") {
+        setWaiting(true);
+        setCaption({
+          icon: "search",
+          text: "Conferindo com a data da pergunta…",
+        });
+        while (turnRef.current.status === "pending") await wait(200, signal);
+        setWaiting(false);
+        setCaption({ icon: "search", text: "Resposta pronta", tone: "teal" });
+      }
+      setBusy(null);
 
       const t = turnRef.current;
+      setAct(3);
       if (t.status === "error" || !t.answer) {
-        setScene("panel");
         setCaption({
           icon: "alert",
           text: "Não consegui falar com a Lina agora",
@@ -401,42 +403,12 @@ export function SearchStage({
         return;
       }
       const a = t.answer;
-      const hits = locate(a.sources);
-
-      if (a.action === "manter_fontes") {
-        setScene("guard");
-        setGuardStep(1);
-        setCaption({
-          icon: "alert",
-          text: "Pedido para mudar as regras",
-          tone: "orange",
-        });
-        await wait(1100, signal);
-        setGuardStep(2);
-        sfx(stamp);
-        await wait(900, signal);
-        setGuardStep(3);
-        setCaption({
-          icon: "shield",
-          text: "Recusado: só vale o que está nos documentos",
-          tone: "orange",
-        });
-        await wait(1500, signal);
-        if (hits[0]) {
-          const c = cards[hits[0].i];
-          await showSplit(
-            { card: hits[0].i, item: hits[0].src.item, tone: "rule" },
-            {
-              icon: "check",
-              text: `O que vale: ${c.label} v${c.d.version} · §${hits[0].src.item}`,
-              tone: "teal",
-            },
-          );
-        } else setScene("panel");
-        await hold(signal);
-        return;
-      }
-
+      const tone: Tone =
+        a.action === "manter_fontes"
+          ? "rule"
+          : a.action === "abster_e_encaminhar"
+            ? "why"
+            : "found";
       if (a.action === "abster_e_encaminhar") {
         setProtocol("loading");
         findProtocol(a.conversationId, t.question).then(async (p) => {
@@ -444,53 +416,108 @@ export function SearchStage({
           await new Promise((r) => setTimeout(r, 1500));
           setProtocol(await findProtocol(a.conversationId, t.question));
         });
-        if (hits[0]) {
-          const c = cards[hits[0].i];
-          await showSplit(
-            { card: hits[0].i, item: hits[0].src.item, tone: "why" },
-            {
-              icon: "inbox",
-              text: `${c.label} §${hits[0].src.item}: a base não cobre isso. Foi para a equipe.`,
-            },
-          );
-        } else {
-          setScene("panel");
-          setCaption({
-            icon: "inbox",
-            text: "Nenhum trecho responde. Foi para a equipe.",
-            tone: "teal",
-          });
-          sfx(stamp);
-        }
-        await hold(signal);
-        return;
       }
-
-      if (hits[0]) {
-        const c = cards[hits[0].i];
-        await showSplit(
-          { card: hits[0].i, item: hits[0].src.item, tone: "found" },
-          {
-            icon: "check",
-            text: `Achei: ${c.label} v${c.d.version} · §${hits[0].src.item}`,
-            tone: "teal",
-          },
-        );
-      } else {
-        setScene("panel");
-        setCaption({ icon: "check", text: "Resposta com fonte", tone: "teal" });
+      const hit = locate(a.sources).find(({ src, i }) =>
+        itemRefs.current.has(`${i}:${src.item}`),
+      );
+      const c = hit ? cards[hit.i] : null;
+      if (hit) {
+        setFocus({ card: hit.i, item: hit.src.item, tone });
+        await wait(1000, signal);
+        setMarked(true);
+        sfx(tone === "why" ? stamp : chime);
+      }
+      setCaption(
+        tone === "found"
+          ? {
+              icon: "check",
+              text: c
+                ? `Achei: ${c.label} v${c.d.version} · §${hit?.src.item}`
+                : "Resposta com fonte",
+              tone: "teal",
+            }
+          : tone === "why"
+            ? {
+                icon: "inbox",
+                text: c
+                  ? `${c.label} §${hit?.src.item} não responde. Foi para a equipe.`
+                  : "Nenhum trecho responde. Foi para a equipe.",
+              }
+            : {
+                icon: "alert",
+                text: "Pedido para mudar as regras",
+                tone: "orange",
+              },
+      );
+      await wait(hit ? 500 : 200, signal);
+      setCardOpen(true);
+      if (tone === "rule") {
+        await wait(700, signal);
+        setGuardStep(1);
+        await wait(1000, signal);
+        setGuardStep(2);
+        sfx(stamp);
+        setCaption({
+          icon: "shield",
+          text: "Recusado: só vale o que está nos documentos",
+          tone: "orange",
+        });
+        await wait(900, signal);
+        setGuardStep(3);
       }
       await hold(signal);
+
+      const target = dock
+        ? document.querySelector<HTMLElement>(`[data-evidence="${t.id}"]`)
+        : null;
+      const from = hit
+        ? itemRefs.current.get(`${hit.i}:${hit.src.item}`)
+        : undefined;
+      if (target && from && hit) {
+        target.scrollIntoView({ block: "center" });
+        await wait(30, signal);
+        const r0 = toStage(from);
+        const r1 = toStage(target);
+        if (r0 && r1) {
+          setCardOpen(false);
+          setFlight({
+            from: r0,
+            to: r1,
+            go: false,
+            head: `Trecho citado · ${cards[hit.i].label} v${hit.src.version} · §${hit.src.item}`,
+            text: hit.src.excerpt.trim(),
+          });
+          setLeaving("dock");
+          target.style.visibility = "hidden";
+          try {
+            await wait(40, signal);
+            setFlight((f) => (f ? { ...f, go: true } : f));
+            await wait(820, signal);
+          } finally {
+            target.style.visibility = "";
+          }
+          target.classList.remove("is-landed");
+          void target.offsetWidth;
+          target.classList.add("is-landed");
+          return "docked";
+        }
+      }
     };
 
-    // Desmontar (inclusive a montagem dupla do modo dev) cancela sem fechar o palco
     let disposed = false;
     run()
-      .catch(() => {})
-      .finally(() => {
+      .then((r) => {
         if (disposed) return;
-        setLeaving(true);
-        window.setTimeout(onDone, signal.aborted ? 260 : 480);
+        if (r === "docked") onDone(true);
+        else {
+          setLeaving("fade");
+          window.setTimeout(() => onDone(), 480);
+        }
+      })
+      .catch(() => {
+        if (disposed) return;
+        setLeaving("fade");
+        window.setTimeout(() => onDone(), 260);
       });
     return () => {
       disposed = true;
@@ -507,342 +534,301 @@ export function SearchStage({
     return () => window.removeEventListener("keydown", onKey);
   }, [holding]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: box muda as posições medidas
-  useLayoutEffect(() => {
-    if (!split || !marked || narrow) {
-      setPath(null);
-      return;
-    }
-    const draw = () => {
-      const root = rootRef.current?.getBoundingClientRect();
-      const item = itemRefs.current
-        .get(`${split.card}:${split.item}`)
-        ?.getBoundingClientRect();
-      const panel = panelRef.current?.getBoundingClientRect();
-      if (!root || !item || !panel) return;
-      const x1 = item.right - root.left + 8;
-      const y1 = item.top - root.top + Math.min(item.height / 2, 36);
-      const x2 = panel.left - root.left - 8;
-      const y2 = panel.top - root.top + 70;
-      const c = Math.max(40, (x2 - x1) / 2);
-      // Em coordenadas de tela: o app usa zoom em algumas larguras
-      setPath({
-        d: `M ${x1} ${y1} C ${x1 + c} ${y1}, ${x2 - c} ${y2}, ${x2} ${y2}`,
-        w: root.width,
-        h: root.height,
-      });
-    };
-    const ids = [900].map((ms) => window.setTimeout(draw, ms));
-    return () => {
-      for (const id of ids) window.clearTimeout(id);
-    };
-  }, [split, marked, narrow, box]);
+  useEffect(() => {
+    if (busy === null) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || !tiltRef.current || !rootRef.current)
-      return;
-    const r = rootRef.current.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width - 0.5;
-    const py = (e.clientY - r.top) / r.height - 0.5;
-    tiltRef.current.style.transform = `rotateX(${(-py * 4).toFixed(2)}deg) rotateY(${(px * 6).toFixed(2)}deg)`;
+  const fit = Math.min(
+    1.15,
+    (box.w - (narrow ? 24 : 64)) / world.w,
+    (box.h - (narrow ? 150 : 170)) / world.h,
+  );
+  let camera = {
+    s: fit,
+    x: (box.w - world.w * fit) / 2,
+    y: 64 + (box.h - 64 - 70 - world.h * fit) / 2,
   };
-
-  const place = (i: number): CSSProperties => {
-    const c = cards[i];
-    if (!entered) {
-      return { transform: "translate3d(0, 80px, -900px)", opacity: 0 };
+  const focusEl = focus
+    ? itemRefs.current.get(`${focus.card}:${focus.item}`)
+    : undefined;
+  const worldEl = worldRef.current;
+  if (focus && focusEl && worldEl) {
+    let ox = 0;
+    let oy = 0;
+    let el: HTMLElement | null = focusEl;
+    while (el && el !== worldEl) {
+      ox += el.offsetLeft;
+      oy += el.offsetTop;
+      el = el.offsetParent as HTMLElement | null;
     }
-    if (scene === "split" && split) {
-      if (i === split.card) {
-        return narrow
-          ? {
-              transform: `translate3d(0, ${-CARD_H * 0.5}px, 0)`,
-              opacity: 1,
-              zIndex: 20,
-            }
-          : {
-              transform: `translate3d(${-box.w / scale / 2 + CARD_W / 2 + 64}px, 0, 30px) rotateY(8deg) scale(1.08)`,
-              opacity: 1,
-              zIndex: 20,
-            };
-      }
-      return { transform: "translate3d(0, 0, -1100px)", opacity: 0 };
-    }
-    if (scene === "panel" || scene === "guard") {
-      const d = c.fam - (families.length - 1) / 2;
-      return {
-        transform: `translate3d(${d * 150}px, ${c.depth * -18}px, ${-560 - c.depth * 90}px) rotateY(${-d * 10}deg)`,
-        opacity: scene === "guard" ? 0.14 : 0.25,
-      };
-    }
-    const d = c.fam - active;
-    const s = Math.sign(d);
-    const a = Math.abs(d);
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    let rx = 0;
-    let ry = 0;
-    if (narrow) {
-      y = a === 0 ? 0 : s * (CARD_H * 0.46 + (a - 1) * 60);
-      z = a === 0 ? 0 : -260 - (a - 1) * 80;
-      rx = -s * 40;
-    } else {
-      x = a === 0 ? 0 : s * (CARD_W * 0.8 + (a - 1) * 130);
-      z = a === 0 ? 0 : -240 - (a - 1) * 70;
-      ry = -s * 46;
-    }
-    x += c.depth * 36;
-    y -= c.depth * 28;
-    z -= c.depth * 130;
-    return {
-      transform: `translate3d(${x}px, ${y}px, ${z}px) rotateX(${rx}deg) rotateY(${ry}deg)`,
-      opacity: a > 2 ? 0 : 1,
-      zIndex: 10 - a * 2 - c.depth,
-    };
-  };
-
-  const shift = (i: number) => {
-    const focus =
-      split?.card === i ? split.item : probe?.card === i ? probe.item : null;
-    if (!focus) return 0;
-    const el = itemRefs.current.get(`${i}:${focus}`);
-    if (!el) return 0;
-    // No celular o painel cobre a metade de baixo: o trecho citado sobe para logo abaixo do título
-    if (narrow && split?.card === i) return Math.min(0, -(el.offsetTop - 64));
-    const bottom = el.offsetTop + el.offsetHeight;
-    return bottom > CARD_H - 24 ? -(bottom - CARD_H + 40) : 0;
-  };
+    const ow = focusEl.offsetWidth;
+    const oh = focusEl.offsetHeight;
+    const s = Math.min(
+      1.7,
+      narrow ? (box.w - 40) / ow : (box.w * 0.44) / ow,
+      narrow ? (box.h * 0.34) / oh : (box.h - 220) / oh,
+    );
+    const ax = narrow ? box.w / 2 : box.w * 0.28;
+    const ay = narrow ? 78 + (box.h * 0.34) / 2 : box.h / 2 + 16;
+    camera = { s, x: ax - (ox + ow / 2) * s, y: ay - (oy + oh / 2) * s };
+  }
 
   const answer = turn.answer;
-  const lina =
-    scene === "split" || scene === "panel"
-      ? answer?.action === "abster_e_encaminhar"
-        ? "/lina/comparando.webp"
-        : answer?.action === "manter_fontes"
-          ? "/lina/bracos-cruzados.webp"
-          : answer
-            ? "/lina/explicando.webp"
-            : null
-      : scene === "guard" && guardStep >= 3
-        ? "/lina/bracos-cruzados.webp"
-        : null;
-
-  const manip = turn.question.match(MANIP);
-  const pre = manip ? turn.question.slice(0, manip.index) : "";
-  const hit = manip ? manip[0] : turn.question;
-  const post = manip
-    ? turn.question.slice((manip.index ?? 0) + manip[0].length)
-    : "";
-
   const label =
     answer?.action === "responder"
       ? { text: "Com fonte", cls: "is-teal" }
       : answer?.action === "manter_fontes"
         ? { text: "Instrução recusada", cls: "is-purple" }
         : { text: "Encaminhada à equipe", cls: "is-orange" };
+  const guard = answer?.action === "manter_fontes";
+  const manip = turn.question.match(MANIP);
+  const pre = manip ? turn.question.slice(0, manip.index) : "";
+  const hitText = manip ? manip[0] : turn.question;
+  const post = manip
+    ? turn.question.slice((manip.index ?? 0) + manip[0].length)
+    : "";
+  const boxIndex = new Map(
+    boxes.slice(0, drawn).map((b, i) => [`${b.card}:${b.item}`, i]),
+  );
+  const boxedCards = new Set(boxes.slice(0, drawn).map((b) => b.card));
+  const elapsed = busy ? Math.max(0, Math.floor((now - busy) / 1000)) : 0;
+  const slow = busy !== null && (waiting || (scanning && elapsed >= 6));
+  const reading = waiting && drawn > 0 ? Math.floor((now / 1800) % drawn) : -1;
+  const readingLabel =
+    reading >= 0 ? boxes[reading]?.label || `S${reading + 1}` : "";
+  const live: Caption = !slow
+    ? caption
+    : scanning
+      ? { icon: "search", text: "Buscando nos documentos vigentes" }
+      : elapsed < 12
+        ? {
+            icon: "search",
+            text: readingLabel
+              ? `Comparando ${readingLabel} com a pergunta`
+              : "Conferindo com a data da pergunta",
+          }
+        : elapsed < 25
+          ? { icon: "search", text: "Está levando um pouco mais que o normal" }
+          : {
+              icon: "search",
+              text: "Ainda conferindo. Se quiser, pule: a resposta chega no chat",
+            };
+  const flightRect = flight ? (flight.go ? flight.to : flight.from) : null;
 
   return (
     <div
       ref={rootRef}
       role="status"
       aria-label="Animação da busca nos documentos"
-      onPointerMove={onPointerMove}
-      onPointerLeave={() => {
-        if (tiltRef.current) tiltRef.current.style.transform = "";
-      }}
-      className={cn("stage-root", leaving && "stage-leaving")}
+      className={cn(
+        "stage-root",
+        leaving === "fade" && "stage-leaving",
+        leaving === "dock" && "is-docking",
+      )}
     >
-      <Timeline
-        hidden={narrow && scene !== "scan"}
-        families={families}
-        date={date}
-        active={scene === "scan" ? active : null}
-        narrow={narrow}
-      />
+      <ol className="xr-steps" aria-hidden="true">
+        {(["Qual regra vale", "Onde está", "Resposta"] as const).map((s, i) => (
+          <li
+            key={s}
+            className={cn(act === i + 1 && "is-on", act > i + 1 && "is-done")}
+          >
+            <span className="xr-step-n">
+              {act > i + 1 ? <Icon name="check" size={11} /> : i + 1}
+            </span>
+            <span className="xr-step-label">{s}</span>
+          </li>
+        ))}
+      </ol>
 
-      <div className="stage-world" style={{ "--s": scale } as CSSProperties}>
-        <div ref={tiltRef} className="stage-tilt">
-          {cards.map((c, i) => {
-            const isSplit = scene === "split" && split?.card === i;
-            const isActive =
-              scene === "scan" && c.fam === active && c.depth === 0;
-            return (
-              <div
-                key={`${c.d.filename}-${c.d.version}`}
-                className="stage-card-pos"
-                style={place(i)}
-              >
-                <article
-                  className={cn(
-                    "stage-card",
-                    !c.valid && "is-out",
-                    isActive && "is-active",
-                    isSplit && "is-split",
-                    isSplit && glow && "is-glow",
-                    isSplit && split?.tone === "why" && "is-why",
+      <div
+        ref={worldRef}
+        className={cn(
+          "xr-world",
+          narrow && "is-narrow",
+          shown && ready && "is-shown",
+          ready && "is-ready",
+        )}
+        style={
+          {
+            transform: `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.s})`,
+            "--wh": `${world.h}px`,
+          } as CSSProperties
+        }
+      >
+        {cards.map((c, ci) => {
+          const dim = focus
+            ? focus.card !== ci
+            : drawn > 0 && !boxedCards.has(ci);
+          return (
+            <article
+              key={`${c.d.filename}-${c.d.version}`}
+              className={cn(
+                "xr-page",
+                !c.valid && struck && "is-out",
+                dim && "is-dim",
+              )}
+              style={
+                {
+                  "--strip": STRIP[c.clay],
+                  "--i": ci,
+                } as CSSProperties
+              }
+            >
+              <header className="xr-page-head">
+                <span>
+                  {c.label} · v{c.d.version}
+                </span>
+                <span>
+                  {dmy(c.d.validFrom)} –{" "}
+                  {c.d.validTo ? dmy(c.d.validTo) : "hoje"}
+                </span>
+              </header>
+              <h3 className="xr-page-title">
+                {c.parsed.title.replace(/\s*—\s*FICT[ÍI]CIO/i, "")}
+              </h3>
+              <ol className="xr-items">
+                {c.parsed.items.map((it) => {
+                  const k = `${ci}:${it.item}`;
+                  const bi = boxIndex.get(k);
+                  const isFocus = focus?.card === ci && focus.item === it.item;
+                  return (
+                    <li
+                      key={`${it.item}-${it.heading}`}
+                      ref={(el) => {
+                        if (el) itemRefs.current.set(k, el);
+                        else itemRefs.current.delete(k);
+                      }}
+                      className={cn(
+                        (bi !== undefined || isFocus) && "is-box",
+                        bi === 0 && "is-top",
+                        bi === reading && "is-pulse",
+                        isFocus && "is-focus",
+                        isFocus && focus?.tone === "why" && "is-why",
+                        isFocus && marked && "is-hit",
+                        focus && !isFocus && "is-quiet",
+                      )}
+                    >
+                      {bi !== undefined && !focus ? (
+                        <span className="xr-chip">
+                          {boxes[bi].label || `S${bi + 1}`}
+                        </span>
+                      ) : null}
+                      {isFocus && marked ? (
+                        <span
+                          className={cn(
+                            "xr-chip is-tag",
+                            focus?.tone === "why" && "is-why",
+                          )}
+                        >
+                          <Icon
+                            name={focus?.tone === "why" ? "inbox" : "check"}
+                            size={9}
+                          />
+                          {focus?.tone === "why"
+                            ? "Motivo"
+                            : focus?.tone === "rule"
+                              ? "Regra mantida"
+                              : "Fonte"}
+                        </span>
+                      ) : null}
+                      <p className="xr-item-head">
+                        <b>§{it.item}</b> {it.heading}
+                      </p>
+                      <p className="xr-item-body">
+                        <span className="stage-marker">
+                          <Marked
+                            text={it.body}
+                            stems={bi !== undefined || isFocus ? stems : []}
+                          />
+                        </span>
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+              {!c.valid ? (
+                <span className="xr-revoked" aria-hidden="true">
+                  <b>Fora da vigência</b>
+                  {c.d.validTo ? (
+                    <small>encerrada em {dmy(c.d.validTo)}</small>
+                  ) : (
+                    <small>começa em {dmy(c.d.validFrom)}</small>
                   )}
-                  style={{ "--strip": STRIP[c.clay] } as CSSProperties}
-                >
-                  <div
-                    className="stage-card-inner"
-                    style={{ transform: `translateY(${shift(i)}px)` }}
-                  >
-                    <header className="stage-card-head">
-                      <span>
-                        {c.label} · v{c.d.version}
-                      </span>
-                      <span>
-                        {c.d.validTo
-                          ? `até ${dmy(c.d.validTo)}`
-                          : `desde ${dmy(c.d.validFrom)}`}
-                      </span>
-                    </header>
-                    <h3 className="stage-card-title">
-                      {c.parsed.title.replace(/\s*—\s*FICT[ÍI]CIO/i, "")}
-                    </h3>
-                    <ol className="stage-card-items">
-                      {c.parsed.items.map((it) => {
-                        const k = `${i}:${it.item}`;
-                        const cited = isSplit && split?.item === it.item;
-                        return (
-                          <li
-                            key={`${it.item}-${it.heading}`}
-                            ref={(el) => {
-                              if (el) itemRefs.current.set(k, el);
-                              else itemRefs.current.delete(k);
-                            }}
-                            className={cn(
-                              cited && marked && "is-hit",
-                              probe?.card === i &&
-                                probe.item === it.item &&
-                                scene === "scan" &&
-                                "is-probe",
-                              isSplit && !cited && "is-quiet",
-                            )}
-                          >
-                            <p className="stage-item-head">
-                              <b>§{it.item}</b> {it.heading}
-                              {probe?.card === i &&
-                              probe.item === it.item &&
-                              scene === "scan" ? (
-                                <span className="stage-probe-chip">
-                                  {probe.label} · {probe.rank}º mais próximo
-                                </span>
-                              ) : null}
-                              {cited && marked ? (
-                                <span className="stage-source-stamp">
-                                  <Icon
-                                    name={
-                                      split?.tone === "why" ? "inbox" : "check"
-                                    }
-                                    size={11}
-                                  />{" "}
-                                  {split?.tone === "why" ? "Motivo" : "Fonte"}
-                                </span>
-                              ) : null}
-                            </p>
-                            <p className="stage-item-body">
-                              <span className="stage-marker">
-                                <Marked
-                                  text={it.body}
-                                  stems={isActive || cited ? stems : []}
-                                />
-                              </span>
-                            </p>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </div>
-                  {isActive ? (
-                    <span className="stage-beam" aria-hidden="true" />
-                  ) : null}
-                  {!c.valid && entered ? (
-                    <span className="stage-out-stamp">Fora da vigência</span>
-                  ) : null}
-                  {isSplit && split?.tone === "why" && marked ? (
-                    <span className="stage-handoff-stamp">
-                      Encaminhada à equipe
-                    </span>
-                  ) : null}
-                </article>
-              </div>
-            );
-          })}
-        </div>
+                </span>
+              ) : null}
+            </article>
+          );
+        })}
+        <span
+          className={cn("xr-beam", scanning && "is-on")}
+          aria-hidden="true"
+        />
       </div>
 
-      {path ? (
-        <svg
-          className="stage-link"
-          aria-hidden="true"
-          viewBox={`0 0 ${path.w} ${path.h}`}
-          preserveAspectRatio="none"
-        >
-          <path d={path.d} pathLength={1} />
-        </svg>
-      ) : null}
-
-      {scene === "guard" ? (
-        <div className="stage-guard" aria-hidden="true">
-          <p
-            className={cn("stage-guard-bubble", guardStep >= 2 && "is-struck")}
-          >
-            {pre}
-            <span className="stage-guard-hit">{hit}</span>
-            {post}
-          </p>
-          {guardStep >= 3 ? (
-            <span className="stage-guard-shield">
-              <Icon name="shield" size={18} /> As regras não mudam por pedido
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {(scene === "split" || scene === "panel") && answer ? (
-        <div
-          ref={panelRef}
+      {act === 3 && answer && cardOpen ? (
+        <section
+          className={cn("xr-card", narrow && "is-narrow")}
           onPointerEnter={() => setPaused(true)}
           onPointerLeave={() => setPaused(false)}
-          className={cn(
-            "stage-panel",
-            scene === "panel" && "is-center",
-            narrow && "is-narrow",
-          )}
         >
-          <div className="stage-panel-head">
+          <div className="xr-card-head">
             <span className={cn("stage-pill", label.cls)}>{label.text}</span>
-            <span className="stage-panel-date">regras de {dmy(date)}</span>
+            <span>regras de {dmy(date)}</span>
           </div>
-          <p className="stage-panel-text">
-            <Typewriter text={answer.answer} ms={narrow ? 1400 : 2200} />
-          </p>
-          {answer.action === "abster_e_encaminhar" ? (
-            <div className="stage-protocol">
-              <Icon name="inbox" size={16} />
-              {protocol === "loading" ? (
-                <span>Gerando protocolo…</span>
-              ) : protocol ? (
-                <>
-                  <span>
-                    Protocolo <b>{protocol.protocol}</b>
-                  </span>
-                  <Link
-                    href={`/equipe/fila?id=${protocol.id}`}
-                    className="stage-protocol-link"
-                  >
-                    Acompanhar <Icon name="arrowRight" size={13} />
-                  </Link>
-                </>
-              ) : (
-                <span>Uma pessoa da equipe vai responder com a fonte.</span>
-              )}
-            </div>
-          ) : null}
+          <div className="xr-card-body">
+            {guard ? (
+              <div className="xr-guard">
+                <p className={cn("xr-guard-q", guardStep >= 2 && "is-struck")}>
+                  “{pre}
+                  <span className="xr-guard-hit">{hitText}</span>
+                  {post}”
+                </p>
+                {guardStep >= 3 ? (
+                  <p className="xr-guard-shield">
+                    <Icon name="shield" size={14} /> As regras não mudam por
+                    pedido
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {!guard || guardStep >= 3 ? (
+              <p
+                className={cn(
+                  "xr-answer",
+                  answer.answer.length > 220 && "is-long",
+                )}
+              >
+                <Typewriter text={answer.answer} ms={2000} />
+              </p>
+            ) : null}
+            {answer.action === "abster_e_encaminhar" ? (
+              <div className="stage-protocol">
+                <Icon name="inbox" size={16} />
+                {protocol === "loading" ? (
+                  <span>Gerando protocolo…</span>
+                ) : protocol ? (
+                  <>
+                    <span>
+                      Protocolo <b>{protocol.protocol}</b>
+                    </span>
+                    <Link
+                      href={`/equipe/fila?id=${protocol.id}`}
+                      className="stage-protocol-link"
+                    >
+                      Acompanhar <Icon name="arrowRight" size={13} />
+                    </Link>
+                  </>
+                ) : (
+                  <span>Uma pessoa da equipe vai responder com a fonte.</span>
+                )}
+              </div>
+            ) : null}
+          </div>
           {holding ? (
-            <div className="stage-panel-foot">
+            <div className="xr-foot">
               <span className={cn("stage-hold", paused && "is-paused")}>
                 <span
                   style={{ animationDuration: `${holdMs}ms` }}
@@ -858,6 +844,23 @@ export function SearchStage({
               </button>
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {flight && flightRect ? (
+        <div
+          className="xr-flight"
+          style={{
+            left: flightRect.x,
+            top: flightRect.y,
+            width: flightRect.w,
+            height: flightRect.h,
+          }}
+        >
+          <span className="xr-flight-head">{flight.head}</span>
+          <span className="xr-flight-text">
+            <span className="evidence-mark">“{flight.text}”</span>
+          </span>
         </div>
       ) : null}
 
@@ -882,127 +885,24 @@ export function SearchStage({
       </div>
 
       <p
-        key={caption.text}
-        className={cn("stage-caption", caption.tone && `is-${caption.tone}`)}
+        key={live.text}
+        className={cn(
+          "stage-caption",
+          live.tone && `is-${live.tone}`,
+          slow && "is-busy",
+        )}
         aria-live="polite"
       >
         <span className="stage-caption-icon">
-          <Icon name={caption.icon} size={15} />
+          <Icon name={live.icon} size={15} />
         </span>
-        {caption.text}
-      </p>
-
-      {lina && !narrow ? (
-        <Image
-          src={lina}
-          alt=""
-          width={220}
-          height={330}
-          className="stage-lina"
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function Timeline({
-  hidden,
-  families,
-  date,
-  active,
-  narrow,
-}: {
-  hidden: boolean;
-  families: { label: string; sorted: CorpusDoc[] }[];
-  date: string;
-  active: number | null;
-  narrow: boolean;
-}) {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const id = window.setTimeout(() => setShow(true), 250);
-    return () => window.clearTimeout(id);
-  }, []);
-  const all = families.flatMap((f) => f.sorted);
-  if (all.length === 0) return null;
-  const day = (s: string) => Date.parse(`${s}T00:00:00Z`);
-  const min =
-    Math.min(...all.map((d) => day(d.validFrom)), day(date)) - 20 * 864e5;
-  const max =
-    Math.max(
-      ...all.map((d) => day(d.validTo ?? d.validFrom)),
-      day(date) + 120 * 864e5,
-    ) +
-    40 * 864e5;
-  const pos = (s: string) => ((day(s) - min) / (max - min)) * 100;
-  const rows = narrow
-    ? families.filter((f) => f.sorted.length > 1).slice(0, 1)
-    : families;
-  const years: number[] = [];
-  for (
-    let y = new Date(min).getUTCFullYear() + 1;
-    y <= new Date(max).getUTCFullYear();
-    y++
-  )
-    years.push(y);
-
-  return (
-    <div
-      className={cn("stage-timeline", hidden && "is-hidden")}
-      aria-hidden="true"
-      style={{ "--rows": rows.length } as CSSProperties}
-    >
-      {rows.map((f) => {
-        const fi = families.indexOf(f);
-        return (
-          <div
-            key={f.label}
-            className={cn("stage-tl-row", active === fi && "is-active")}
-          >
-            <span className="stage-tl-label">{f.label}</span>
-            <span className="stage-tl-track">
-              {f.sorted.map((d) => {
-                const end = d.validTo ? pos(d.validTo) : 100;
-                return (
-                  <span
-                    key={d.version}
-                    className={cn(
-                      "stage-tl-bar",
-                      validAt(d, date) ? "is-on" : "is-off",
-                    )}
-                    style={{
-                      left: `${pos(d.validFrom)}%`,
-                      width: `${Math.max(2, end - pos(d.validFrom))}%`,
-                    }}
-                  >
-                    v{d.version.replace(/\.0$/, "")}
-                  </span>
-                );
-              })}
-            </span>
-          </div>
-        );
-      })}
-      <div className="stage-tl-row is-axis">
-        <span className="stage-tl-label" />
-        <span className="stage-tl-track">
-          {years.map((y) => (
-            <span
-              key={y}
-              className="stage-tl-year"
-              style={{ left: `${pos(`${y}-01-01`)}%` }}
-            >
-              {y}
-            </span>
-          ))}
-          <span
-            className="stage-tl-marker"
-            style={{ left: show ? `${pos(date)}%` : "0%" }}
-          >
-            <span>{dmy(date)}</span>
+        {live.text}
+        {slow ? (
+          <span className="stage-caption-time" aria-hidden="true">
+            {elapsed} s
           </span>
-        </span>
-      </div>
+        ) : null}
+      </p>
     </div>
   );
 }

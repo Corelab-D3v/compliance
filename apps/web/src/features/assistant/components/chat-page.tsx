@@ -55,8 +55,9 @@ export function ChatPage() {
     (t: Turn) => docs.length > 0 && setStage({ id: t.id, replay: true }),
     [docs.length],
   );
-  const closeStage = useCallback(() => {
+  const closeStage = useCallback((docked?: boolean) => {
     setStage(null);
+    if (docked) return;
     requestAnimationFrame(() =>
       endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }),
     );
@@ -184,6 +185,7 @@ export function ChatPage() {
               turn={stageTurn}
               docs={docs}
               replay={stage.replay}
+              dock
               onDone={closeStage}
             />
           ) : null}

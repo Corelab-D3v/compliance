@@ -10,6 +10,7 @@ import { docKind } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
 import { morph } from "../lib/morph";
 import type { AnswerAction, Source, Turn } from "../types";
+import { ListenButton } from "./listen-button";
 
 const ACAO: Record<AnswerAction, { tone: PillTone; label: string }> = {
   responder: { tone: "green", label: "Com fonte" },
@@ -233,6 +234,9 @@ function Resposta({
                   )}
                 />
               </button>
+            ) : null}
+            {a.interactionId ? (
+              <ListenButton interactionId={a.interactionId} />
             ) : null}
             {onReplay ? (
               <button

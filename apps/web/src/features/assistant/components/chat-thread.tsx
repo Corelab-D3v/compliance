@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
@@ -61,28 +61,55 @@ export function LinaBubble({
   );
 }
 
+const ESPERA = [
+  { from: 0, text: "" },
+  { from: 4, text: "Procurando nos documentos vigentes" },
+  { from: 12, text: "Está levando um pouco mais que o normal" },
+  { from: 25, text: "Ainda conferindo os trechos, já quase lá" },
+];
+
 function Typing() {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const id = window.setInterval(
+      () => setSecs(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, []);
+  const text = ESPERA.findLast((e) => secs >= e.from)?.text ?? "";
   return (
     <span
-      className="flex items-center gap-1 py-1"
+      className="flex items-center gap-2.5 py-1"
       role="status"
       aria-label="A Lina está procurando nos documentos"
     >
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="size-2 rounded-full bg-ink-faint"
-          style={{ animation: `typing 1s ease-in-out ${i * 160}ms infinite` }}
-        />
-      ))}
+      <span className="flex items-center gap-1">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="size-2 rounded-full bg-ink-faint"
+            style={{ animation: `typing 1s ease-in-out ${i * 160}ms infinite` }}
+          />
+        ))}
+      </span>
+      {text ? (
+        <span key={text} className="animate-rise text-[13px] text-ink-soft">
+          {text}
+          <span className="ml-2 text-ink-faint tabular-nums">{secs} s</span>
+        </span>
+      ) : null}
     </span>
   );
 }
 
 function Sources({
+  id,
   sources,
   onCite,
 }: {
+  id: string;
   sources: Source[];
   onCite: (s: Source) => void;
 }) {
@@ -92,6 +119,7 @@ function Sources({
         <button
           type="button"
           onClick={() => onCite(sources[0])}
+          data-evidence={id}
           className="mb-3 block w-full rounded-[10px] border-orange border-l-[3px] bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-3"
         >
           <span className="block text-[11.5px] text-ink-soft">
@@ -218,7 +246,7 @@ function Resposta({
           </div>
         </div>
         {open && a.sources.length > 0 ? (
-          <Sources sources={a.sources} onCite={onCite} />
+          <Sources id={turn.id} sources={a.sources} onCite={onCite} />
         ) : null}
       </div>
     </div>

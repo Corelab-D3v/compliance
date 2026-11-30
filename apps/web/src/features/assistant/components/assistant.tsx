@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAsk } from "../hooks/use-ask";
 import { AnswerCard } from "./answer-card";
+import { TryExamples } from "./try-examples";
 
 // Nova conversa = remontar o formulário com outra key: o useActionState volta ao estado inicial.
 export function Assistant() {
@@ -87,6 +88,9 @@ function AskForm({ onNewConversation }: { onNewConversation: () => void }) {
           </div>
         </form>
       </Card>
+      {state.status === "idle" ? (
+        <TryExamples action={formAction} disabled={isPending} />
+      ) : null}
       {state.status === "success" ? (
         <AnswerCard question={state.input.question} answer={state.data} />
       ) : null}

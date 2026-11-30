@@ -1,5 +1,6 @@
 import fp from "fastify-plugin";
 import type { SecurityEventType } from "@/infra/db/schema/index.js";
+import { clientIp } from "@/infra/plugins/internal-key.js";
 import type { SecurityEventInput } from "@/modules/incidents/interfaces/security-events.repository.interface.js";
 
 const BY_STATUS: Record<number, SecurityEventType> = {
@@ -31,7 +32,8 @@ export default fp(
 					: undefined);
 			if (!type) return;
 			// Coluna ip tem 45 caracteres (IPv6 máximo): maior que isso é X-Forwarded-For lixo e o INSERT falharia
-			if (request.ip.length > 45) {
+			const ip = clientIp(request);
+			if (ip.length > 45) {
 				request.log.debug(
 					{ type },
 					"evento de segurança com IP inválido ignorado",
@@ -39,7 +41,7 @@ export default fp(
 				return;
 			}
 			const event = {
-				ip: request.ip,
+				ip,
 				type,
 				method: request.method.slice(0, 10),
 				path: path.slice(0, 200),

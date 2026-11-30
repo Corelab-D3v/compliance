@@ -22,8 +22,13 @@ export interface IAttachmentsService {
 	uploadToConversation(
 		input: UploadAttachmentInput & { conversationId: string },
 	): Promise<AttachmentRow>;
-	list(handoffId: string): Promise<AttachmentRow[]>;
-	downloadUrl(id: string): Promise<string>;
+	/** `visitorFiles`: inclui os arquivos do visitante da conversa (só com a chave interna). */
+	list(
+		handoffId: string,
+		opts: { visitorFiles: boolean },
+	): Promise<AttachmentRow[]>;
+	/** Arquivo de visitante sem `visitorFiles` é 404. */
+	downloadUrl(id: string, opts: { visitorFiles: boolean }): Promise<string>;
 	endConversation(conversationId: string): Promise<EndConversationResult>;
 	/** Apaga o que já pode sair dessa conversa (encerrada ou inativa, sem encaminhamento aberto). Nunca lança. */
 	purgeConversation(conversationId: string): Promise<void>;

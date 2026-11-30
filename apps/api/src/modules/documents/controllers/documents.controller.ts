@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "@/core/errors/index.js";
+import { clientIp } from "@/infra/plugins/internal-key.js";
 import type { IDocumentsService } from "@/modules/documents/interfaces/documents.service.interface.js";
 import type {
 	DocumentParams,
@@ -25,7 +26,7 @@ export class DocumentsController {
 		const { document, created } = await this.service.upload({
 			filename: file.filename,
 			buffer,
-			ip: request.ip ?? null,
+			ip: clientIp(request),
 		});
 		return reply.status(created ? 201 : 200).send(document);
 	};

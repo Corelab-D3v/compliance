@@ -8,6 +8,7 @@ import {
 	serializerCompiler,
 	validatorCompiler,
 } from "fastify-type-provider-zod";
+import { clientIp } from "@/infra/plugins/internal-key.js";
 import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
@@ -49,6 +50,8 @@ async function bootstrap() {
 	await fastify.register(rateLimit, {
 		max: env.RATE_LIMIT_MAX,
 		timeWindow: env.RATE_LIMIT_WINDOW,
+		// Pelo site todos chegam do servidor do Next: conta pelo IP do visitante que ele repassa com a chave
+		keyGenerator: clientIp,
 	});
 	setNotFoundWithRateLimit(fastify);
 

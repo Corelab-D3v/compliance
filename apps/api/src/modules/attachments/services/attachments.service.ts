@@ -139,19 +139,21 @@ export class AttachmentsService implements IAttachmentsService {
 		}
 	}
 
-	async list(handoffId: string) {
+	async list(handoffId: string, { visitorFiles }: { visitorFiles: boolean }) {
 		const handoff = await this.requireHandoff(handoffId);
-		// Quem atende vê também o que o visitante enviou na conversa
+		// Com a chave interna (servidor do site), quem atende vê também o que o visitante enviou
 		return this.repo.findByHandoff(
 			handoffId,
-			handoff.interaction.conversationId,
+			visitorFiles ? handoff.interaction.conversationId : null,
 		);
 	}
 
-	async downloadUrl(id: string) {
+	async downloadUrl(id: string, { visitorFiles }: { visitorFiles: boolean }) {
 		const storage = this.requireStorage();
 		const row = await this.repo.findById(id);
-		if (!row) throw new NotFoundError("Attachment", id);
+		// Arquivo de visitante sem a chave: 404, como se não existisse (401 confirmaria o id)
+		if (!row || (row.conversationId && !visitorFiles))
+			throw new NotFoundError("Attachment", id);
 		return storage.signedUrl(row.r2Key, row.filename);
 	}
 

@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "@/core/errors/index.js";
+import { clientIp, hasInternalKey } from "@/infra/plugins/internal-key.js";
 import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import type { AttachmentParams } from "@/modules/attachments/schemas/index.js";
 
@@ -22,7 +23,7 @@ export class AttachmentsController {
 		return {
 			filename: file.filename,
 			buffer: await file.toBuffer(),
-			ip: request.ip ?? null,
+			ip: clientIp(request),
 		};
 	}
 
@@ -56,10 +57,21 @@ export class AttachmentsController {
 	list = async (
 		request: FastifyRequest<{ Params: AttachmentParams }>,
 		reply: FastifyReply,
-	) => reply.send({ data: await this.service.list(request.params.id) });
+	) =>
+		reply.send({
+			data: await this.service.list(request.params.id, {
+				visitorFiles: hasInternalKey(request),
+			}),
+		});
 
 	download = async (
 		request: FastifyRequest<{ Params: AttachmentParams }>,
 		reply: FastifyReply,
-	) => reply.redirect(await this.service.downloadUrl(request.params.id), 302);
+	) =>
+		reply.redirect(
+			await this.service.downloadUrl(request.params.id, {
+				visitorFiles: hasInternalKey(request),
+			}),
+			302,
+		);
 }

@@ -88,6 +88,28 @@ describe("security-events plugin", () => {
 		]);
 	});
 
+	it("upload_rejected leva o x-client-ip só quando vem com a chave interna", async () => {
+		const url = "/conversation/0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11/attachment";
+		await fastify.inject({
+			method: "POST",
+			url,
+			headers: { "x-client-ip": "200.9.9.9" },
+		});
+		await fastify.inject({
+			method: "POST",
+			url,
+			headers: {
+				"x-client-ip": "200.1.2.3",
+				"x-internal-key": "test-internal-key-0123456789abcdef",
+			},
+		});
+		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+		expect(record.mock.calls.map(([e]) => e.ip)).toEqual([
+			"127.0.0.1",
+			"200.1.2.3",
+		]);
+	});
+
 	it("IP com mais de 45 caracteres não é gravado; com 45 é", async () => {
 		await fastify.inject({ url: "/nao-existe", remoteAddress: "a".repeat(46) });
 		await fastify.inject({ url: "/nao-existe", remoteAddress: "b".repeat(45) });

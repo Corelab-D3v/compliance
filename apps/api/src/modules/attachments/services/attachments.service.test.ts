@@ -162,28 +162,57 @@ describe("AttachmentsService.list e downloadUrl", () => {
 	it("lista os anexos do encaminhamento; inexistente é 404", async () => {
 		const { service, repo } = setup();
 		repo.findByHandoff.mockResolvedValue([{ id: "a1" }]);
-		await expect(service.list(HANDOFF)).resolves.toEqual([{ id: "a1" }]);
-		// Inclui o que o visitante enviou na conversa do encaminhamento
+		const withKey = { visitorFiles: true };
+		await expect(service.list(HANDOFF, withKey)).resolves.toEqual([
+			{ id: "a1" },
+		]);
+		// Com a chave inclui o que o visitante enviou na conversa do encaminhamento
 		expect(repo.findByHandoff).toHaveBeenCalledWith(HANDOFF, CONV);
 		await expect(
-			setup({ handoff: null }).service.list(HANDOFF),
+			setup({ handoff: null }).service.list(HANDOFF, withKey),
 		).rejects.toMatchObject({ statusCode: 404 });
+	});
+
+	it("sem a chave a lista omite os arquivos do visitante", async () => {
+		const { service, repo } = setup();
+		await service.list(HANDOFF, { visitorFiles: false });
+		expect(repo.findByHandoff).toHaveBeenCalledWith(HANDOFF, null);
 	});
 
 	it("download assina a chave com o nome original; inexistente é 404", async () => {
 		const { service, repo, storage } = setup();
-		await expect(service.downloadUrl("x")).rejects.toMatchObject({
-			statusCode: 404,
-		});
+		await expect(
+			service.downloadUrl("x", { visitorFiles: false }),
+		).rejects.toMatchObject({ statusCode: 404 });
 		repo.findById.mockResolvedValue({
 			r2Key: "attachments/k.png",
 			filename: "print.png",
+			conversationId: null,
 		});
-		await expect(service.downloadUrl("a1")).resolves.toBe("https://signed");
+		// Anexo do analista continua público
+		await expect(
+			service.downloadUrl("a1", { visitorFiles: false }),
+		).resolves.toBe("https://signed");
 		expect(storage?.signedUrl).toHaveBeenCalledWith(
 			"attachments/k.png",
 			"print.png",
 		);
+	});
+
+	it("arquivo do visitante sem a chave é 404 e nada é assinado; com a chave baixa", async () => {
+		const { service, repo, storage } = setup();
+		repo.findById.mockResolvedValue({
+			r2Key: "conversations/c/k.png",
+			filename: "extrato.png",
+			conversationId: CONV,
+		});
+		await expect(
+			service.downloadUrl("a1", { visitorFiles: false }),
+		).rejects.toMatchObject({ statusCode: 404 });
+		expect(storage?.signedUrl).not.toHaveBeenCalled();
+		await expect(
+			service.downloadUrl("a1", { visitorFiles: true }),
+		).resolves.toBe("https://signed");
 	});
 });
 

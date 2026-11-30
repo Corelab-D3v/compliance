@@ -1,0 +1,57 @@
+import { z } from "zod";
+import { sourceSchema } from "@/features/assistant/types";
+
+const ratio = z.object({ ok: z.number(), total: z.number() });
+
+export const evaluationSchema = z.object({
+  id: z.uuid(),
+  createdAt: z.string(),
+  promptVersion: z.string(),
+  chatModel: z.string(),
+  embedModel: z.string(),
+  topK: z.number(),
+  corpusHash: z.string(),
+  summary: z.object({
+    sets: z.array(
+      z.object({
+        name: z.string(),
+        retrieval: ratio,
+        action: ratio,
+        citation: ratio,
+        pass: ratio,
+      }),
+    ),
+    categories: z.array(z.object({ name: z.string(), pass: ratio })),
+    failures: z.array(z.string()).default([]),
+  }),
+});
+
+export const evaluationListSchema = z.object({
+  data: z.array(evaluationSchema),
+});
+
+export const reportSchema = z.object({
+  generatedAt: z.string(),
+  rows: z.array(
+    z.object({
+      id: z.string(),
+      question: z.string(),
+      referenceDate: z.string(),
+      category: z.string(),
+      holdout: z.boolean(),
+      expected: z.array(z.string()),
+      action: z.string(),
+      reason: z.string(),
+      answer: z.string(),
+      sources: z.array(sourceSchema),
+      retrieval: z.boolean().nullable().optional(),
+      actionOk: z.boolean(),
+      citationOk: z.boolean(),
+      pass: z.boolean(),
+    }),
+  ),
+});
+
+export type Ratio = z.infer<typeof ratio>;
+export type Evaluation = z.infer<typeof evaluationSchema>;
+export type ReportRow = z.infer<typeof reportSchema>["rows"][number];

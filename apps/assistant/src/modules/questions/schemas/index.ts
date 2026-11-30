@@ -31,6 +31,8 @@ export const AnswerSchema = z.object({
 export const AskResponseSchema = AnswerSchema.extend({
 	/** O recebido ou um novo: o front manda de volta na próxima pergunta. */
 	conversationId: z.uuid(),
+	/** Id com que a resposta é gravada na API (GET /interaction/:id): o web lê em voz alta por ele. */
+	interactionId: z.uuid(),
 	/** Pergunta completa usada na busca e na resposta, quando a de continuação foi reescrita. */
 	rewrittenQuestion: z.string().nullable(),
 });

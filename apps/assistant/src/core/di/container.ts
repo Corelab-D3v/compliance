@@ -2,7 +2,7 @@ import path from "node:path";
 import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
-import { nvidiaChat, nvidiaEmbedder } from "@/infra/ai/nvidia.js";
+import { nvidiaChat, nvidiaEmbedder, nvidiaSpeech } from "@/infra/ai/nvidia.js";
 import {
 	apiConversationContext,
 	noopConversationContext,
@@ -19,6 +19,7 @@ import { CorpusController } from "@/modules/questions/controllers/corpus.control
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { ChunksRepository } from "@/modules/questions/repositories/chunks.repository.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
+import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 
 export const container = createContainer({
 	injectionMode: InjectionMode.PROXY,
@@ -42,6 +43,11 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 			ai ? nvidiaEmbedder({ ...ai, model: env.AI_EMBED_MODEL }) : null,
 		),
 		chat: asValue(ai ? nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL }) : null),
+		speech: asValue(
+			ai
+				? nvidiaSpeech({ ...ai, url: env.AI_TTS_URL, voice: env.AI_TTS_VOICE })
+				: null,
+		),
 		topK: asValue(env.RETRIEVAL_TOP_K),
 		collectionBase: asValue(env.QDRANT_COLLECTION),
 		// Corpus oficial: da API (com a vigência gravada lá) ou, sem ela, os arquivos do repositório
@@ -82,6 +88,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		// Controllers
 		questionsController: asClass(QuestionsController).singleton(),
 		corpusController: asClass(CorpusController).singleton(),
+		speechController: asClass(SpeechController).singleton(),
 		incidentSummariesController: asClass(
 			IncidentSummariesController,
 		).singleton(),

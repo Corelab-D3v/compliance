@@ -12,12 +12,22 @@ const envSchema = z.object({
 	AI_CHAT_MODEL: z.string().default("nvidia/nemotron-3-ultra-550b-a55b"),
 	AI_EMBED_MODEL: z.string().default("nvidia/nemotron-3.5-embed-1b"),
 	AI_TIMEOUT_S: z.coerce.number().int().default(60),
+	// Voz da Lina (Magpie TTS hospedado). Endpoint completo da função NVCF, porque a NVIDIA troca a função.
+	AI_TTS_URL: z
+		.url()
+		.default(
+			"https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com/v1/audio/synthesize",
+		),
+	// Não use a Louise: engole números ("20", "7.2")
+	AI_TTS_VOICE: z.string().default("Magpie-Multilingual.PT-BR.Isabela"),
 	QDRANT_URL: z.url().default("http://localhost:6333"),
 	QDRANT_API_KEY: z.string().optional(),
 	QDRANT_COLLECTION: z.string().default("corpus"),
 	RETRIEVAL_TOP_K: z.coerce.number().int().min(1).default(4),
 	// Cada pergunta gasta cota da NVIDIA: limite por IP só nesta rota
 	ASK_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
+	// Cada leitura em voz alta também gasta cota: limite próprio por IP
+	SPEECH_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
 	RATE_LIMIT_MAX: z.coerce.number().int().default(100),
 	// Chave compartilhada com o site e a API: valida x-client-ip e assina a gravação das interações
 	INTERNAL_API_KEY: z.string().min(32).optional(),

@@ -11,6 +11,7 @@ export default defineConfig({
 			NODE_ENV: "test",
 			NVIDIA_API_KEY: "test-key",
 			ASK_RATE_LIMIT_MAX: "3",
+			SPEECH_RATE_LIMIT_MAX: "2",
 			INTERNAL_API_KEY: "test-internal-key-0123456789abcdef",
 		},
 		exclude: ["**/node_modules/**", "**/dist/**"],

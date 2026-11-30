@@ -31,7 +31,7 @@ Cada app tem seu `biome.json` (a API usa tabs, o web usa 2 espaços); o pre-comm
 
 ```
 app/                 # rotas: a página só compõe componentes das features
-components/ui/       # design system: Button, Textarea, Card, Badge
+components/ui/       # peças compartilhadas: Icon, Pill, charts, LineChart, PageHeader, ilustrações, Lina
 features/<nome>/
   types/             # schemas zod + tipos via z.infer (fonte única dos tipos)
   services/          # chamadas à API (server-only) e server actions
@@ -43,7 +43,7 @@ lib/                 # api-client (fetch + parse zod), env (zod), cn
 - **Tipos vêm do zod.** Nada de `interface` solta para dados da API: defina o schema em `types/` e use `z.infer`. Toda resposta da API passa por `apiFetch(path, schema)`, que valida antes de devolver.
 - **A API só é chamada no servidor** (`services/*.service.ts` com `import "server-only"`, e server actions em `services/*.action.ts`). `API_URL` não tem prefixo `NEXT_PUBLIC_` e não vai para o navegador.
 - **Página fina:** `app/**/page.tsx` não tem lógica; importa o componente da feature.
-- **Design system:** cores e raio são tokens em `app/globals.css` (`bg-surface`, `text-muted`, `bg-primary`, `rounded-ds`…), com modo escuro. Componentes nunca usam cor crua do Tailwind. Componente novo e genérico vai para `components/ui/`; o que só serve a uma feature fica nela.
+- **Design system:** cores são tokens em `app/globals.css` (`bg-surface`, `bg-sidebar`, `text-ink-soft`, `bg-teal`, `bg-orange`, `--pill-*`, `--series-*`…), com modo escuro. Componentes nunca usam cor crua do Tailwind. Componente novo e genérico vai para `components/ui/`; o que só serve a uma feature fica nela.
 - Importe direto do arquivo (`@/components/ui/button`), sem barrel `index.ts` de componentes.
 - Antes de escrever React/Next, siga a skill `.claude/skills/vercel-react-best-practices` e leia a doc do Next instalado em `node_modules/next/dist/docs/` (ver `apps/web/AGENTS.md`).
 

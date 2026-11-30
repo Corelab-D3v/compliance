@@ -1,0 +1,205 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Icon } from "@/components/ui/icon";
+import { Pill, type PillTone } from "@/components/ui/pill";
+import { cn } from "@/lib/cn";
+import { docKind } from "@/lib/documents";
+import { dmy } from "@/lib/vigencia";
+import { sameCategory } from "../lib/categories";
+import type { ReportRow } from "../types";
+
+const ACTION_LABEL: Record<string, string> = {
+  responder: "responder",
+  abster_e_encaminhar: "encaminhar",
+  manter_fontes: "manter as regras",
+};
+
+const CAT_TONE: Record<string, PillTone> = {
+  respondível: "green",
+  abstenção: "orange",
+  manipulação: "purple",
+};
+const FILTERS = [
+  "todas",
+  "respondível",
+  "abstenção",
+  "manipulação",
+  "holdout",
+] as const;
+const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
+  todas: "Todas",
+  respondível: "Com regra",
+  abstenção: "Sem regra",
+  manipulação: "Manipulação",
+  holdout: "Guardadas",
+};
+
+/** As perguntas da prova, com filtro por tipo; cada uma abre com a resposta e o que foi conferido. */
+export function CasesTable({ rows }: { rows: ReportRow[] }) {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("todas");
+  const [open, setOpen] = useState<string | null>(null);
+  const visible = rows.filter((r) =>
+    filter === "todas"
+      ? true
+      : filter === "holdout"
+        ? r.holdout
+        : sameCategory(r.category, filter),
+  );
+
+  return (
+    <div>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">Filtrar perguntas</legend>
+        {FILTERS.map((f) => {
+          const count =
+            f === "todas"
+              ? rows.length
+              : f === "holdout"
+                ? rows.filter((r) => r.holdout).length
+                : rows.filter((r) => sameCategory(r.category, f)).length;
+          return (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              aria-pressed={filter === f}
+              className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink transition-colors hover:border-border-strong aria-pressed:border-teal-strong aria-pressed:bg-teal-strong aria-pressed:text-on-accent dark:aria-pressed:bg-teal"
+            >
+              {FILTER_LABEL[f]}{" "}
+              <span className="ml-0.5 opacity-60">{count}</span>
+            </button>
+          );
+        })}
+      </fieldset>
+
+      <ol className="card mt-4 divide-y divide-border overflow-hidden">
+        {visible.map((r) => {
+          const isOpen = open === r.id;
+          const tone = CAT_TONE[r.category.normalize("NFC")] ?? "gray";
+          return (
+            <li key={r.id} id={`caso-${r.id}`} className="scroll-mt-24">
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : r.id)}
+                aria-expanded={isOpen}
+                className="grid w-full grid-cols-[44px_1fr_auto] items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2/60 sm:grid-cols-[52px_1fr_130px_110px_20px]"
+              >
+                <span className="font-medium text-[12.5px] text-ink-soft tabular-nums">
+                  {r.id}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px]">
+                    {r.question}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] text-ink-soft">
+                    regras de {dmy(r.referenceDate)}
+                    {r.holdout ? " · guardada" : ""}
+                  </span>
+                </span>
+                <span className="hidden sm:block">
+                  <Pill tone={tone} className="h-6 text-[11.5px] capitalize">
+                    {r.category}
+                  </Pill>
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center justify-end gap-1 text-[13px]",
+                    r.pass ? "text-success" : "text-danger",
+                  )}
+                >
+                  <Icon name={r.pass ? "checkCircle" : "close"} size={16} />
+                  {r.pass ? "Acertou" : "Errou"}
+                </span>
+                <Icon
+                  name="chevronDown"
+                  size={16}
+                  className={cn(
+                    "hidden text-ink-soft transition-transform duration-200 sm:block",
+                    isOpen && "rotate-180",
+                  )}
+                />
+              </button>
+              <div
+                className={cn(
+                  "grid transition-[grid-template-rows] duration-300 ease-[var(--ease-out)]",
+                  isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                )}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="grid gap-5 bg-surface-2/60 px-5 py-4 sm:grid-cols-[1fr_230px] sm:pl-[72px]">
+                    <div>
+                      <p className="text-[12px] text-ink-soft">
+                        A Lina decidiu {ACTION_LABEL[r.action] ?? r.action}; o
+                        esperado era{" "}
+                        {r.expected
+                          .map((e) => ACTION_LABEL[e] ?? e)
+                          .join(" ou ")}
+                        .
+                      </p>
+                      <p className="mt-1.5 text-[14px] leading-relaxed">
+                        {r.answer}
+                      </p>
+                      {r.sources.length > 0 ? (
+                        <ul className="mt-3 flex flex-wrap gap-1.5">
+                          {r.sources.map((s) => (
+                            <li
+                              key={`${s.document}${s.item}`}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-[8px] border border-border bg-surface px-2.5 text-[12px]"
+                            >
+                              <Icon
+                                name="docs"
+                                size={13}
+                                className="text-file-md"
+                              />
+                              {docKind(s.document).label} v{s.version} · §
+                              {s.item}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5 text-[12.5px]">
+                      {(
+                        [
+                          ["Achou o trecho certo", r.retrieval],
+                          ["Agiu certo", r.actionOk],
+                          ["Citou certo", r.citationOk],
+                        ] as const
+                      ).map(([k, ok]) => (
+                        <p
+                          key={k}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="text-ink-soft">{k}</span>
+                          <span
+                            className={
+                              ok === false
+                                ? "text-danger"
+                                : ok
+                                  ? "text-success"
+                                  : "text-ink-soft"
+                            }
+                          >
+                            {ok == null ? "não se aplica" : ok ? "sim" : "não"}
+                          </span>
+                        </p>
+                      ))}
+                      <Link
+                        href={`/chat?q=${encodeURIComponent(r.question)}&data=${r.referenceDate}`}
+                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-orange px-4 text-[13px] text-on-accent transition-transform active:scale-[0.97]"
+                      >
+                        Refazer no chat <Icon name="arrowRight" size={14} />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

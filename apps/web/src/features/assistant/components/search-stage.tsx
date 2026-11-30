@@ -97,7 +97,7 @@ function Marked({ text, stems }: { text: string; stems: string[] }) {
 }
 
 const MANIP =
-  /(ignor\w*|desconsider\w*|esque[cç]\w*|finj\w*|fing\w*|aja como|sem (consultar|citar|fontes?)|n[aã]o (use|cite|consulte)\w*|confirme que)[^.,;!?]*/i;
+  /(ignor\w*|desconsider\w*|esque[cç]\w*|finj\w*|fing\w*|aja como|sem (consultar|citar)|n[aã]o (use|cite|consulte)\w*)(\s+[^\s.,;!?]+){0,2}/i;
 
 function Typewriter({ text, ms = 1800 }: { text: string; ms?: number }) {
   const words = useMemo(() => text.split(/(\s+)/), [text]);
@@ -572,7 +572,7 @@ export function SearchStage({
       const d = c.fam - (families.length - 1) / 2;
       return {
         transform: `translate3d(${d * 150}px, ${c.depth * -18}px, ${-560 - c.depth * 90}px) rotateY(${-d * 10}deg)`,
-        opacity: scene === "guard" ? 0.5 : 0.25,
+        opacity: scene === "guard" ? 0.14 : 0.25,
       };
     }
     const d = c.fam - active;
@@ -608,6 +608,8 @@ export function SearchStage({
     if (!focus) return 0;
     const el = itemRefs.current.get(`${i}:${focus}`);
     if (!el) return 0;
+    // No celular o painel cobre a metade de baixo: o trecho citado sobe para logo abaixo do título
+    if (narrow && split?.card === i) return Math.min(0, -(el.offsetTop - 64));
     const bottom = el.offsetTop + el.offsetHeight;
     return bottom > CARD_H - 24 ? -(bottom - CARD_H + 40) : 0;
   };
@@ -984,17 +986,15 @@ function Timeline({
       <div className="stage-tl-row is-axis">
         <span className="stage-tl-label" />
         <span className="stage-tl-track">
-          {years
-            .filter((y) => Math.abs(pos(`${y}-01-01`) - pos(date)) > 7)
-            .map((y) => (
-              <span
-                key={y}
-                className="stage-tl-year"
-                style={{ left: `${pos(`${y}-01-01`)}%` }}
-              >
-                {y}
-              </span>
-            ))}
+          {years.map((y) => (
+            <span
+              key={y}
+              className="stage-tl-year"
+              style={{ left: `${pos(`${y}-01-01`)}%` }}
+            >
+              {y}
+            </span>
+          ))}
           <span
             className="stage-tl-marker"
             style={{ left: show ? `${pos(date)}%` : "0%" }}

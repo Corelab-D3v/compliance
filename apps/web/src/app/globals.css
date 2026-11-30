@@ -446,7 +446,7 @@ body {
   left: 16px;
   width: min(560px, calc(100% - 150px));
   z-index: 5;
-  padding: 8px 14px 6px;
+  padding: 20px 14px 4px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: color-mix(in oklab, var(--surface) 88%, transparent);
@@ -534,7 +534,7 @@ body {
 }
 .stage-tl-marker > span {
   position: absolute;
-  bottom: -15px;
+  top: -15px;
   left: 50%;
   translate: -50% 0;
   padding: 0 6px;
@@ -677,6 +677,9 @@ body {
 .stage-card-items li.is-quiet {
   opacity: 0.4;
 }
+.stage-card-items li.is-quiet .stage-item-body {
+  display: none;
+}
 .stage-item-head {
   font-size: 13px;
   font-weight: 600;
@@ -772,12 +775,11 @@ body {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    transparent,
-    color-mix(in oklab, var(--teal) 14%, transparent) 70%,
-    color-mix(in oklab, var(--teal) 50%, transparent) 96%,
-    transparent
+    transparent 0%,
+    color-mix(in oklab, var(--teal) 10%, transparent) 88%,
+    var(--teal) 97%,
+    transparent 100%
   );
-  mix-blend-mode: multiply;
   animation: stage-beam 1250ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes stage-beam {
@@ -810,8 +812,14 @@ body {
   background: color-mix(in oklab, var(--surface) 72%, transparent);
 }
 .stage-handoff-stamp {
-  top: 86%;
-  rotate: -6deg;
+  top: auto;
+  bottom: 14px;
+  left: auto;
+  right: 14px;
+  translate: none;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  rotate: -4deg;
   border: 2px solid var(--orange);
   color: var(--orange-strong);
   background: color-mix(in oklab, var(--surface) 80%, transparent);
@@ -1022,7 +1030,7 @@ body {
   font-size: 19px;
   line-height: 1.4;
   box-shadow: 0 30px 60px -30px color-mix(in oklab, var(--ink) 60%, transparent);
-  animation: stage-guard-in 600ms var(--ease-out) both;
+  animation: stage-guard-in 600ms var(--ease-out) 380ms both;
 }
 @keyframes stage-guard-in {
   from {

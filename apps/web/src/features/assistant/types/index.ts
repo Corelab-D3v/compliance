@@ -38,6 +38,28 @@ export const answerSchema = z.object({
   rewrittenQuestion: z.string().nullish(),
 });
 
+export const hitSchema = sourceSchema.extend({
+  label: z.string(),
+  score: z.number(),
+});
+
+export const streamEventSchema = z.discriminatedUnion("event", [
+  z.object({
+    event: z.literal("rewrite"),
+    data: z.object({ rewrittenQuestion: z.string() }),
+  }),
+  z.object({
+    event: z.literal("retrieval"),
+    data: z.object({ hits: z.array(hitSchema) }),
+  }),
+  z.object({ event: z.literal("answer"), data: answerSchema }),
+  z.object({
+    event: z.literal("error"),
+    data: z.object({ message: z.string() }),
+  }),
+]);
+
+export type Hit = z.infer<typeof hitSchema>;
 export type AnswerAction = z.infer<typeof answerActionSchema>;
 export type AskInput = z.infer<typeof askInputSchema>;
 export type Source = z.infer<typeof sourceSchema>;
@@ -55,4 +77,58 @@ export type Turn = {
   status: "pending" | "done" | "error";
   answer?: Answer;
   error?: string;
+  rewritten?: string;
+  hits?: Hit[];
 };
+
+export const conversationSummarySchema = z.object({
+  id: z.uuid(),
+  startedAt: z.string(),
+  lastAt: z.string(),
+  turns: z.number().int(),
+  firstQuestion: z.string(),
+  clientIp: z.string().nullable(),
+});
+
+export const conversationListSchema = z.object({
+  data: z.array(conversationSummarySchema),
+  meta: z.object({
+    total: z.number(),
+    page: z.number(),
+    totalPages: z.number(),
+  }),
+});
+
+export const interactionSchema = z.object({
+  id: z.uuid(),
+  question: z.string(),
+  referenceDate: z.string(),
+  action: answerActionSchema,
+  answer: z.string(),
+  sources: z.array(sourceSchema),
+  conversationId: z.uuid().nullable(),
+  rewrittenQuestion: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const conversationSchema = z.object({
+  id: z.uuid(),
+  startedAt: z.string(),
+  lastAt: z.string(),
+  turns: z.array(interactionSchema),
+});
+
+export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
+export type ConversationList = z.infer<typeof conversationListSchema>;
+export type Conversation = z.infer<typeof conversationSchema>;
+
+export const corpusDocSchema = z.object({
+  filename: z.string(),
+  title: z.string(),
+  version: z.string(),
+  validFrom: z.string(),
+  validTo: z.string().nullable(),
+  text: z.string(),
+});
+export const corpusSchema = z.object({ data: z.array(corpusDocSchema) });
+export type CorpusDoc = z.infer<typeof corpusDocSchema>;

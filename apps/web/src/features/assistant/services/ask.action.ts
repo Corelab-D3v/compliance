@@ -2,24 +2,17 @@
 
 import { headers } from "next/headers";
 import { ApiError } from "@/lib/api-client";
-import { type AskState, askInputSchema, conversationIdOf } from "../types";
+import { type AskResult, askInputSchema } from "../types";
 import { askQuestion } from "./assistant.service";
 
-export async function askAction(
-  prev: AskState,
-  formData: FormData,
-): Promise<AskState> {
-  const parsed = askInputSchema.safeParse({
-    question: formData.get("question"),
-    referenceDate: formData.get("referenceDate"),
-    conversationId: formData.get("conversationId"),
-  });
+export async function askLina(input: {
+  question: string;
+  referenceDate?: string;
+  conversationId?: string;
+}): Promise<AskResult> {
+  const parsed = askInputSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      status: "error",
-      message: parsed.error.issues[0].message,
-      conversationId: conversationIdOf(prev),
-    };
+    return { ok: false, message: parsed.error.issues[0].message };
   }
 
   try {
@@ -30,17 +23,21 @@ export async function askAction(
       .at(-1)
       ?.trim();
     const data = await askQuestion(parsed.data, clientIp || undefined);
-    return { status: "success", input: parsed.data, data };
+    return { ok: true, data };
   } catch (error) {
-    const message =
-      error instanceof ApiError
-        ? error.message
-        : "Não foi possível falar com o assistente agora.";
+    if (error instanceof ApiError && error.status === 429) {
+      return {
+        ok: false,
+        message:
+          "Muitas perguntas em sequência. Espere um minuto e tente de novo.",
+      };
+    }
     return {
-      status: "error",
-      message,
-      input: parsed.data,
-      conversationId: parsed.data.conversationId,
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.message
+          : "Não consegui falar com o assistente agora. Tente de novo em instantes.",
     };
   }
 }

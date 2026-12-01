@@ -19,22 +19,44 @@ const setup = (status: string, conversationId: string | null = CONV) => {
 		handoffsRepository: repo as unknown as IHandoffsRepository,
 		attachmentsService: attachments as unknown as IAttachmentsService,
 	});
-	return { service, attachments };
+	return { service, attachments, repo };
 };
 
 describe("HandoffsService.update", () => {
 	it("resolver apaga os arquivos da conversa que já podem sair", async () => {
 		const { service, attachments } = setup("resolved");
-		await service.update("h1", { status: "resolved", resolution: "ok" });
+		await service.update(
+			"h1",
+			{ status: "resolved", resolution: "ok" },
+			"admin-1",
+		);
 		expect(attachments.purgeConversation).toHaveBeenCalledWith(CONV);
+	});
+
+	it("repassa o uid do admin ao repositório (resolvedBy)", async () => {
+		const { service, repo } = setup("resolved");
+		await service.update(
+			"h1",
+			{ status: "resolved", resolution: "ok" },
+			"admin-1",
+		);
+		expect(repo.update).toHaveBeenCalledWith(
+			"h1",
+			{ status: "resolved", resolution: "ok" },
+			"admin-1",
+		);
 	});
 
 	it("em andamento ou sem conversa não apaga nada", async () => {
 		const a = setup("in_progress");
-		await a.service.update("h1", { status: "in_progress" });
+		await a.service.update("h1", { status: "in_progress" }, "admin-1");
 		expect(a.attachments.purgeConversation).not.toHaveBeenCalled();
 		const b = setup("resolved", null);
-		await b.service.update("h1", { status: "resolved", resolution: "ok" });
+		await b.service.update(
+			"h1",
+			{ status: "resolved", resolution: "ok" },
+			"admin-1",
+		);
 		expect(b.attachments.purgeConversation).not.toHaveBeenCalled();
 	});
 });

@@ -3,8 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // server-only lança fora do Next; headers() só existe dentro de uma requisição
 vi.mock("server-only", () => ({}));
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
+const requestCookies = vi.hoisted(() => ({
+  current: new Map<string, string>(),
+}));
 vi.mock("next/headers", () => ({
   headers: async () => requestHeaders.current,
+  cookies: async () => ({
+    get: (name: string) => {
+      const value = requestCookies.current.get(name);
+      return value ? { name, value } : undefined;
+    },
+  }),
 }));
 
 const { ApiError, apiFetch, nullIfNotFound } = await import("./api-client");
@@ -22,6 +31,7 @@ beforeEach(() => {
   requestHeaders.current = new Headers({
     "x-forwarded-for": "6.6.6.6, 200.1.2.3",
   });
+  requestCookies.current = new Map();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,6 +44,24 @@ describe("apiFetch", () => {
       "x-internal-key": KEY,
       "x-client-ip": "200.1.2.3",
     });
+  });
+
+  it("logado: repassa o ID token do cookie da sessão como Authorization", async () => {
+    requestCookies.current.set("lina_session", "a.b.c");
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await apiFetch("/me/export", z.object({ ok: z.boolean() }));
+    const [[, init]] = fetchMock.mock.calls;
+    expect(init?.headers).toMatchObject({
+      "x-internal-key": KEY,
+      authorization: "Bearer a.b.c",
+    });
+  });
+
+  it("anônimo: sem Authorization", async () => {
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await apiFetch("/evaluation", z.object({ ok: z.boolean() }));
+    const [[, init]] = fetchMock.mock.calls;
+    expect(init?.headers).not.toHaveProperty("authorization");
   });
 
   it("sem IP do visitante manda só a chave", async () => {

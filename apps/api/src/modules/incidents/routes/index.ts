@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
+import { requireAdmin } from "@/infra/plugins/auth.plugin.js";
 import type { IncidentsController } from "@/modules/incidents/controllers/incidents.controller.js";
 import {
 	IncidentParamsSchema,
@@ -11,7 +12,7 @@ import {
 } from "@/modules/incidents/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Sem login, como o resto da API (decisão do projeto)
+// Leitura pública (a banca vê sem login); mudar o status é ação da equipe (admin)
 export async function incidentsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<IncidentsController>(
@@ -47,15 +48,21 @@ export async function incidentsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
+			preHandler: requireAdmin,
 			schema: {
 				tags: ["Incidents"],
 				summary: "Muda o status (open, acknowledged, resolved)",
+				description:
+					"Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim, 503 com o login desligado.",
 				params: IncidentParamsSchema,
 				body: UpdateIncidentBodySchema,
 				response: {
 					200: IncidentSchema,
 					400: ErrorResponseSchema,
+					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
+					503: ErrorResponseSchema,
 				},
 			},
 		},

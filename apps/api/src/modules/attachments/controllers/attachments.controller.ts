@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "@/core/errors/index.js";
+import { uidOf } from "@/infra/plugins/auth.plugin.js";
 import { clientIp, hasInternalKey } from "@/infra/plugins/internal-key.js";
 import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import type { AttachmentParams } from "@/modules/attachments/schemas/index.js";
@@ -34,6 +35,7 @@ export class AttachmentsController {
 		const attachment = await this.service.upload({
 			handoffId: request.params.id,
 			...(await this.readFile(request)),
+			by: uidOf(request),
 		});
 		return reply.status(201).send(attachment);
 	};

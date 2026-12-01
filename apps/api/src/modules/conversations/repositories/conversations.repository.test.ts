@@ -127,3 +127,27 @@ describe("ConversationsRepository.getTurns", () => {
 		expect(turns.map((t) => t.question)).toEqual(["antiga", "nova"]);
 	});
 });
+
+describe("ConversationsRepository com userId (rotas /me)", () => {
+	it("list e getTurns filtram pelo uid na página, no total e no detalhe", async () => {
+		const { db, queries } = fakeDb((sql) =>
+			/count\(distinct/.test(sql) ? [[0]] : [],
+		);
+		const repo = new ConversationsRepository({ db });
+		await repo.list({ page: 1, limit: 10, userId: "user-1" });
+		await repo.getTurns(id, "user-1");
+		expect(queries).toHaveLength(3);
+		for (const q of queries) {
+			expect(q.text).toMatch(/"interactions"\."user_id" = \$\d/);
+			expect(q.values).toContain("user-1");
+		}
+	});
+
+	it("sem userId não filtra por uid (tela da equipe)", async () => {
+		const { db, queries } = fakeDb((sql) =>
+			/count\(distinct/.test(sql) ? [[0]] : [],
+		);
+		await new ConversationsRepository({ db }).list({ page: 1, limit: 10 });
+		for (const q of queries) expect(q.text).not.toMatch(/user_id/);
+	});
+});

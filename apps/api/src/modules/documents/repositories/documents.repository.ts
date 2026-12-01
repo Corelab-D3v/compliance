@@ -101,10 +101,14 @@ export class DocumentsRepository implements IDocumentsRepository {
 			.orderBy(documents.filename);
 	}
 
-	async setActive(id: string, active: boolean) {
+	async setActive(id: string, active: boolean, by: string) {
 		const [row] = await this.db
 			.update(documents)
-			.set({ active, deactivatedAt: active ? null : new Date() })
+			.set({
+				active,
+				deactivatedAt: active ? null : new Date(),
+				updatedBy: by,
+			})
 			.where(eq(documents.id, id))
 			.returning();
 		return row ?? null;

@@ -18,5 +18,9 @@ export interface IDocumentsRepository {
 	findById(id: string): Promise<DocumentRow | null>;
 	/** Todos os ativos, inclusive versões encerradas (perguntas sobre datas passadas). */
 	findActive(): Promise<DocumentRow[]>;
-	setActive(id: string, active: boolean): Promise<DocumentRow | null>;
+	setActive(
+		id: string,
+		active: boolean,
+		by: string,
+	): Promise<DocumentRow | null>;
 }

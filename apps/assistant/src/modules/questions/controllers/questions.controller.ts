@@ -140,20 +140,23 @@ export class QuestionsController {
 			},
 			"answer",
 		);
-		// Sem await: a resposta não espera a API
-		void this.recorder.record({
-			id: interactionId,
-			question,
-			referenceDate,
-			...answer,
-			reason,
-			promptVersion: PROMPT_VERSION,
-			model: this.service.model,
-			latencyMs,
-			clientIp: ip,
-			conversationId,
-			...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
-		});
+		// Sem await: a resposta não espera a API. O Authorization do site liga a interação ao uid (login opcional)
+		void this.recorder.record(
+			{
+				id: interactionId,
+				question,
+				referenceDate,
+				...answer,
+				reason,
+				promptVersion: PROMPT_VERSION,
+				model: this.service.model,
+				latencyMs,
+				clientIp: ip,
+				conversationId,
+				...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
+			},
+			request.headers.authorization,
+		);
 		return {
 			...answer,
 			conversationId,

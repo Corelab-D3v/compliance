@@ -101,7 +101,7 @@ export class AttachmentsService implements IAttachmentsService {
 	}
 
 	private async store(
-		{ filename, buffer: input, ip }: UploadAttachmentInput,
+		{ filename, buffer: input, ip, by }: UploadAttachmentInput,
 		owner: { handoffId: string } | { conversationId: string },
 		prefix: string,
 	) {
@@ -129,6 +129,7 @@ export class AttachmentsService implements IAttachmentsService {
 				sha256: createHash("sha256").update(buffer).digest("hex"),
 				r2Key,
 				uploadedIp: ip,
+				uploadedBy: by ?? null,
 			});
 		} catch (error) {
 			this.logger.error(

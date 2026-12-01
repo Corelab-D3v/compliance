@@ -24,9 +24,13 @@ export type InteractionRecord = {
 	rewrittenQuestion?: string;
 };
 
-/** Grava a resposta na API (POST /interaction). Nunca lança: o registro não pode derrubar a resposta. */
+/**
+ * Grava a resposta na API (POST /interaction). Nunca lança: o registro não pode derrubar a resposta.
+ * `authorization`: o header que o site repassou (ID token de quem perguntou logado); a API valida e
+ * liga a interação ao uid. Vai só como header, nunca no corpo.
+ */
 export interface IInteractionsRecorder {
-	record(data: InteractionRecord): Promise<void>;
+	record(data: InteractionRecord, authorization?: string): Promise<void>;
 }
 
 export const noopInteractionsRecorder: IInteractionsRecorder = {
@@ -41,13 +45,14 @@ export function apiInteractionsRecorder(o: {
 	logger: FastifyBaseLogger;
 }): IInteractionsRecorder {
 	return {
-		async record(data) {
+		async record(data, authorization) {
 			try {
 				const res = await (o.fetchImpl ?? fetch)(`${o.apiUrl}/interaction`, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",
 						"x-internal-key": o.internalKey,
+						...(authorization?.startsWith("Bearer ") && { authorization }),
 					},
 					body: JSON.stringify(data),
 					signal: AbortSignal.timeout(o.timeoutMs ?? 3000),

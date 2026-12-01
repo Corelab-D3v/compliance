@@ -8,6 +8,8 @@ export type UploadInput = {
 	filename: string;
 	buffer: Buffer;
 	ip: string | null;
+	/** uid do admin; ausente na carga inicial do kit. */
+	by?: string;
 };
 
 export interface IDocumentsService {
@@ -21,5 +23,5 @@ export interface IDocumentsService {
 	getById(id: string): Promise<DocumentRow>;
 	corpus(): Promise<CorpusDocument[]>;
 	downloadUrl(id: string): Promise<string>;
-	setActive(id: string, active: boolean): Promise<DocumentRow>;
+	setActive(id: string, active: boolean, by: string): Promise<DocumentRow>;
 }

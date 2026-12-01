@@ -19,6 +19,7 @@ import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
 import { appModules } from "@/modules/index.js";
 import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
 import type { IInteractionsService } from "@/modules/interactions/interfaces/interactions.service.interface.js";
+import { bearer, registerFakeAuth, USER } from "@/testing/fake-auth.js";
 
 const KEY = "test-internal-key-0123456789abcdef";
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
@@ -102,12 +103,19 @@ describe("interactions routes", () => {
 				getById: vi.fn(),
 				context: vi.fn(),
 			}),
+			meController: asValue({
+				listConversations: vi.fn(),
+				conversation: vi.fn(),
+				exportData: vi.fn(),
+				remove: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(swaggerPlugin);
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(appModules);
 		await fastify.ready();
 	});
@@ -142,6 +150,44 @@ describe("interactions routes", () => {
 		});
 	});
 
+	it("POST liga a interação ao uid do token repassado; token inválido ou userId no corpo não ligam", async () => {
+		service.create.mockResolvedValue({ ...row, handoffId: null });
+		const post = (headers: Record<string, string>, extra = {}) =>
+			fastify.inject({
+				method: "POST",
+				url: "/interaction",
+				payload: { ...payload, ...extra },
+				headers: { "x-internal-key": KEY, ...headers },
+			});
+		expect((await post(USER)).statusCode).toBe(201);
+		expect(service.create).toHaveBeenLastCalledWith(
+			expect.any(Object),
+			"user-1",
+		);
+		// Token inválido não derruba a gravação: segue anônima
+		expect((await post(bearer("expirado"))).statusCode).toBe(201);
+		expect(service.create).toHaveBeenLastCalledWith(expect.any(Object), null);
+		expect((await post({}, { userId: "user-2" })).statusCode).toBe(201);
+		expect(service.create).toHaveBeenLastCalledWith(
+			expect.not.objectContaining({ userId: expect.anything() }),
+			null,
+		);
+	});
+
+	it("GET público nunca devolve o uid de quem perguntou", async () => {
+		const withUser = { ...row, userId: "user-1" };
+		service.list.mockResolvedValue({
+			data: [withUser],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		service.getById.mockResolvedValue(withUser);
+		for (const url of ["/interaction", `/interaction/${id}`]) {
+			const res = await fastify.inject({ url });
+			expect(res.statusCode).toBe(200);
+			expect(res.body).not.toContain("user-1");
+		}
+	});
+
 	it("POST aceita o id gerado pelo assistente e rejeita id inválido", async () => {
 		service.create.mockResolvedValue({ ...row, handoffId: id });
 		const ok = await fastify.inject({
@@ -153,6 +199,8 @@ describe("interactions routes", () => {
 		expect(ok.statusCode).toBe(201);
 		expect(service.create).toHaveBeenCalledWith(
 			expect.objectContaining({ id }),
+
+			null,
 		);
 		const bad = await fastify.inject({
 			method: "POST",
@@ -188,6 +236,8 @@ describe("interactions routes", () => {
 		expect(ok.statusCode).toBe(201);
 		expect(service.create).toHaveBeenCalledWith(
 			expect.objectContaining({ clientIp: "200.1.2.3" }),
+
+			null,
 		);
 		const bad = await fastify.inject({
 			method: "POST",
@@ -217,6 +267,8 @@ describe("interactions routes", () => {
 		expect(ok.statusCode).toBe(201);
 		expect(service.create).toHaveBeenCalledWith(
 			expect.objectContaining({ conversationId: id, rewrittenQuestion }),
+
+			null,
 		);
 		expect(ok.json()).toMatchObject({
 			conversationId: id,

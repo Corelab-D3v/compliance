@@ -13,9 +13,11 @@ import type { IAttachmentsService } from "@/modules/attachments/interfaces/attac
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { container, setupContainer } from "./core/di/container.js";
+import type { TokenVerifier } from "./infra/auth/token-verifier.js";
 import { closeRedis } from "./infra/cache/client.js";
 import { closeDb, getDb } from "./infra/db/client.js";
 import { runMigrations } from "./infra/db/migrate.js";
+import authPlugin from "./infra/plugins/auth.plugin.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
 import { setNotFoundWithRateLimit } from "./infra/plugins/not-found.js";
@@ -62,6 +64,15 @@ async function bootstrap() {
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);
 	await fastify.register(healthPlugin);
+	// Login opcional: preenche request.user quando há ID token válido
+	const tokenVerifier = container.resolve<TokenVerifier | null>(
+		"tokenVerifier",
+	);
+	if (!tokenVerifier)
+		fastify.log.warn(
+			"Login desligado (sem FIREBASE_*): ações da equipe respondem 503",
+		);
+	await fastify.register(authPlugin, { verifier: tokenVerifier });
 	// Eventos suspeitos: grava e avalia as regras de incidente fora do caminho da resposta
 	const incidentsService =
 		container.resolve<IIncidentsService>("incidentsService");

@@ -8,7 +8,7 @@ import {
 	it,
 	vi,
 } from "vitest";
-import { UnauthorizedError } from "@/core/errors/index.js";
+import { ForbiddenError, UnauthorizedError } from "@/core/errors/index.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import securityEventsPlugin from "./security-events.plugin.js";
 
@@ -26,6 +26,9 @@ describe("security-events plugin", () => {
 		fastify.get("/docs/json", async (_req, reply) => reply.status(404).send());
 		fastify.post("/interaction", async () => {
 			throw new UnauthorizedError();
+		});
+		fastify.patch("/handoff/:id", async () => {
+			throw new ForbiddenError();
 		});
 		fastify.get("/limited", async (_req, reply) => reply.status(429).send());
 		fastify.post("/document", async (_req, reply) => reply.status(422).send());
@@ -63,8 +66,13 @@ describe("security-events plugin", () => {
 		expect(event.path).not.toContain("segredo");
 	});
 
-	it("401, 429 e 422 de upload viram eventos; 422 de outra rota não", async () => {
+	it("401, 403, 429 e 422 de upload viram eventos; 422 de outra rota não", async () => {
 		await fastify.inject({ method: "POST", url: "/interaction" });
+		// Ação de admin sem a claim conta como chave errada (força bruta)
+		await fastify.inject({
+			method: "PATCH",
+			url: "/handoff/0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11",
+		});
 		await fastify.inject({ url: "/limited" });
 		await fastify.inject({ method: "POST", url: "/document?x=1" });
 		await fastify.inject({
@@ -77,10 +85,11 @@ describe("security-events plugin", () => {
 		});
 		await fastify.inject({ method: "POST", url: "/outra" });
 		await fastify.inject({ url: "/ok" });
-		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(5));
+		await vi.waitFor(() => expect(record).toHaveBeenCalledTimes(6));
 		await tick();
 		expect(record.mock.calls.map(([e]) => [e.type, e.status])).toEqual([
 			["bad_key", 401],
+			["bad_key", 403],
 			["rate_limited", 429],
 			["upload_rejected", 422],
 			["upload_rejected", 422],

@@ -18,6 +18,7 @@ import { NotFoundError } from "@/core/errors/index.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import type { IHandoffsService } from "@/modules/handoffs/interfaces/handoffs.service.interface.js";
+import { ADMIN, bearer, registerFakeAuth, USER } from "@/testing/fake-auth.js";
 import { handoffsRoutes } from "./index.js";
 
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
@@ -63,6 +64,7 @@ describe("handoffs routes", () => {
 		fastify.setValidatorCompiler(validatorCompiler);
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(handoffsRoutes, { prefix: "/handoff" });
 		await fastify.ready();
 	});
@@ -84,6 +86,7 @@ describe("handoffs routes", () => {
 		const res = await fastify.inject({
 			method: "PATCH",
 			url: `/handoff/${id}`,
+			headers: ADMIN,
 			payload: { status: "resolved", resolution: handoff.resolution },
 		});
 		expect(res.statusCode).toBe(200);
@@ -91,6 +94,37 @@ describe("handoffs routes", () => {
 			status: "resolved",
 			interaction: { question: "Como declaro no IR?" },
 		});
+	});
+
+	it("PATCH é da equipe: 401 sem token ou inválido, 403 sem a claim; admin grava como autor", async () => {
+		const patch = (headers: Record<string, string>) =>
+			fastify.inject({
+				method: "PATCH",
+				url: `/handoff/${id}`,
+				headers,
+				payload: { status: "resolved", resolution: "ok" },
+			});
+		expect((await patch({})).statusCode).toBe(401);
+		expect((await patch(bearer("expirado"))).statusCode).toBe(401);
+		expect((await patch(USER)).statusCode).toBe(403);
+		expect(service.update).not.toHaveBeenCalled();
+		service.update.mockResolvedValue({ ...handoff, resolvedBy: "admin-1" });
+		const ok = await patch(ADMIN);
+		expect(ok.statusCode).toBe(200);
+		expect(service.update).toHaveBeenCalledWith(
+			id,
+			{ status: "resolved", resolution: "ok" },
+			"admin-1",
+		);
+		// Auditoria interna: o uid do admin não sai na rota pública
+		expect(ok.body).not.toContain("admin-1");
+	});
+
+	it("leitura continua pública, sem token", async () => {
+		service.getById.mockResolvedValue(handoff);
+		expect((await fastify.inject({ url: `/handoff/${id}` })).statusCode).toBe(
+			200,
+		);
 	});
 
 	it("filtra a fila por status", async () => {
@@ -127,6 +161,7 @@ describe("handoffs routes", () => {
 			await fastify.inject({
 				method: "PATCH",
 				url: `/handoff/${id}`,
+				headers: ADMIN,
 				payload: { status: "resolved", resolution: handoff.resolution },
 			}),
 		];

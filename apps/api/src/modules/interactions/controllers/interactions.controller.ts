@@ -22,7 +22,11 @@ export class InteractionsController {
 		request: FastifyRequest<{ Body: CreateInteractionBody }>,
 		reply: FastifyReply,
 	) => {
-		const created = await this.service.create(request.body);
+		// Dono vem só do ID token que o assistente repassou (nunca do corpo); token inválido = anônimo
+		const created = await this.service.create(
+			request.body,
+			request.user?.uid ?? null,
+		);
 		return reply.status(201).send(toPublic(created));
 	};
 

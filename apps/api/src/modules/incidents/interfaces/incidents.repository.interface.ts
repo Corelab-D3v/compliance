@@ -13,7 +13,11 @@ export interface IIncidentsRepository {
 		status?: IncidentStatus;
 	}): Promise<{ rows: Incident[]; total: number }>;
 	findById(id: string): Promise<Incident | null>;
-	updateStatus(id: string, status: IncidentStatus): Promise<Incident | null>;
+	updateStatus(
+		id: string,
+		status: IncidentStatus,
+		by: string,
+	): Promise<Incident | null>;
 	/** Resumo da IA e envio do e-mail, gravados pelo enricher. */
 	update(
 		id: string,

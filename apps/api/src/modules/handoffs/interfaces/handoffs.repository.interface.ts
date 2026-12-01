@@ -15,5 +15,6 @@ export interface IHandoffsRepository {
 		status?: HandoffStatus;
 	}): Promise<{ rows: HandoffWithInteraction[]; total: number }>;
 	findById(id: string): Promise<HandoffWithInteraction | null>;
-	update(id: string, data: UpdateHandoffBody): Promise<boolean>;
+	/** `by`: uid do admin; vira resolvedBy quando o status é resolved. */
+	update(id: string, data: UpdateHandoffBody, by: string): Promise<boolean>;
 }

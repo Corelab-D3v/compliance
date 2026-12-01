@@ -1,4 +1,11 @@
-import { pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uuid,
+	varchar,
+} from "drizzle-orm/pg-core";
 import { interactions } from "./interactions.js";
 
 export const handoffStatus = pgEnum("handoff_status", [
@@ -17,6 +24,8 @@ export const handoffs = pgTable("handoffs", {
 	status: handoffStatus("status").notNull().default("pending"),
 	resolution: text("resolution"),
 	resolvedAt: timestamp("resolved_at"),
+	/** uid do admin que resolveu (auditoria interna; não sai nas rotas públicas). */
+	resolvedBy: varchar("resolved_by", { length: 128 }),
 	createdAt: timestamp("created_at").notNull().defaultNow(),
 	updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

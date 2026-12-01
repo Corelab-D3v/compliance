@@ -19,6 +19,7 @@ import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
 import { IncidentsController } from "@/modules/incidents/controllers/incidents.controller.js";
 import type { IIncidentsService } from "@/modules/incidents/interfaces/incidents.service.interface.js";
+import { ADMIN, registerFakeAuth } from "@/testing/fake-auth.js";
 import { incidentsRoutes } from "./index.js";
 
 const id = "2d8f5c74-8c5f-4f3e-9f2a-4a5c3e9d1f33";
@@ -65,6 +66,7 @@ describe("incidents routes", () => {
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(swaggerPlugin);
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(incidentsRoutes, { prefix: "/incident" });
 		await fastify.ready();
 	});
@@ -108,15 +110,25 @@ describe("incidents routes", () => {
 		expect(bad.statusCode).toBe(400);
 		expect(service.update).not.toHaveBeenCalled();
 
-		service.update.mockResolvedValue({ ...incident, status: "acknowledged" });
+		service.update.mockResolvedValue({
+			...incident,
+			status: "acknowledged",
+			updatedBy: "admin-1",
+		});
 		const ok = await fastify.inject({
 			method: "PATCH",
 			url: `/incident/${id}`,
+			headers: ADMIN,
 			payload: { status: "acknowledged" },
 		});
 		expect(ok.statusCode).toBe(200);
-		expect(service.update).toHaveBeenCalledWith(id, { status: "acknowledged" });
+		expect(service.update).toHaveBeenCalledWith(
+			id,
+			{ status: "acknowledged" },
+			"admin-1",
+		);
 		expect(ok.json().status).toBe("acknowledged");
+		expect(ok.body).not.toContain("admin-1");
 	});
 
 	it("documenta as rotas no OpenAPI", () => {
@@ -143,6 +155,7 @@ describe("incidents routes: IP mascarado", () => {
 		fastify.setValidatorCompiler(validatorCompiler);
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(incidentsRoutes, { prefix: "/incident" });
 		await fastify.ready();
 	});
@@ -161,6 +174,7 @@ describe("incidents routes: IP mascarado", () => {
 			await fastify.inject({
 				method: "PATCH",
 				url: `/incident/${id}`,
+				headers: ADMIN,
 				payload: { status: "resolved" },
 			}),
 		];

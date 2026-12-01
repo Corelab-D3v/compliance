@@ -10,5 +10,9 @@ export interface IHandoffsService {
 		meta: { total: number; page: number; limit: number; totalPages: number };
 	}>;
 	getById(id: string): Promise<HandoffWithInteraction>;
-	update(id: string, data: UpdateHandoffBody): Promise<HandoffWithInteraction>;
+	update(
+		id: string,
+		data: UpdateHandoffBody,
+		by: string,
+	): Promise<HandoffWithInteraction>;
 }

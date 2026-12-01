@@ -41,8 +41,8 @@ export class HandoffsService implements IHandoffsService {
 		return handoff;
 	}
 
-	async update(id: string, data: UpdateHandoffBody) {
-		if (!(await this.repo.update(id, data)))
+	async update(id: string, data: UpdateHandoffBody, by: string) {
+		if (!(await this.repo.update(id, data, by)))
 			throw new NotFoundError("Handoff", id);
 		const handoff = await this.getById(id);
 		// Resolvido: os arquivos que o visitante enviou saem se a conversa já terminou (nunca lança)

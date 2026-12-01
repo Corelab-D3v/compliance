@@ -39,6 +39,26 @@ describe("apiInteractionsRecorder", () => {
 		});
 	});
 
+	it("repassa o Authorization (Bearer) como header, nunca no corpo; sem ele não manda", async () => {
+		const fetchImpl = vi
+			.fn()
+			.mockResolvedValue(Response.json({}, { status: 201 }));
+		const recorder = apiInteractionsRecorder({
+			apiUrl: "https://api.test",
+			internalKey: "k".repeat(32),
+			fetchImpl,
+			logger: silentLog,
+		});
+		await recorder.record(record, "Bearer id-token");
+		await recorder.record(record);
+		await recorder.record(record, "Basic x");
+		const [[, withToken], [, without], [, basic]] = fetchImpl.mock.calls;
+		expect(withToken.headers.authorization).toBe("Bearer id-token");
+		expect(withToken.body).not.toContain("id-token");
+		expect(without.headers).not.toHaveProperty("authorization");
+		expect(basic.headers).not.toHaveProperty("authorization");
+	});
+
 	it("falha da API não lança", async () => {
 		const warn = vi.fn();
 		const logger = { ...silentLog, warn } as unknown as typeof silentLog;

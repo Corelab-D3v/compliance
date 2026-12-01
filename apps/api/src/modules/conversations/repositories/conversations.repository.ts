@@ -26,8 +26,20 @@ export class ConversationsRepository implements IConversationsRepository {
 		this.db = db;
 	}
 
-	async list({ page, limit }: { page: number; limit: number }) {
-		const where = isNotNull(conversationId);
+	async list({
+		page,
+		limit,
+		userId,
+	}: {
+		page: number;
+		limit: number;
+		userId?: string;
+	}) {
+		// Com userId (rotas /me): só as trocas dessa pessoa, nunca as de outra na mesma conversa
+		const where = and(
+			isNotNull(conversationId),
+			userId ? eq(interactions.userId, userId) : undefined,
+		);
 		const lastAt = sql`max(${createdAt})`.mapWith(createdAt);
 		const [rows, [{ value: total }]] = await Promise.all([
 			this.db
@@ -51,16 +63,22 @@ export class ConversationsRepository implements IConversationsRepository {
 				.offset((page - 1) * limit),
 			this.db
 				.select({ value: countDistinct(conversationId) })
-				.from(interactions),
+				.from(interactions)
+				.where(userId ? eq(interactions.userId, userId) : undefined),
 		]);
 		return { rows: rows as ConversationRow[], total: Number(total) };
 	}
 
-	async getTurns(id: string) {
+	async getTurns(id: string, userId?: string) {
 		const rows = await this.db
 			.select()
 			.from(interactions)
-			.where(eq(conversationId, id))
+			.where(
+				and(
+					eq(conversationId, id),
+					userId ? eq(interactions.userId, userId) : undefined,
+				),
+			)
 			.orderBy(desc(createdAt))
 			.limit(MAX_TURNS);
 		return rows.reverse();

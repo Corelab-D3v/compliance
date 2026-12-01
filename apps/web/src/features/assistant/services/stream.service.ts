@@ -1,6 +1,7 @@
 import "server-only";
 import { visitorIp } from "@/lib/client-ip";
 import { env } from "@/lib/env";
+import { sessionAuthorization } from "@/lib/session";
 import { askInputSchema } from "../types";
 
 export async function proxyQuestionStream(request: Request) {
@@ -22,6 +23,9 @@ export async function proxyQuestionStream(request: Request) {
     headers["x-internal-key"] = env.INTERNAL_API_KEY;
     headers["x-client-ip"] = clientIp;
   }
+  // Logado: o assistente repassa à API, que liga a interação ao uid
+  const authorization = await sessionAuthorization();
+  if (authorization) headers.authorization = authorization;
   let upstream: Response;
   try {
     upstream = await fetch(new URL("/question/stream", env.ASSISTANT_URL), {

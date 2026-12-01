@@ -44,10 +44,13 @@ export const interactions = pgTable(
 		/** Conversa (gerada pelo assistente) e pergunta completa usada na busca, quando houve reescrita. */
 		conversationId: uuid("conversation_id"),
 		rewrittenQuestion: text("rewritten_question"),
+		/** uid do Firebase de quem perguntou logado (nunca o e-mail); null = anônimo. */
+		userId: varchar("user_id", { length: 128 }),
 		createdAt: timestamp("created_at").notNull().defaultNow(),
 	},
 	(t) => [
 		index("interactions_conversation_idx").on(t.conversationId, t.createdAt),
+		index("interactions_user_idx").on(t.userId, t.createdAt),
 	],
 );
 

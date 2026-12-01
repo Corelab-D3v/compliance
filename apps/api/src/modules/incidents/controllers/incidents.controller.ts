@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Incident } from "@/infra/db/schema/index.js";
+import { uidOf } from "@/infra/plugins/auth.plugin.js";
 import type { IIncidentsService } from "@/modules/incidents/interfaces/incidents.service.interface.js";
 import type {
 	IncidentParams,
@@ -48,6 +49,12 @@ export class IncidentsController {
 		reply: FastifyReply,
 	) =>
 		reply.send(
-			toPublic(await this.service.update(request.params.id, request.body)),
+			toPublic(
+				await this.service.update(
+					request.params.id,
+					request.body,
+					uidOf(request),
+				),
+			),
 		);
 }

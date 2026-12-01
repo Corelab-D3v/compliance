@@ -4,6 +4,8 @@ export type UploadAttachmentInput = {
 	filename: string;
 	buffer: Buffer;
 	ip: string | null;
+	/** uid do admin que anexa ao encaminhamento; ausente no arquivo do visitante. */
+	by?: string;
 };
 
 export type EndConversationResult = {

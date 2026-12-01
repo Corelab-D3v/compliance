@@ -18,17 +18,17 @@ export class ConversationsService implements IConversationsService {
 		this.repo = conversationsRepository;
 	}
 
-	async list(query: ListConversationsQuery) {
+	async list(query: ListConversationsQuery, userId?: string) {
 		const { page, limit } = query;
-		const { rows, total } = await this.repo.list({ page, limit });
+		const { rows, total } = await this.repo.list({ page, limit, userId });
 		return {
 			data: rows,
 			meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
 		};
 	}
 
-	async getById(id: string) {
-		const turns = await this.repo.getTurns(id);
+	async getById(id: string, userId?: string) {
+		const turns = await this.repo.getTurns(id, userId);
 		if (!turns.length) throw new NotFoundError("Conversation", id);
 		return {
 			id,

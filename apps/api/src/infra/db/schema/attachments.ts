@@ -29,6 +29,8 @@ export const attachments = pgTable(
 		sha256: char("sha256", { length: 64 }).notNull(),
 		r2Key: varchar("r2_key", { length: 255 }).notNull(),
 		uploadedIp: varchar("uploaded_ip", { length: 45 }),
+		/** uid do admin que anexou ao encaminhamento; null nos arquivos do visitante. */
+		uploadedBy: varchar("uploaded_by", { length: 128 }),
 		createdAt: timestamp("created_at").notNull().defaultNow(),
 	},
 	(t) => [

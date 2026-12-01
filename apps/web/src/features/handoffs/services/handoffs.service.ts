@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api-client";
+import { env } from "@/lib/env";
 import {
   attachmentListSchema,
   type HandoffStatus,
@@ -22,8 +23,13 @@ export function getHandoff(id: string) {
   return apiFetch(`/handoff/${id}`, handoffSchema);
 }
 
+/** Com a chave interna (só no servidor), a lista traz também os arquivos que o visitante enviou na conversa. */
 export function listAttachments(id: string) {
-  return apiFetch(`/handoff/${id}/attachments`, attachmentListSchema);
+  return apiFetch(`/handoff/${id}/attachment`, attachmentListSchema, {
+    headers: env.INTERNAL_API_KEY
+      ? { "x-internal-key": env.INTERNAL_API_KEY }
+      : undefined,
+  });
 }
 
 export function getStats() {

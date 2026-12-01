@@ -210,7 +210,7 @@ describe("POST /question", () => {
 		);
 	});
 
-	it("conversationId de outro IP: contexto vazio, pergunta tratada sozinha", async () => {
+	it("conversationId de outro IP ou nunca visto (o site cria ao abrir o chat): contexto vazio, mesmo id gravado", async () => {
 		recorder.record.mockClear();
 		conversationContext.recent.mockClear();
 		const id = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
@@ -230,6 +230,8 @@ describe("POST /question", () => {
 			Record<string, unknown>,
 		];
 		expect(recorded).not.toHaveProperty("rewrittenQuestion");
+		expect(recorded.conversationId).toBe(id);
+		expect(res.json().conversationId).toBe(id);
 	});
 
 	it("conversationId que não é UUID é 400", async () => {

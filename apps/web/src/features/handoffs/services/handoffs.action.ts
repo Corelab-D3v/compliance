@@ -72,13 +72,10 @@ export async function uploadAttachment(
   const body = new FormData();
   body.set("file", file, file.name);
   try {
-    const res = await fetch(
-      new URL(`/handoff/${id}/attachments`, env.API_URL),
-      {
-        method: "POST",
-        body,
-      },
-    );
+    const res = await fetch(new URL(`/handoff/${id}/attachment`, env.API_URL), {
+      method: "POST",
+      body,
+    });
     if (!res.ok) {
       const json: unknown = await res.json().catch(() => null);
       return {

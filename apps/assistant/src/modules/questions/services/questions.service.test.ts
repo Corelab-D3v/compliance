@@ -62,7 +62,7 @@ describe("QuestionsService.ask", () => {
 			question: "Qual o prazo de resgate?",
 			referenceDate: "2026-10-28",
 		});
-		expect(after.calls[0]).toContain('versao="2.0"');
+		expect(after.calls[0]).toContain('versao="2.1"');
 		expect(after.calls[0]).not.toContain("60 dias corridos");
 
 		const before = fakeChat({
@@ -75,7 +75,7 @@ describe("QuestionsService.ask", () => {
 			referenceDate: "2026-09-15",
 		});
 		expect(before.calls[0]).toContain("60 dias corridos");
-		expect(before.calls[0]).not.toContain('versao="2.0"');
+		expect(before.calls[0]).not.toContain('versao="2.1"');
 	});
 
 	it("resposta sem citação vira encaminhamento", async () => {

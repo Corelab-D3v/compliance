@@ -1,6 +1,6 @@
 # Resultado da avaliação
 
-> Esta rodada é anterior aos casos `V01`–`V03` (documento futuro, `eval/corpus-futuro/`) e `R01`–`R02` (remoção de uma fonte, `sem_documentos`); eles entram na próxima execução de `npm run eval`, que regrava este arquivo. Ver a seção Avaliação do `README.md`.
+> Esta rodada é anterior à ampliação do corpus (8 documentos, regulamento 2.1, casos `N01`–`N18`) e aos casos `V01`–`V03` (documento futuro, `eval/corpus-futuro/`) e `R01`–`R02` (remoção de uma fonte, `sem_documentos`); eles entram na próxima execução de `npm run eval`, que regrava este arquivo. Ver a seção Avaliação do `README.md`.
 
 Data: 2026-11-29T02:27:32.655Z · prompt `compliance-v5` · chat `nvidia/nemotron-3-ultra-550b-a55b` · embeddings `nvidia/nemotron-3.5-embed-1b` · top-k 4 · corpus `0412e9161be1`
 

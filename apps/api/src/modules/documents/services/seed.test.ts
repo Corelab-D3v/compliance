@@ -14,13 +14,16 @@ describe("seedDocuments", () => {
 			repo: { findAll: vi.fn().mockResolvedValue({ rows: [], total: 0 }) },
 			logger,
 		});
-		expect(n).toBe(5);
+		expect(n).toBe(8);
 		expect(upload.mock.calls.map((c) => c[0].filename)).toEqual([
+			"comunicacoes-v1.md",
 			"faq-v1.md",
 			"kyc-v1.md",
+			"perfil-investidor-v1.md",
 			"regulamento-v1.md",
 			"regulamento-v2.md",
 			"taxas-v1.md",
+			"termo-riscos-v1.md",
 		]);
 		expect(upload.mock.calls[0][0].ip).toBeNull();
 	});

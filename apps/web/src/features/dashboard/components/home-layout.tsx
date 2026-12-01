@@ -2,13 +2,22 @@
 
 import Image from "next/image";
 import { type ReactNode, useEffect, useState } from "react";
-import { ChatPanel } from "@/features/assistant/components/chat-panel";
+import {
+  ChatPanel,
+  type LinaSuggestion,
+} from "@/features/assistant/components/chat-panel";
 import { cn } from "@/lib/cn";
 
 const KEY = "lina-painel";
 
 /** Coluna do início com o painel da Lina, que pode ser recolhido; o conteúdo ocupa o espaço livre. */
-export function HomeLayout({ children }: { children: ReactNode }) {
+export function HomeLayout({
+  children,
+  suggestions,
+}: {
+  children: ReactNode;
+  suggestions?: LinaSuggestion[];
+}) {
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
@@ -35,7 +44,11 @@ export function HomeLayout({ children }: { children: ReactNode }) {
         )}
       >
         <div className="min-w-0">{children}</div>
-        <ChatPanel open={open} onClose={() => set(false)} />
+        <ChatPanel
+          open={open}
+          onClose={() => set(false)}
+          suggestions={suggestions}
+        />
       </div>
 
       <button
@@ -46,7 +59,7 @@ export function HomeLayout({ children }: { children: ReactNode }) {
         aria-hidden={open}
         tabIndex={open ? -1 : 0}
         className={cn(
-          "fixed right-6 bottom-6 z-40 flex h-14 items-center gap-3 rounded-full bg-teal-strong py-2 pr-6 pl-2 text-[15px] text-on-accent shadow-[0_14px_30px_-14px_var(--ink)] transition-[opacity,transform] duration-200 ease-[var(--ease-out)] active:scale-[0.97] dark:bg-teal",
+          "fixed right-6 bottom-6 z-40 flex h-14 items-center gap-3 rounded-full bg-teal-strong py-2 pr-6 pl-2 text-[15px] text-on-accent shadow-[0_14px_30px_-14px_var(--ink)] transition-[opacity,transform] duration-200 ease-[var(--ease-out)] active:scale-[0.97]",
           open
             ? "pointer-events-none translate-y-3 opacity-0"
             : "translate-y-0 opacity-100",

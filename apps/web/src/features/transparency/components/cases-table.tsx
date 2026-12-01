@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
@@ -27,6 +27,7 @@ const FILTERS = [
   "abstenção",
   "manipulação",
   "holdout",
+  "erradas",
 ] as const;
 const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
   todas: "Todas",
@@ -34,38 +35,54 @@ const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
   abstenção: "Sem regra",
   manipulação: "Manipulação",
   holdout: "Guardadas",
+  erradas: "Erradas",
 };
 
 /** As perguntas da prova, com filtro por tipo; cada uma abre com a resposta e o que foi conferido. */
 export function CasesTable({ rows }: { rows: ReportRow[] }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("todas");
   const [open, setOpen] = useState<string | null>(null);
-  const visible = rows.filter((r) =>
-    filter === "todas"
+  const match = (r: ReportRow, f: (typeof FILTERS)[number]) =>
+    f === "todas"
       ? true
-      : filter === "holdout"
+      : f === "holdout"
         ? r.holdout
-        : sameCategory(r.category, filter),
-  );
+        : f === "erradas"
+          ? !r.pass
+          : sameCategory(r.category, f);
+  const visible = rows.filter((r) => match(r, filter));
+
+  useEffect(() => {
+    const go = () => {
+      const id = decodeURIComponent(location.hash.replace(/^#caso-/, ""));
+      if (!id || id === location.hash) return;
+      setFilter("todas");
+      setOpen(id);
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`caso-${id}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
 
   return (
     <div>
       <fieldset className="flex flex-wrap gap-2">
         <legend className="sr-only">Filtrar perguntas</legend>
         {FILTERS.map((f) => {
-          const count =
-            f === "todas"
-              ? rows.length
-              : f === "holdout"
-                ? rows.filter((r) => r.holdout).length
-                : rows.filter((r) => sameCategory(r.category, f)).length;
+          const count = rows.filter((r) => match(r, f)).length;
+          if (f === "erradas" && count === 0) return null;
           return (
             <button
               key={f}
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink transition-colors hover:border-border-strong aria-pressed:border-teal-strong aria-pressed:bg-teal-strong aria-pressed:text-on-accent dark:aria-pressed:bg-teal"
+              className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink transition-colors hover:border-border-strong aria-pressed:border-teal-strong aria-pressed:bg-teal-strong aria-pressed:text-on-accent"
             >
               {FILTER_LABEL[f]}{" "}
               <span className="ml-0.5 opacity-60">{count}</span>

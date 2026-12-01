@@ -18,10 +18,19 @@ const ACAO: Record<AnswerAction, { tone: PillTone; label: string }> = {
   manter_fontes: { tone: "purple", label: "Instrução recusada" },
 };
 
-export function LinaAvatar({ size = 44 }: { size?: number }) {
+export function LinaAvatar({
+  size = 44,
+  speaking,
+}: {
+  size?: number;
+  speaking?: boolean;
+}) {
   return (
     <span
-      className="shrink-0 overflow-hidden rounded-full bg-peach"
+      className={cn(
+        "shrink-0 overflow-hidden rounded-full bg-peach ring-teal ring-offset-2 ring-offset-surface transition-[box-shadow] duration-200 ease-out",
+        speaking ? "ring-2" : "ring-0",
+      )}
       style={{ width: size, height: size }}
     >
       <Image
@@ -37,7 +46,7 @@ export function LinaAvatar({ size = 44 }: { size?: number }) {
 
 export function UserAvatar() {
   return (
-    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-strong font-medium text-[12px] text-on-accent dark:bg-teal">
+    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-strong font-medium text-[12px] text-on-accent">
       VC
     </span>
   );
@@ -164,6 +173,7 @@ function Resposta({
   onReplay?: (t: Turn) => void;
 }) {
   const [open, setOpen] = useState(true);
+  const [speaking, setSpeaking] = useState(false);
   if (turn.status === "pending") {
     return (
       <LinaBubble>
@@ -189,7 +199,7 @@ function Resposta({
   const acao = ACAO[a.action];
   return (
     <div className="flex items-start gap-3">
-      <LinaAvatar />
+      <LinaAvatar speaking={speaking} />
       <div className="min-w-0 max-w-[640px] flex-1">
         <div className="rounded-[16px] rounded-tl-[6px] bg-surface-2 px-4 py-3 text-[14.5px] text-ink leading-relaxed">
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -236,7 +246,10 @@ function Resposta({
               </button>
             ) : null}
             {a.interactionId ? (
-              <ListenButton interactionId={a.interactionId} />
+              <ListenButton
+                interactionId={a.interactionId}
+                onSpeaking={setSpeaking}
+              />
             ) : null}
             {onReplay ? (
               <button
@@ -282,7 +295,7 @@ export function ChatThread({
         >
           <div className="flex items-start justify-end gap-3">
             <p
-              className="max-w-[520px] rounded-[16px] rounded-tr-[6px] bg-teal-strong px-4 py-2.5 text-[14px] text-on-accent dark:bg-teal"
+              className="max-w-[520px] rounded-[16px] rounded-tr-[6px] bg-teal-strong px-4 py-2.5 text-[14px] text-on-accent"
               style={morph(`lina-q-${t.id}`, "lina-part")}
             >
               {t.question}

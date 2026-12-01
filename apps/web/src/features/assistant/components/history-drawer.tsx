@@ -169,7 +169,7 @@ export function HistoryDrawer({
                             className={cn(
                               "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full",
                               active
-                                ? "bg-teal-strong text-on-accent dark:bg-teal"
+                                ? "bg-teal-strong text-on-accent"
                                 : "bg-orange-soft text-orange",
                             )}
                           >

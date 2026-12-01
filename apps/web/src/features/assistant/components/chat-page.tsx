@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { LinaFace } from "@/components/ui/lina";
 import { cn } from "@/lib/cn";
 import { useLinaChat } from "../hooks/use-lina-chat";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
@@ -27,6 +28,17 @@ const SUGESTOES = [
 
 const pill =
   "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink transition-[background-color,transform] duration-150 hover:bg-surface-2 active:scale-[0.97] max-sm:px-2.5";
+
+function hello() {
+  const h = Number(
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(new Date()),
+  );
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
 
 /** O chat em tela cheia: é o mesmo painel do início, expandido. */
 export function ChatPage() {
@@ -100,7 +112,7 @@ export function ChatPage() {
   }, [turns]);
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-56px)] w-full max-w-[1240px] flex-col px-3 py-3 sm:px-6 sm:py-5 lg:h-[calc(100dvh/var(--zoom,1))] lg:py-6">
+    <div className="mx-auto flex h-[calc(100dvh-56px)] w-full max-w-[1240px] flex-col px-3 py-3 sm:px-6 sm:py-5 lg:h-[calc(100dvh/var(--zoom,1)-60px)] lg:py-5">
       <section
         id="lina-chat-page"
         aria-label="Conversa com a Lina"
@@ -134,7 +146,7 @@ export function ChatPage() {
             className={cn(
               pill,
               animated &&
-                "border-teal-soft bg-teal-soft text-teal-strong hover:bg-teal-soft dark:text-teal",
+                "border-teal-soft bg-teal-soft text-teal-strong hover:bg-teal-soft",
             )}
           >
             <Icon name="sparkle" size={15} />{" "}
@@ -201,30 +213,50 @@ export function ChatPage() {
             />
           ) : null}
           <div className="absolute inset-0 overflow-y-auto px-4 py-6 sm:px-6">
-            <div className="mx-auto max-w-[780px] space-y-5">
-              <div style={morph("lina-hello", "lina-part")}>
-                <LinaBubble>
-                  Olá! <span aria-hidden="true">👋</span>
-                  <br />
-                  Como posso te ajudar hoje?
-                </LinaBubble>
-              </div>
+            <div className="mx-auto flex min-h-full max-w-[780px] flex-col space-y-5">
               {turns.length === 0 ? (
-                <div className="animate-fade space-y-6 pl-[56px] max-sm:pl-0">
-                  <Sugestoes
-                    items={SUGESTOES}
-                    onPick={(q) => ask(q)}
-                    disabled={busy}
-                  />
-                  <TryExamples onPick={(q) => ask(q)} disabled={busy} />
+                <div className="flex min-h-full flex-col items-center pt-6 text-center sm:pt-12">
+                  <div
+                    style={morph("lina-hello", "lina-part")}
+                    className="flex flex-col items-center"
+                  >
+                    <LinaFace size={64} className="ring-4 ring-teal-soft" />
+                    <h2 className="serif mt-4 text-[30px] text-ink leading-tight sm:text-[34px]">
+                      {hello()}. O que você quer conferir?
+                    </h2>
+                    <p className="mt-2 max-w-[52ch] text-[14.5px] text-ink-soft">
+                      Respondo só com os documentos oficiais que valiam na data
+                      escolhida e mostro a fonte. Se não tiver certeza, chamo a
+                      equipe.
+                    </p>
+                  </div>
+                  <div className="mt-6 flex w-full animate-fade flex-col items-center gap-8 text-left">
+                    <Sugestoes
+                      items={SUGESTOES}
+                      onPick={(q) => ask(q)}
+                      disabled={busy}
+                    />
+                    <div className="w-full">
+                      <TryExamples onPick={(q) => ask(q)} disabled={busy} />
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <ChatThread
-                  turns={turns}
-                  onCite={setCited}
-                  onRetry={(t) => ask(t.question, t.referenceDate)}
-                  onReplay={docs.length > 0 ? replay : undefined}
-                />
+                <>
+                  <div style={morph("lina-hello", "lina-part")}>
+                    <LinaBubble>
+                      Olá! <span aria-hidden="true">👋</span>
+                      <br />
+                      Como posso te ajudar hoje?
+                    </LinaBubble>
+                  </div>
+                  <ChatThread
+                    turns={turns}
+                    onCite={setCited}
+                    onRetry={(t) => ask(t.question, t.referenceDate)}
+                    onReplay={docs.length > 0 ? replay : undefined}
+                  />
+                </>
               )}
               <div ref={endRef} />
             </div>
@@ -242,8 +274,8 @@ export function ChatPage() {
                 autoFocus
               />
             </div>
-            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11.5px] text-ink-soft">
-              <Icon name="info" size={14} />
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-ink-soft">
+              <Icon name="info" size={14} className="shrink-0" />
               Fontes e referências são exibidas nas respostas.
             </p>
             <FilesPrivacy />

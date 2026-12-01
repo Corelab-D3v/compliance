@@ -20,15 +20,25 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#17443e" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c2622" },
-  ],
+  themeColor: "#17443e",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} ${fraunces.variable}`}>
+    <html
+      lang="pt-BR"
+      className={`${inter.variable} ${fraunces.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: estado do menu antes da pintura
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("lina:sidebar")==="collapsed")document.documentElement.dataset.sidebar="collapsed"}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-dvh font-sans text-[14px] text-ink antialiased">
         <AppShell>{children}</AppShell>
       </body>

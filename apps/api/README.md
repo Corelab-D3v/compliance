@@ -1,6 +1,6 @@
 # API Boilerplate
 
-Fastify 5 + TypeScript + Drizzle ORM + Zod. Sem login: a API é aberta.
+Fastify 5 + TypeScript + Drizzle ORM + Zod. Login opcional (Firebase Auth): leitura aberta, ações da equipe só para admin.
 
 ## Stack
 
@@ -96,8 +96,11 @@ do repositório (os métodos vêm como stub).
 
 ## Acesso
 
-Não há login: todas as rotas são abertas. A única exceção é `POST /interaction`, que só o assistente chama:
-ele manda o header `x-internal-key` com o valor de `INTERNAL_API_KEY` (preHandler `requireInternalKey`).
+Leitura aberta, sem login. As ações da equipe (resolver encaminhamento, anexar, mudar incidente, escrever
+no corpus) exigem `Authorization: Bearer <ID token do Firebase>` com a custom claim `admin` (401 sem token
+válido, 403 sem a claim, 503 sem `FIREBASE_*` configurado); `/me/*` exige só login. As chamadas entre
+serviços seguem com `x-internal-key` (`INTERNAL_API_KEY`). Tabela completa em `CLAUDE.md`; contrato do
+front em `../../docs/login.md`. Marcar admin: `npm run set-admin -- <email|uid> [--remove]`.
 
 ## Cache
 

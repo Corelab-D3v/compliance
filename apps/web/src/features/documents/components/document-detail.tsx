@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
+import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { docKind, todayInSaoPaulo } from "@/lib/documents";
 import { dateBR, timeBR } from "@/lib/format";
@@ -28,8 +29,8 @@ export async function DocumentDetail({
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [doc, all] = await Promise.all([
-    getDocument(id).catch(() => null),
-    listDocuments().catch(() => []),
+    getDocument(id).catch(nullIfNotFound),
+    listDocuments(),
   ]);
   if (!doc) notFound();
   const today = todayInSaoPaulo();

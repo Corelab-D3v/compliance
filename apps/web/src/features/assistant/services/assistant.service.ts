@@ -3,15 +3,11 @@ import { apiFetch } from "@/lib/api-client";
 import { env } from "@/lib/env";
 import { type AskInput, answerSchema } from "../types";
 
-export function askQuestion(input: AskInput, clientIp?: string) {
-  const headers: Record<string, string> =
-    env.INTERNAL_API_KEY && clientIp
-      ? { "x-internal-key": env.INTERNAL_API_KEY, "x-client-ip": clientIp }
-      : {};
+export function askQuestion(input: AskInput) {
   return apiFetch(
     "/question",
     answerSchema,
-    { method: "POST", body: JSON.stringify(input), headers },
+    { method: "POST", body: JSON.stringify(input) },
     env.ASSISTANT_URL,
   );
 }

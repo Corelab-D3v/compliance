@@ -185,11 +185,8 @@ export async function SecurityPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const [incidents, stats] = await Promise.all([
-    listIncidents().catch(() => null),
-    getStats().catch(() => null),
-  ]);
-  const all = incidents ?? [];
+  const [incidents, stats] = await Promise.all([listIncidents(), getStats()]);
+  const all = incidents;
   const status = (Object.keys(SITUACAO) as IncidentStatus[]).includes(
     sp.status as IncidentStatus,
   )

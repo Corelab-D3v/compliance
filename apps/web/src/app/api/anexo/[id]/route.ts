@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { apiHeaders } from "@/lib/api-client";
 import { env } from "@/lib/env";
 
 export async function GET(
@@ -10,9 +11,7 @@ export async function GET(
     return new Response("Arquivo não encontrado.", { status: 404 });
   const res = await fetch(new URL(`/attachment/${id}/download`, env.API_URL), {
     redirect: "manual",
-    headers: env.INTERNAL_API_KEY
-      ? { "x-internal-key": env.INTERNAL_API_KEY }
-      : undefined,
+    headers: await apiHeaders(),
   }).catch(() => null);
   const location = res?.headers.get("location");
   if (res && res.status >= 300 && res.status < 400 && location)

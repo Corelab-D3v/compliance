@@ -166,8 +166,8 @@ export async function ConformidadePage({
   const sp = await searchParams;
   const n = sp.n === "5" || sp.n === "10" ? Number(sp.n) : null;
   const [history, incidents] = await Promise.all([
-    evaluationHistory().catch(() => []),
-    listIncidents().catch(() => []),
+    evaluationHistory(),
+    listIncidents(),
   ]);
   const runs = history
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))

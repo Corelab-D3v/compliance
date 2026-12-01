@@ -1,8 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
 import { ApiError } from "@/lib/api-client";
-import { visitorIp } from "@/lib/client-ip";
 import { type AskResult, askInputSchema } from "../types";
 import { askQuestion } from "./assistant.service";
 
@@ -17,7 +15,7 @@ export async function askLina(input: {
   }
 
   try {
-    const data = await askQuestion(parsed.data, visitorIp(await headers()));
+    const data = await askQuestion(parsed.data);
     return { ok: true, data };
   } catch (error) {
     if (error instanceof ApiError && error.status === 429) {

@@ -8,18 +8,16 @@ import {
 import { listIncidents } from "@/features/security/services/incidents.service";
 import { evaluationHistory } from "@/features/transparency/services/transparency.service";
 
-/** Tudo que o início mostra, buscado em paralelo; cada parte pode faltar sem derrubar a página. */
+/** Tudo que o início mostra, buscado em paralelo. Falha (429, queda) vai para a tela de erro: nunca vira zero. */
 export async function loadDashboard() {
   const [docs, interactions, stats, history, pending, incidents] =
     await Promise.all([
-      listDocuments().catch(() => []),
-      listInteractions(100).catch(() => []),
-      getStats().catch(() => null),
-      evaluationHistory().catch(() => []),
-      listHandoffs("pending")
-        .then((r) => r.data)
-        .catch(() => []),
-      listIncidents().catch(() => []),
+      listDocuments(),
+      listInteractions(100),
+      getStats(),
+      evaluationHistory(),
+      listHandoffs("pending").then((r) => r.data),
+      listIncidents(),
     ]);
   return {
     docs,

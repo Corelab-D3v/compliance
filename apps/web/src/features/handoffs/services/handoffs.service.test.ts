@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // server-only lança fora do Next
 vi.mock("server-only", () => ({}));
+// apiFetch lê os headers da requisição (IP do visitante); aqui não há requisição
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 const { listAttachments } = await import("./handoffs.service");
 

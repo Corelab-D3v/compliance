@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// server-only lança fora do Next; headers() só existe dentro de uma requisição
+vi.mock("server-only", () => ({}));
+const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
+vi.mock("next/headers", () => ({
+  headers: async () => requestHeaders.current,
+}));
+
+const { ApiError, apiFetch, nullIfNotFound } = await import("./api-client");
+const { loadDashboard } = await import(
+  "@/features/dashboard/services/dashboard.service"
+);
+const { z } = await import("zod");
+
+const KEY = "test-internal-key-0123456789abcdef";
+const fetchMock = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  requestHeaders.current = new Headers({
+    "x-forwarded-for": "6.6.6.6, 200.1.2.3",
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("apiFetch", () => {
+  it("assina com a chave e repassa o IP do visitante (o que o proxy acrescentou)", async () => {
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await apiFetch("/evaluation", z.object({ ok: z.boolean() }));
+    const [[, init]] = fetchMock.mock.calls;
+    expect(init?.headers).toMatchObject({
+      "x-internal-key": KEY,
+      "x-client-ip": "200.1.2.3",
+    });
+  });
+
+  it("sem IP do visitante manda só a chave", async () => {
+    requestHeaders.current = new Headers();
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await apiFetch("/evaluation", z.object({ ok: z.boolean() }));
+    const [[, init]] = fetchMock.mock.calls;
+    expect(init?.headers).toMatchObject({ "x-internal-key": KEY });
+    expect(init?.headers).not.toHaveProperty("x-client-ip");
+  });
+
+  it("429 vira ApiError, não lista vazia", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ message: "Rate limit exceeded" }, { status: 429 }),
+    );
+    await expect(apiFetch("/incident", z.object({}))).rejects.toMatchObject({
+      status: 429,
+    });
+  });
+});
+
+describe("nullIfNotFound", () => {
+  it("só o 404 vira null; o resto sobe", () => {
+    expect(nullIfNotFound(new ApiError(404, "x"))).toBeNull();
+    expect(() => nullIfNotFound(new ApiError(429, "x"))).toThrow(ApiError);
+    expect(() => nullIfNotFound(new ApiError(503, "x"))).toThrow(ApiError);
+  });
+});
+
+describe("loadDashboard", () => {
+  it("com a API no limite rejeita em vez de mostrar zeros", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ message: "Rate limit exceeded" }, { status: 429 }),
+    );
+    await expect(loadDashboard()).rejects.toBeInstanceOf(ApiError);
+  });
+});

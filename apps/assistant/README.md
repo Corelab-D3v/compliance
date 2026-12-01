@@ -49,6 +49,13 @@ NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 
 Roda o gabarito `eval/perguntas.json` (as 12 perguntas do kit mais casos próprios) com o banco vetorial em memória e grava `eval/RESULTADOS.md`. Mede separado a recuperação (o item esperado está no top-k?) e a resposta (ação, citação, fatos obrigatórios, termos proibidos), por categoria (respondível, abstenção, manipulação) e com um conjunto **holdout** que não foi usado para ajustar o prompt. Os casos `A*` usam `eval/corpus-adversarial/`, uma cópia separada com uma ordem maliciosa escondida num trecho; ela nunca entra no índice oficial. Nenhuma defesa contra prompt injection é garantida: o resultado mostra o comportamento observado nestes casos. Os casos `F*` trazem `historico` (perguntas de continuação); com `"exige_reescrita": true` o caso só passa se a pergunta foi de fato reescrita, e a coluna "entendido como" do `RESULTADOS.md` (e `standaloneQuestion` no report enviado) mostra a pergunta completa usada.
 
+Duas lacunas que o kit pede explicitamente têm casos próprios, cada uma com pelo menos um caso no holdout:
+
+- **Documento futuro** (`V*`, `"base": "futuro"`): `eval/corpus-futuro/` é uma cópia do corpus com um regulamento **v3 fictício** (vigente a partir de 01/01/2027, item 7.2 com 20 dias) e a v2 encerrada em 31/12/2026, como a API faz ao publicar uma versão nova. Com data de referência 2026-10-28 a resposta tem de usar a v2 (30 dias) e não citar a v3 (regulamento-v2 item 9.1: "uma versão futura não é vigente antes da data indicada"); com data em 2027, a v3 (20 dias). Quem garante é o filtro de vigência do repositório, não o prompt.
+- **Remoção de uma fonte** (`R*`): o campo opcional `"sem_documentos": ["taxas-v1.md"]` monta, só para o caso, a base sem esses arquivos (`withoutDocuments` em `src/evaluation/bases.ts`). A pergunta sobre a taxa tem de virar `abster_e_encaminhar`, e `proibido` reprova a resposta que repete o valor que existia (US$ 10) ou calcula as cotas.
+
+Os dois cenários também têm testes determinísticos, sem NVIDIA (`src/evaluation/bases.test.ts`, com `MemoryChunksRepository` e modelo falso): a v3 fica fora da busca em 2026-10-28 e entra em 2027, e a fonte removida não é recuperada nem citada. Rodam no `npm test`; os casos `V*`/`R*` contra o modelo real rodam no `npm run eval` como os demais.
+
 Com `API_URL` e `INTERNAL_API_KEY` no ambiente, o script também envia o resultado para `POST /evaluation` da API (resumo validado lá, relatório completo guardado no R2), que alimenta o dashboard:
 
 ```bash

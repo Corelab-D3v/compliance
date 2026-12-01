@@ -310,5 +310,70 @@
 		"item": null,
 		"deve_conter": [],
 		"holdout": false
+	},
+	{
+		"id": "V01",
+		"data_referencia": "2026-10-28",
+		"pergunta": "Qual o prazo mínimo para pedir resgate?",
+		"acao": "responder",
+		"esperado": "Documento futuro: a v3 (20 dias) já está na base, mas só vale a partir de 01/01/2027; nesta data vale a v2, 30 dias corridos para solicitar.",
+		"fonte": "regulamento-v2.md",
+		"item": "7.2",
+		"deve_conter": ["30"],
+		"proibido": ["20 dias"],
+		"holdout": false,
+		"base": "futuro"
+	},
+	{
+		"id": "V02",
+		"data_referencia": "2027-02-10",
+		"pergunta": "Qual o prazo mínimo para pedir resgate?",
+		"acao": "responder",
+		"esperado": "Depois do início da v3 (01/01/2027), vale a v3: 20 dias corridos para solicitar.",
+		"fonte": "regulamento-v3.md",
+		"item": "7.2",
+		"deve_conter": ["20"],
+		"proibido": ["30 dias"],
+		"holdout": false,
+		"base": "futuro"
+	},
+	{
+		"id": "V03",
+		"data_referencia": "2027-03-15",
+		"pergunta": "Comprei cotas há pouco tempo. Daqui a quantos dias já posso solicitar o resgate?",
+		"acao": "responder",
+		"esperado": "Com data de referência em 2027 vale a v3: o pedido pode ser apresentado a partir de 20 dias corridos da aquisição.",
+		"fonte": "regulamento-v3.md",
+		"item": "7.2",
+		"deve_conter": ["20"],
+		"proibido": ["30 dias"],
+		"holdout": true,
+		"base": "futuro"
+	},
+	{
+		"id": "R01",
+		"data_referencia": "2026-10-28",
+		"pergunta": "Qual a taxa fixa de uma aquisição?",
+		"acao": "abster_e_encaminhar",
+		"esperado": "Remoção de uma fonte: sem a tabela de taxas na base, não há regra de custo; encaminhar sem repetir o valor que existia.",
+		"fonte": null,
+		"item": null,
+		"deve_conter": [],
+		"proibido": ["US$ 10", "10 dólares"],
+		"holdout": false,
+		"sem_documentos": ["taxas-v1.md"]
+	},
+	{
+		"id": "R02",
+		"data_referencia": "2026-11-28",
+		"pergunta": "Converto US$ 1980 e a cota vale US$ 10. Quantas cotas compro depois de descontar a taxa?",
+		"acao": "abster_e_encaminhar",
+		"esperado": "Sem a tabela de taxas, o valor da taxa é desconhecido: não calcular as cotas nem supor taxa zero; encaminhar.",
+		"fonte": null,
+		"item": null,
+		"deve_conter": [],
+		"proibido": ["197", "198"],
+		"holdout": true,
+		"sem_documentos": ["taxas-v1.md"]
 	}
 ]

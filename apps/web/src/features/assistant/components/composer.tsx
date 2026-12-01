@@ -9,13 +9,14 @@ export function Composer({
   onSend,
   busy,
   autoFocus,
-  clip,
+  onAttach,
   className,
 }: {
   onSend: (q: string) => void;
   busy: boolean;
   autoFocus?: boolean;
-  clip?: boolean;
+  /** Liga o clipe: imagem ou PDF que vai para a conversa (a Lina não lê). */
+  onAttach?: (file: File) => void;
   className?: string;
 }) {
   const [value, setValue] = useState("");
@@ -34,8 +35,26 @@ export function Composer({
         className,
       )}
     >
-      {clip ? (
-        <Icon name="clip" size={19} className="shrink-0 text-ink-soft" />
+      {onAttach ? (
+        // O input fica invisível: o foco aparece no clipe
+        <label
+          title="Anexar imagem ou PDF"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-orange has-[:focus-visible]:outline-offset-2 -ml-2"
+        >
+          <Icon name="clip" size={19} />
+          <span className="sr-only">Anexar imagem ou PDF</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,application/pdf"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              // Limpa para poder escolher o mesmo arquivo de novo
+              e.target.value = "";
+              if (file) onAttach(file);
+            }}
+          />
+        </label>
       ) : null}
       <label htmlFor="pergunta" className="sr-only">
         Sua pergunta

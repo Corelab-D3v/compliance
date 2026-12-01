@@ -7,18 +7,32 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
 import { askLina } from "../services/ask.action";
-import type { AskResult, Conversation, Turn } from "../types";
+import type { AskResult, Conversation, EndConversation, Turn } from "../types";
+
+/** Arquivo que o visitante enviou na conversa (a Lina não lê; fica para a equipe se houver encaminhamento). */
+export type SentFile = {
+  key: string;
+  name: string;
+  status: "sending" | "sent" | "refused";
+  message?: string;
+};
 
 type LinaChat = {
   turns: Turn[];
   ask: (raw: string, referenceDate?: string) => boolean;
+  /** Encerra a conversa atual (exclui os arquivos na API) e começa outra. */
   reset: () => void;
   open: (c: Conversation) => void;
+  attach: (file: File) => void;
+  files: SentFile[];
+  /** Aviso do último encerramento; sobrevive ao reset. */
+  notice: string | null;
   conversationId?: string;
   busy: boolean;
   date: string;
@@ -27,12 +41,37 @@ type LinaChat = {
 
 const Ctx = createContext<LinaChat | null>(null);
 
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** Texto do aviso a partir de { deleted, keptForHandoff, pending } da API. */
+function endNotice({ deleted, keptForHandoff, pending }: EndConversation) {
+  if (keptForHandoff)
+    return `Conversa encerrada. ${count(keptForHandoff, "documento fica", "documentos ficam")} com a equipe até o atendimento terminar e depois ${keptForHandoff === 1 ? "é excluído" : "são excluídos"}.`;
+  if (pending)
+    return `Conversa encerrada. ${count(pending, "documento ainda será excluído", "documentos ainda serão excluídos")} em instantes.`;
+  if (deleted)
+    return `Conversa encerrada. Excluímos ${count(deleted, "documento seu", "documentos seus")}.`;
+  return "Conversa encerrada.";
+}
+
 /** Uma conversa só para o app inteiro: a prévia do início e a página do chat mostram a mesma. */
 export function LinaChatProvider({ children }: { children: ReactNode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState<string>();
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<SentFile[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  // A conversa nasce no navegador na 1ª ação (pergunta ou arquivo): em handler/effect, nunca no render
+  const idRef = useRef<string | undefined>(undefined);
+  const ensureId = useCallback(() => {
+    if (!idRef.current) {
+      idRef.current = crypto.randomUUID();
+      setConversationId(idRef.current);
+    }
+    return idRef.current;
+  }, []);
 
   // A data de hoje só existe no navegador; no servidor o campo começa vazio
   useEffect(() => {
@@ -45,6 +84,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       if (question.length < 3 || busy) return false;
       const ref = referenceDate || date || todayInSaoPaulo();
       const id = crypto.randomUUID();
+      setNotice(null);
       setTurns((t) => [
         ...t,
         { id, question, referenceDate: ref, status: "pending" },
@@ -55,7 +95,11 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
         setTurns((t) =>
           t.map((turn) => (turn.id === id ? { ...turn, ...p } : turn)),
         );
-      const input = { question, referenceDate: ref, conversationId };
+      const input = {
+        question,
+        referenceDate: ref,
+        conversationId: ensureId(),
+      };
       askStream(input, {
         rewrite: (rewritten) => patch({ rewritten }),
         hits: (hits) => patch({ hits }),
@@ -79,7 +123,6 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
               ? { status: "done", answer: res.data }
               : { status: "error", error: res.message },
           );
-          if (res.ok) setConversationId(res.data.conversationId);
         })
         .catch(() => {
           setTurns((t) =>
@@ -97,39 +140,120 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
         .finally(() => setBusy(false));
       return true;
     },
-    [busy, conversationId, date],
+    [busy, date, ensureId],
   );
 
-  const reset = useCallback(() => {
-    setTurns([]);
+  const attach = useCallback(
+    (file: File) => {
+      const key = crypto.randomUUID();
+      const patch = (p: Partial<SentFile>) =>
+        setFiles((f) => f.map((x) => (x.key === key ? { ...x, ...p } : x)));
+      setNotice(null);
+      setFiles((f) => [...f, { key, name: file.name, status: "sending" }]);
+      const body = new FormData();
+      body.set("conversationId", ensureId());
+      body.set("file", file);
+      fetch("/api/lina/attachment", { method: "POST", body })
+        .then(async (res) => {
+          if (res.ok) return patch({ status: "sent" });
+          const json = await res.json().catch(() => null);
+          patch({
+            status: "refused",
+            message: json?.message ?? "Arquivo recusado.",
+          });
+        })
+        .catch(() =>
+          patch({
+            status: "refused",
+            message: "Não consegui enviar o arquivo agora.",
+          }),
+        );
+    },
+    [ensureId],
+  );
+
+  // Encerra na API (exclui os arquivos do visitante) e mostra o aviso; a tela limpa sem esperar
+  const end = useCallback(() => {
+    const id = idRef.current;
+    idRef.current = undefined;
     setConversationId(undefined);
+    setFiles([]);
+    if (!id) return;
+    fetch("/api/lina/end", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId: id }),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        setNotice(endNotice(await res.json()));
+      })
+      .catch(() =>
+        setNotice(
+          "Não consegui excluir agora; seus documentos são excluídos automaticamente em até 2 horas.",
+        ),
+      );
   }, []);
 
-  const open = useCallback((c: Conversation) => {
-    setTurns(
-      c.turns.map((t) => ({
-        id: t.id,
-        question: t.question,
-        referenceDate: t.referenceDate,
-        status: "done",
-        answer: {
-          action: t.action,
-          answer: t.answer,
-          sources: t.sources,
-          conversationId: c.id,
-          interactionId: t.id,
-          rewrittenQuestion: t.rewrittenQuestion,
-        },
-      })),
-    );
-    setConversationId(c.id);
-    const last = c.turns.at(-1);
-    if (last) setDate(last.referenceDate);
-  }, []);
+  const reset = useCallback(() => {
+    end();
+    setTurns([]);
+  }, [end]);
+
+  const open = useCallback(
+    (c: Conversation) => {
+      // Trocar de conversa encerra a atual: os arquivos dela não ficam esperando a faxina
+      if (idRef.current !== c.id) end();
+      setTurns(
+        c.turns.map((t) => ({
+          id: t.id,
+          question: t.question,
+          referenceDate: t.referenceDate,
+          status: "done",
+          answer: {
+            action: t.action,
+            answer: t.answer,
+            sources: t.sources,
+            conversationId: c.id,
+            interactionId: t.id,
+            rewrittenQuestion: t.rewrittenQuestion,
+          },
+        })),
+      );
+      idRef.current = c.id;
+      setConversationId(c.id);
+      const last = c.turns.at(-1);
+      if (last) setDate(last.referenceDate);
+    },
+    [end],
+  );
 
   const value = useMemo(
-    () => ({ turns, ask, reset, open, conversationId, busy, date, setDate }),
-    [turns, ask, reset, open, conversationId, busy, date],
+    () => ({
+      turns,
+      ask,
+      reset,
+      open,
+      attach,
+      files,
+      notice,
+      conversationId,
+      busy,
+      date,
+      setDate,
+    }),
+    [
+      turns,
+      ask,
+      reset,
+      open,
+      attach,
+      files,
+      notice,
+      conversationId,
+      busy,
+      date,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

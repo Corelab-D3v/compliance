@@ -11,6 +11,7 @@ import { loadConversation } from "../services/conversations.action";
 import type { Source, Turn } from "../types";
 import { ChatThread, LinaBubble, Sugestoes } from "./chat-thread";
 import { Composer } from "./composer";
+import { ConversationFiles, FilesPrivacy } from "./conversation-files";
 import { DemoMode } from "./demo-mode";
 import { HistoryDrawer } from "./history-drawer";
 import { LinaHeader } from "./lina-header";
@@ -31,8 +32,17 @@ const pill =
 export function ChatPage() {
   const params = useSearchParams();
   const router = useRouter();
-  const { turns, ask, reset, open, conversationId, busy, date, setDate } =
-    useLinaChat();
+  const {
+    turns,
+    ask,
+    reset,
+    open,
+    attach,
+    conversationId,
+    busy,
+    date,
+    setDate,
+  } = useLinaChat();
   const [history, setHistory] = useState(false);
   const [demo, setDemo] = useState(false);
   const [animated, setAnimated] = useStagePref();
@@ -158,6 +168,7 @@ export function ChatPage() {
             onClick={reset}
             className={pill}
             aria-label="Novo chat"
+            title="Encerra esta conversa (exclui seus documentos) e começa outra"
           >
             <Icon name="plus" size={15} />{" "}
             <span className="max-sm:hidden">Novo chat</span>
@@ -222,13 +233,20 @@ export function ChatPage() {
 
         <div className="px-4 pt-2 pb-4 sm:px-6">
           <div className="mx-auto max-w-[780px]">
+            <ConversationFiles />
             <div style={morph("lina-composer", "lina-part")}>
-              <Composer onSend={(q) => ask(q)} busy={busy} clip autoFocus />
+              <Composer
+                onSend={(q) => ask(q)}
+                busy={busy}
+                onAttach={attach}
+                autoFocus
+              />
             </div>
             <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11.5px] text-ink-soft">
               <Icon name="info" size={14} />
               Fontes e referências são exibidas nas respostas.
             </p>
+            <FilesPrivacy />
           </div>
         </div>
       </section>

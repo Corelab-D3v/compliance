@@ -42,8 +42,10 @@ export const findPhrase = (words: string[], phrase: string[]) => {
 };
 
 /**
- * Conceitos do domínio, tirados dos títulos dos itens e dos termos do corpus (não das perguntas
- * de holdout do gabarito). Um conceito sem termo no corpus simplesmente não vira nó.
+ * Conceitos do domínio, tirados dos títulos dos itens e dos termos do corpus. Alguns termos são só
+ * sinônimos do lado da pergunta ("quanto tempo", "antigo", "recebo"), vindos do uso comum e das
+ * perguntas de desenvolvimento do gabarito; nunca das de holdout. Um conceito sem termo no corpus
+ * simplesmente não vira nó.
  */
 export const CONCEPTS: Record<string, string[]> = {
 	resgate: ["resgat*", "sacar", "saque"],
@@ -95,7 +97,7 @@ export const CONCEPTS: Record<string, string[]> = {
 	],
 	imposto: ["imposto", "tribut*"],
 	extrato: ["extrato", "segunda via"],
-	transferencia: ["transfer*", "outra conta", "entre conta"],
+	transferencia: ["transfer*"],
 	canal: ["canal", "chat", "mail", "email"],
 	seguranca: ["senha", "codigo de acesso", "seguranca"],
 	reclamacao: ["reclamac*", "protocolo"],
@@ -139,8 +141,9 @@ const DOCUMENT_ALIASES: Record<string, string> = {
 export const documentNames = (keys: Iterable<string>) => {
 	const names = new Map<string, string>();
 	for (const key of keys) names.set(key, key);
+	// Apelido de documento que não está neste corpus não vira nome (nem aresta para nó inexistente)
 	for (const [alias, key] of Object.entries(DOCUMENT_ALIASES))
-		names.set(alias, key);
+		if (names.has(key)) names.set(alias, key);
 	return [...names].map(
 		([name, key]) => ({ words: name.split(" "), key }) as const,
 	);

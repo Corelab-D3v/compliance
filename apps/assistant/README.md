@@ -64,7 +64,7 @@ DOCUMENTO -PREVALECE_SOBRE-> DOCUMENTO  (com o id do item que declara a priorida
 - SUBSTITUI: versões do mesmo documento em ordem de vigência. ALTERA: item de mesmo número em versões seguidas com texto diferente (no corpus: 1.1, 2.2 e 7.2 do regulamento; o 1.1 ganhou uma frase na v2).
 - CITA pelas remissões do texto: "item 8.1 do regulamento", "termo de ciência de riscos, item 1.5", e sem documento por perto é o próprio ("observado o prazo do item 7.2"). Aponta o item de mesmo número em todas as versões do alvo; a vigência decide na consulta (regulamento 9.2). Remissão só ao documento ("conforme a política de documentos de teste") vira ITEM -CITA-> DOCUMENTO e não puxa itens.
 - PREVALECE_SOBRE pela regra escrita "o regulamento vigente prevalece sobre a FAQ" (regulamento 9.1). O comunicado da base de conflito não declara prioridade, então não ganha aresta.
-- CONCEITO por uma lista fechada de termos do domínio (`src/infra/graph/vocabulary.ts`: resgate, taxa, aquisição, aporte, cadastro, origem dos recursos, perfil do investidor, liquidação, prazo, câmbio, imposto, extrato…), tirada dos títulos dos itens e do texto do corpus, não das perguntas de holdout. Normalização simples: minúsculas, sem acento, singular. Termo no título do item vale o dobro, e cada conceito pesa pela raridade (IDF). Item que altera a versão anterior também trata de "versão".
+- CONCEITO por uma lista fechada de termos do domínio (`src/infra/graph/vocabulary.ts`: resgate, taxa, aquisição, aporte, cadastro, origem dos recursos, perfil do investidor, liquidação, prazo, câmbio, imposto, extrato…), tirada dos títulos dos itens e do texto do corpus; alguns sinônimos só do lado da pergunta ("quanto tempo", "antigo", "recebo") vêm do uso comum e das perguntas de desenvolvimento, nunca das de holdout. Normalização simples: minúsculas, sem acento, singular. Termo no título do item vale o dobro, e cada conceito pesa pela raridade (IDF). Item que altera a versão anterior também trata de "versão".
 
 O grafo é reconstruído junto com a reindexação, versionado como a coleção do Qdrant: `corpus_<hash>` (hash do corpus + `GRAPH_VERSION`, que sobe quando a construção muda). Se já existe, é reaproveitado; os outros são apagados. Falha ao gravar o grafo é logada e não impede a indexação: as perguntas seguem só com o vetor.
 
@@ -88,7 +88,16 @@ SELECT * FROM cypher('corpus_<hash>', $$ MATCH ()-[e]->() RETURN type(e), count(
 SELECT * FROM cypher('corpus_<hash>', $$ MATCH (a:Documento)-[p:PREVALECE_SOBRE]->(b:Documento) RETURN a.id, b.id, p.item $$) AS (a agtype, b agtype, i agtype);
 SELECT * FROM cypher('corpus_<hash>', $$ MATCH (s:Item)-[:CITA]->(t:Item) WHERE s.arquivo = 'faq-v1.md' RETURN s.numero, t.arquivo, t.numero $$) AS (s agtype, f agtype, t agtype);
 SELECT * FROM cypher('corpus_<hash>', $$ MATCH (i:Item)-[:TRATA_DE]->(c:Conceito {id: 'resgate'}) RETURN i.arquivo, i.numero $$) AS (f agtype, n agtype);
+-- Mesmo formato das consultas do assistente: parâmetro agtype, IN $lista, mapa no RETURN e aresta sem direção
+PREPARE conceitos(agtype) AS SELECT * FROM cypher('corpus_<hash>', $$ MATCH (i:Item)-[t:TRATA_DE]->(c:Conceito) WHERE c.id IN $conceitos RETURN {arquivo: i.arquivo, numero: i.numero, peso: c.peso, titulo: t.titulo} $$, $1) AS (r agtype);
+EXECUTE conceitos('{"conceitos": ["resgate", "taxa"]}');
+PREPARE altera(agtype) AS SELECT * FROM cypher('corpus_<hash>', $$ MATCH (s:Item)-[:ALTERA]-(i:Item) WHERE s.numero IN $numeros RETURN {de: s.arquivo, para: i.arquivo, numero: i.numero} $$, $1) AS (r agtype);
+EXECUTE altera('{"numeros": ["7.2"]}');
 ```
+
+Ponta a ponta: no `POST /question/stream` com "Quanto custa fazer um pedido de resgate?", algum hit do evento `retrieval` deve vir com `via: "grafo"` (ou todos com `"vetor"`, se o vetor já trouxe os mesmos itens), e o log não pode ter `graph build failed` nem `graph query failed`.
+
+**Ordem de subida:** o grafo é gravado na indexação do boot. Se o Postgres com AGE ainda não estiver de pé, o erro é logado (`graph build failed`) e o assistente segue só com o vetor até a próxima reindexação, sem nova tentativa automática. Suba o AGE antes do assistente; se subiu depois, chame `POST /reindex` com `x-internal-key` (ou faça um novo deploy do assistente).
 
 ## Avaliação
 

@@ -95,6 +95,10 @@ export class AgeGraphRepository implements IGraphRepository {
 			const label = labels(graph);
 			for (const e of graph.arestas) {
 				const { tipo, de, para, ...props } = e;
+				if (!label.has(de) || !label.has(para))
+					throw new Error(
+						`aresta ${tipo} para nó inexistente: ${de} → ${para}`,
+					);
 				const set = Object.keys(props)
 					.map((k) => `${k}: $${k}`)
 					.join(", ");

@@ -160,6 +160,28 @@ describe("buildGraph (corpus oficial)", async () => {
 });
 
 describe("buildGraph (cópias de teste)", () => {
+	it.each([
+		"corpus",
+		"eval/corpus-adversarial",
+		"eval/corpus-conflito",
+		"eval/corpus-futuro",
+	])(
+		"%s: toda aresta liga nós que existem (apelido de documento ausente não vira aresta)",
+		async (dir) => {
+			const { graph } = await load(dir);
+			const nodes = new Set([
+				...graph.documentos.map((d) => d.id),
+				...graph.versoes.map((v) => v.id),
+				...graph.itens.map((i) => i.id),
+				...graph.conceitos.map((c) => c.id),
+			]);
+			for (const e of graph.arestas) {
+				expect(nodes.has(e.de), `${e.tipo} ${e.de}`).toBe(true);
+				expect(nodes.has(e.para), `${e.tipo} ${e.para}`).toBe(true);
+			}
+		},
+	);
+
 	it("documento futuro: v3 substitui a v2, que substitui a v1", async () => {
 		const { has } = await load("eval/corpus-futuro");
 		expect(has("SUBSTITUI", "regulamento-v3.md", "regulamento-v2.md")).toBe(

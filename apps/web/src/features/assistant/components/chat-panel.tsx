@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "@/components/ui/icon";
-import { Sparks } from "@/components/ui/illustrations";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import { useLinaChat } from "../hooks/use-lina-chat";
 import { morph, navigateWithMorph } from "../lib/morph";
@@ -21,13 +20,24 @@ const SUGESTOES = [
   "Quais as regras de cadastro?",
 ];
 
+export type LinaSuggestion = {
+  icon: IconName;
+  title: string;
+  body: string;
+  href: string;
+  cta: string;
+  tone?: "orange" | "teal" | "danger";
+};
+
 /** A prévia da Lina no início. Ao perguntar, o painel se expande na página do chat. */
 export function ChatPanel({
   open = true,
   onClose,
+  suggestions = [],
 }: {
   open?: boolean;
   onClose?: () => void;
+  suggestions?: LinaSuggestion[];
 }) {
   const { turns, ask, busy } = useLinaChat();
   const router = useRouter();
@@ -54,7 +64,7 @@ export function ChatPanel({
       inert={!open}
       style={morph("lina-chat", "lina-morph")}
       className={cn(
-        "card flex min-w-0 flex-col overflow-hidden transition-opacity duration-200 xl:sticky xl:top-6 xl:mt-4 xl:h-[calc(100dvh/var(--zoom,1)-112px)] xl:min-h-[600px]",
+        "card flex min-w-0 flex-col overflow-hidden transition-opacity duration-200 xl:sticky xl:top-[80px] xl:mt-4 xl:h-[calc(100dvh/var(--zoom,1)-104px)] xl:min-h-[600px]",
         !open && "max-xl:hidden xl:pointer-events-none xl:opacity-0",
       )}
     >
@@ -115,37 +125,60 @@ export function ChatPanel({
           )}
         </div>
 
-        {turns.length === 0 ? (
-          <div
-            className="pointer-events-none relative mx-6 mb-1 min-h-0 flex-1"
-            style={{ containerType: "size" }}
-            aria-hidden="true"
-          >
-            <div
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-peach/70"
-              style={{
-                width: "min(100cqw, 86cqh)",
-                height: "min(100cqw, 86cqh)",
-              }}
-            />
-            <div
-              className="absolute left-1/2 -translate-x-1/2 rounded-[50%] bg-teal-mist"
-              style={{
-                bottom: "3cqh",
-                width: "min(60cqw, 52cqh)",
-                height: "8cqh",
-              }}
-            />
-            <Sparks className="absolute top-[6%] right-[6%]" />
-            <Image
-              src="/lina/ola.webp"
-              alt=""
-              width={300}
-              height={450}
-              className="absolute inset-x-0 mx-auto w-auto animate-rise object-contain"
-              style={{ top: "4cqh", height: "90cqh" }}
-            />
+        {turns.length === 0 && suggestions.length > 0 ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-2">
+            <div className="mt-2 border-border border-t pt-4">
+              <p className="text-[11px] text-ink-faint uppercase tracking-[0.12em]">
+                Separei o que precisa de você
+              </p>
+              <ul className="mt-2.5 space-y-2">
+                {suggestions.map((x, i) => (
+                  <li
+                    key={x.title}
+                    style={{
+                      animation: `rise 420ms var(--ease-out) ${120 + i * 60}ms both`,
+                    }}
+                  >
+                    <Link
+                      href={x.href}
+                      className="group flex gap-3 rounded-[14px] border border-border bg-surface p-3 transition-colors hover:border-border-strong hover:bg-surface-2/60"
+                    >
+                      <span
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-[9px]",
+                          x.tone === "danger"
+                            ? "bg-pill-orange text-danger"
+                            : x.tone === "orange"
+                              ? "bg-pill-orange text-pill-orange-ink"
+                              : "bg-teal-soft text-teal",
+                        )}
+                      >
+                        <Icon name={x.icon} size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-[13.5px] text-ink leading-snug">
+                          {x.title}
+                        </span>
+                        <span className="mt-0.5 block text-[12.5px] text-ink-soft leading-snug">
+                          {x.body}
+                        </span>
+                        <span className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] text-teal">
+                          {x.cta}
+                          <Icon
+                            name="arrowRight"
+                            size={13}
+                            className="transition-transform duration-150 group-hover:translate-x-0.5"
+                          />
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
+        ) : turns.length === 0 ? (
+          <div className="flex-1" />
         ) : null}
 
         <div className="px-5 pt-3 pb-4">

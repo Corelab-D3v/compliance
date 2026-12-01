@@ -2,75 +2,199 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/cn";
+import { waveform } from "../lib/waveform";
 
-/**
- * Lê a resposta em voz alta (GET /api/speech?interactionId=). Mínimo de propósito:
- * o visual definitivo é do front novo. Só manda o id; o texto sai da API no servidor.
- * fetch + blob, não <audio src>: uma requisição por leitura (sem Range repetindo a síntese)
- * e a mensagem de erro do servidor chega ao visitante.
- */
-export function ListenButton({ interactionId }: { interactionId: string }) {
-  const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
+const BARS = 32;
+let stopCurrent: (() => void) | null = null;
+
+const clock = (s: number) => {
+  const t = Math.max(0, Math.ceil(s));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+};
+
+async function fetchSpeech(interactionId: string) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(
+      `/api/speech?interactionId=${encodeURIComponent(interactionId)}`,
+    );
+    if (res.ok) return res.arrayBuffer();
+    if (res.status === 404 && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+    const body: unknown = await res.json().catch(() => null);
+    throw new Error(
+      body && typeof body === "object" && "message" in body
+        ? String(body.message)
+        : "Não consegui carregar a voz.",
+    );
+  }
+}
+
+type State = "idle" | "loading" | "paused" | "playing" | "error";
+
+export function ListenButton({
+  interactionId,
+  onSpeaking,
+}: {
+  interactionId: string;
+  onSpeaking?: (speaking: boolean) => void;
+}) {
+  const [state, setState] = useState<State>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [peaks, setPeaks] = useState<number[]>([]);
+  const [time, setTime] = useState({ at: 0, total: 0 });
   const audio = useRef<HTMLAudioElement | null>(null);
   const url = useRef<string | null>(null);
+  const frame = useRef(0);
+  const speaking = useRef(onSpeaking);
+  speaking.current = onSpeaking;
 
-  const stop = () => {
-    audio.current?.pause();
-    audio.current = null;
-    if (url.current) URL.revokeObjectURL(url.current);
-    url.current = null;
-    setState("idle");
+  const tick = () => {
+    const a = audio.current;
+    if (!a) return;
+    setTime({ at: a.currentTime, total: a.duration || 0 });
+    frame.current = requestAnimationFrame(tick);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao desmontar
-  useEffect(() => stop, []);
 
-  const play = async () => {
-    setError(null);
-    setState("loading");
+  const pause = () => {
+    cancelAnimationFrame(frame.current);
+    audio.current?.pause();
+    if (stopCurrent === pause) stopCurrent = null;
+    speaking.current?.(false);
+    setState((s) => (s === "playing" ? "paused" : s));
+  };
+
+  const resume = async () => {
+    const a = audio.current;
+    if (!a) return;
+    if (stopCurrent && stopCurrent !== pause) stopCurrent();
+    stopCurrent = pause;
+    if (a.ended) a.currentTime = 0;
+    setState("playing");
+    speaking.current?.(true);
     try {
-      const res = await fetch(
-        `/api/speech?interactionId=${encodeURIComponent(interactionId)}`,
-      );
-      if (!res.ok) {
-        const body: unknown = await res.json().catch(() => null);
-        throw new Error(
-          body && typeof body === "object" && "message" in body
-            ? String(body.message)
-            : "Não consegui carregar o áudio.",
-        );
-      }
-      url.current = URL.createObjectURL(await res.blob());
-      audio.current = new Audio(url.current);
-      audio.current.onended = stop;
-      setState("playing");
-      await audio.current.play();
-    } catch (e) {
-      stop();
-      setError(e instanceof Error ? e.message : "Não consegui tocar o áudio.");
+      await a.play();
+      frame.current = requestAnimationFrame(tick);
+    } catch {
+      pause();
     }
   };
 
+  const load = async () => {
+    setError(null);
+    setState("loading");
+    try {
+      const buffer = await fetchSpeech(interactionId);
+      setPeaks(waveform(buffer, BARS));
+      url.current = URL.createObjectURL(
+        new Blob([buffer], { type: "audio/wav" }),
+      );
+      const a = new Audio(url.current);
+      a.onended = () => {
+        pause();
+        setState("paused");
+        setTime({ at: a.duration, total: a.duration });
+      };
+      a.onloadedmetadata = () => setTime({ at: 0, total: a.duration });
+      audio.current = a;
+      await resume();
+    } catch (e) {
+      setState("error");
+      setError(e instanceof Error ? e.message : "Não consegui tocar a voz.");
+    }
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao desmontar
+  useEffect(
+    () => () => {
+      pause();
+      audio.current = null;
+      if (url.current) URL.revokeObjectURL(url.current);
+    },
+    [],
+  );
+
+  if (state === "idle" || state === "loading" || state === "error") {
+    const loading = state === "loading";
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          onClick={load}
+          disabled={loading}
+          aria-busy={loading}
+          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12.5px] text-ink-soft transition-[color,transform] duration-150 ease-out hover:text-ink active:scale-[0.97] disabled:cursor-wait"
+        >
+          {loading ? (
+            <span aria-hidden className="flex h-3 items-end gap-[2px]">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="h-full w-[2px] origin-bottom rounded-full bg-teal motion-safe:animate-[eq_0.9s_ease-in-out_infinite]"
+                  style={{ animationDelay: `${i * 0.15}s` }}
+                />
+              ))}
+            </span>
+          ) : (
+            <Icon name="volume" size={13} />
+          )}
+          {loading ? "Preparando a voz…" : "Ouvir a Lina"}
+        </button>
+        {error ? (
+          <span role="status" className="text-[12.5px] text-ink-soft">
+            {error}
+          </span>
+        ) : null}
+      </span>
+    );
+  }
+
+  const playing = state === "playing";
+  const progress = time.total > 0 ? time.at / time.total : 0;
+  const seek = (i: number) => {
+    const a = audio.current;
+    if (!a?.duration) return;
+    a.currentTime = (i / BARS) * a.duration;
+    setTime({ at: a.currentTime, total: a.duration });
+    if (!playing) resume();
+  };
+
   return (
-    <>
+    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1">
       <button
         type="button"
-        onClick={state === "idle" ? play : stop}
-        aria-busy={state === "loading"}
-        className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
+        onClick={playing ? pause : resume}
+        aria-label={playing ? "Pausar a voz da Lina" : "Ouvir de novo"}
+        className="grid size-6 shrink-0 place-items-center rounded-full bg-teal-strong text-on-accent transition-transform duration-150 ease-out active:scale-[0.94]"
       >
-        <Icon name="volume" size={13} />
-        {state === "loading"
-          ? "Carregando áudio…"
-          : state === "playing"
-            ? "Parar leitura"
-            : "Ouvir resposta"}
+        <Icon name={playing ? "pause" : "play"} size={12} />
       </button>
-      {error ? (
-        <span role="status" className="text-[12.5px] text-ink-soft">
-          {error}
-        </span>
-      ) : null}
-    </>
+      <span className="flex h-5 items-center gap-[2px]">
+        {peaks.map((p, i) => (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: barras fixas, na ordem do áudio
+            key={i}
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={() => seek(i)}
+            className="flex h-full w-[3px] items-center"
+          >
+            <span
+              className={cn(
+                "w-[2px] rounded-full transition-colors duration-150",
+                (i + 0.5) / BARS <= progress ? "bg-teal" : "bg-border-strong",
+              )}
+              style={{ height: `${Math.round(p * 100)}%` }}
+            />
+          </button>
+        ))}
+      </span>
+      <span className="w-8 text-right text-[12px] text-ink-faint tabular-nums">
+        {clock(playing ? time.total - time.at : time.total)}
+      </span>
+    </span>
   );
 }

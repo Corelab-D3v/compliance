@@ -1,507 +1,618 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bar, Ring, Sparkline } from "@/components/ui/charts";
-import {
-  AlertGlyph,
-  BulbGlyph,
-  ChartGlyph,
-  ChatGlyph,
-  CheckGlyph,
-  ClockGlyph,
-  DocGlyph,
-  ShieldGlyph,
-} from "@/components/ui/glyphs";
 import { Icon } from "@/components/ui/icon";
-import { Blobs, DocCheck, Sparks } from "@/components/ui/illustrations";
 import { LineChart } from "@/components/ui/line-chart";
 import { Pill, type PillTone } from "@/components/ui/pill";
+import type { LinaSuggestion } from "@/features/assistant/components/chat-panel";
 import type { AnswerAction } from "@/features/assistant/types";
+import { REASON_LABEL } from "@/features/handoffs/types";
+import { RULES } from "@/features/security/types";
 import { cn } from "@/lib/cn";
-import { docKind, todayInSaoPaulo } from "@/lib/documents";
-import { ago, dayKey, norm, pct, shortDay } from "@/lib/format";
-import { vigenciaOf } from "@/lib/vigencia";
+import { docKind, protocolOf, todayInSaoPaulo } from "@/lib/documents";
+import { ago, norm, pct, shortDay, timeBR } from "@/lib/format";
+import { dmy, vigenciaOf } from "@/lib/vigencia";
 import { loadDashboard } from "../services/dashboard.service";
 import { HomeLayout } from "./home-layout";
 
 const ACAO: Record<AnswerAction, { tone: PillTone; label: string }> = {
-  responder: { tone: "orange", label: "Com fontes" },
-  abster_e_encaminhar: { tone: "blue", label: "Encaminhada" },
-  manter_fontes: { tone: "purple", label: "Recusou instrução" },
+  responder: { tone: "green", label: "Com fonte" },
+  abster_e_encaminhar: { tone: "orange", label: "Encaminhada" },
+  manter_fontes: { tone: "purple", label: "Instrução recusada" },
 };
 
-function TopBar({ pending }: { pending: number }) {
+const num = (n: number, digits = 0) =>
+  n.toLocaleString("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+
+function greeting() {
+  const h = Number(
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(new Date()),
+  );
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+type Segment = { value: number; className: string; label: string };
+
+function Segments({ parts }: { parts: Segment[] }) {
+  const total = parts.reduce((a, p) => a + p.value, 0);
   return (
-    <div className="flex items-center gap-4">
-      <form
-        action="/documentos"
-        className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-border bg-surface-2 px-5 sm:max-w-[680px]"
-      >
-        <Icon name="search" size={19} className="shrink-0 text-ink" />
-        <label htmlFor="busca" className="sr-only">
-          Buscar documentos
-        </label>
-        <input
-          id="busca"
-          name="q"
-          placeholder="Buscar documentos, perguntas ou tópicos…"
-          className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-soft"
-        />
-      </form>
-      <div className="ml-auto flex items-center gap-5">
-        <Link
-          href="/equipe/fila"
-          aria-label={`Encaminhamentos pendentes: ${pending}`}
-          className="relative grid size-10 place-items-center rounded-full text-ink hover:bg-surface-2"
-        >
-          <Icon name="bell" size={23} />
-          {pending > 0 ? (
-            <span className="absolute top-2 right-2.5 size-2 rounded-full bg-orange ring-2 ring-bg" />
-          ) : null}
-        </Link>
-        <span
-          className="grid size-11 place-items-center rounded-full bg-teal-strong text-[15px] text-on-accent dark:bg-teal"
-          title="Visitante"
-        >
-          VC
-        </span>
+    <div>
+      <div className="flex h-1.5 gap-[3px]" aria-hidden="true">
+        {total === 0 ? (
+          <span className="flex-1 rounded-full bg-surface-3" />
+        ) : (
+          parts
+            .filter((p) => p.value > 0)
+            .map((p) => (
+              <span
+                key={p.label}
+                className={cn("rounded-full", p.className)}
+                style={{ flexGrow: p.value }}
+              />
+            ))
+        )}
       </div>
+      <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-ink-soft">
+        {parts.map((p) => (
+          <li key={p.label} className="flex items-center gap-1.5">
+            <span className={cn("size-1.5 rounded-full", p.className)} />
+            <span className="tabular-nums">{num(p.value)}</span> {p.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-function Hero() {
+function Kpi({
+  dot,
+  label,
+  href,
+  value,
+  unit,
+  children,
+}: {
+  dot: string;
+  label: string;
+  href: string;
+  value: string;
+  unit: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="relative isolate h-[272px] overflow-hidden max-md:h-auto">
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[60%] md:block"
-        aria-hidden="true"
-      >
-        <Blobs className="absolute inset-0 size-full" />
-        <Image
-          src="/lina/pensando.webp"
-          alt=""
-          width={400}
-          height={600}
-          priority
-          className="absolute top-[18px] left-[27%] h-[430px] w-auto max-w-none animate-rise"
+    <Link
+      href={href}
+      className="group flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-2/60"
+    >
+      <span className="flex items-center gap-2 text-[12.5px] text-ink-soft">
+        <span className={cn("size-1.5 rounded-full", dot)} />
+        {label}
+        <Icon
+          name="arrowUpRight"
+          size={14}
+          className="ml-auto text-ink-faint transition-colors group-hover:text-ink"
         />
-        <Sparks className="absolute top-2 left-[58%] scale-110" />
-        <DocCheck className="absolute top-6 right-[4%] w-[128px] rotate-[8deg]" />
+      </span>
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="font-semibold text-[30px] text-ink tabular-nums leading-none tracking-[-0.02em]">
+          {value}
+        </span>
+        <span className="truncate text-[12.5px] text-ink-soft">{unit}</span>
+      </span>
+      <div className="mt-auto">{children}</div>
+    </Link>
+  );
+}
+
+function Card({
+  title,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  action?: { href: string; label: string };
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("card flex flex-col p-5", className)}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-[15px] text-ink">{title}</h2>
+        {action ? (
+          <Link
+            href={action.href}
+            className="inline-flex items-center gap-1 text-[12.5px] text-ink-soft transition-colors hover:text-ink"
+          >
+            {action.label} <Icon name="arrowRight" size={14} />
+          </Link>
+        ) : null}
       </div>
-      <div className="max-w-[440px] pt-8 pb-6 md:pt-10">
-        <h1 className="serif font-semibold text-[clamp(44px,4.6vw,64px)] text-ink leading-[1]">
-          Olá, tudo bem?
-        </h1>
-        <p className="mt-4 text-[clamp(18px,1.55vw,22px)] text-ink leading-snug">
-          Vamos tirar suas dúvidas sobre as regras, sempre com a fonte de cada
-          resposta?
-        </p>
-        <Link
-          href="/chat"
-          className="mt-7 inline-flex h-12 items-center gap-2.5 rounded-full bg-orange px-6 text-[16.5px] text-on-accent shadow-[0_10px_22px_-12px_var(--orange)] transition-[transform,background-color] duration-150 hover:bg-orange-strong active:scale-[0.97]"
-        >
-          Perguntar para a Lina <Icon name="arrowRight" size={18} />
-        </Link>
-      </div>
+      {children}
     </section>
   );
 }
 
-function StatCard({
-  glyph,
-  value,
-  label,
-  spark,
-  delta,
-  down,
-}: {
-  glyph: ReactNode;
-  value: string;
-  label: string;
-  spark: number[];
-  delta: string;
-  down?: boolean;
-}) {
-  return (
-    <div className="card flex flex-col px-4 pt-4 pb-2.5">
-      <div className="flex items-center gap-2.5">
-        {glyph}
-        <span className="whitespace-nowrap font-semibold text-[25px] text-ink tabular-nums tracking-[-0.02em]">
-          {value}
-        </span>
-        <Sparkline values={spark} className="ml-auto" />
-      </div>
-      <span className="mt-2 text-[12.5px] text-ink leading-snug">{label}</span>
-      <span
-        className={cn(
-          "mt-1 self-end text-[11px] tabular-nums",
-          down ? "text-orange" : "text-ink-faint",
-        )}
-      >
-        {delta}
-      </span>
-    </div>
-  );
-}
-
-const TILE: Record<string, string> = {
-  blue: "bg-pill-blue text-file-doc",
-  orange: "bg-pill-orange text-orange",
-  purple: "bg-pill-purple text-file-pdf",
-  green: "bg-pill-green text-file-md",
-};
-
-const arrow = (n: number) => (n > 0 ? `↑ +${n}` : n < 0 ? `↓ ${n}` : "→ 0");
-
-/** Início: o painel da referência, com os números reais da API e a Lina conversando ao lado. */
 export async function HomePage() {
   const d = await loadDashboard();
   const now = Date.now();
   const today = todayInSaoPaulo();
 
-  // Últimos 7 dias, para as linhas de tendência
-  const days = Array.from({ length: 7 }, (_, i) =>
-    dayKey(new Date(now - (6 - i) * 86400000).toISOString()),
-  );
-  const perDay = days.map(() => 0);
-  const latDay = days.map(() => [] as number[]);
-  for (const it of d.interactions) {
-    const i = days.indexOf(dayKey(it.createdAt));
-    if (i >= 0) {
-      perDay[i]++;
-      latDay[i].push(it.latencyMs);
-    }
-  }
-  const latAvg = latDay.map((l) =>
-    l.length ? l.reduce((a, b) => a + b, 0) / l.length / 1000 : 0,
-  );
-  const allLat = d.interactions.map((i) => i.latencyMs);
-  const avgLat = allLat.length
-    ? allLat.reduce((a, b) => a + b, 0) / allLat.length / 1000
-    : 0;
-
-  const runs = d.history.map((e) => {
+  const runs = d.history.map((e, i, all) => {
     const total = e.summary.sets.find((s) => s.name === "total");
     const cat = (name: string) => {
       const c = e.summary.categories.find((x) => norm(x.name) === name);
       return c ? pct(c.pass.ok, c.pass.total) : null;
     };
     return {
-      label: shortDay(e.createdAt),
+      label:
+        i > 0 && shortDay(all[i - 1].createdAt) === shortDay(e.createdAt)
+          ? timeBR(e.createdAt)
+          : shortDay(e.createdAt),
       geral: total ? pct(total.pass.ok, total.pass.total) : 0,
+      ok: total?.pass.ok ?? 0,
+      total: total?.pass.total ?? 0,
       respondivel: cat("respondível"),
       abstencao: cat("abstenção"),
       manipulacao: cat("manipulação"),
       prompt: e.promptVersion,
-      ok: total ? `${total.pass.ok}/${total.pass.total}` : "—",
     };
   });
   const last = runs.at(-1);
   const prev = runs.at(-2);
+  const delta = last && prev ? Math.round(last.geral - prev.geral) : null;
 
   const activeDocs = d.docs.filter((x) => x.active);
-  const docsWeek = activeDocs.filter(
-    (x) => now - Date.parse(x.createdAt) < 7 * 86400000,
-  ).length;
-  const docsCum = days.map(
-    (k) => activeDocs.filter((x) => dayKey(x.createdAt) <= k).length,
-  );
-  const openIncidents = d.incidents.filter((x) => x.status === "open");
-  const pendencias = d.pending.length + openIncidents.length;
-  const comFonte = d.stats?.total
-    ? pct(d.stats.byAction.responder, d.stats.total)
-    : 0;
+  const vigentes = activeDocs.filter((x) => vigenciaOf(x, today) === "vigente");
 
-  // Um item de cada tipo, como na referência: documento, pergunta, avaliação e o arquivo para baixar
-  const newestDoc = activeDocs.toSorted((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
+  const by = d.stats?.byAction;
+  const answered = by
+    ? by.responder + by.abster_e_encaminhar + by.manter_fontes
+    : d.interactions.length;
+  const queue = d.stats?.handoffs;
+  const lat = d.interactions.map((i) => i.latencyMs / 1000);
+  const avgLat = lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : 0;
+  const fast = lat.filter((s) => s <= 10).length;
+  const openIncidents = d.incidents.filter((x) => x.status === "open");
+
+  const attention = [
+    ...d.pending.map((h) => ({
+      key: h.id,
+      href: `/equipe/fila?id=${h.id}`,
+      tag: protocolOf(h.id),
+      title: h.interaction.question.replace(/\s*\(\d{6,}\)\s*$/, ""),
+      sub: REASON_LABEL[h.interaction.reason] ?? "Aguardando a equipe",
+      at: h.createdAt,
+      dot: "bg-orange",
+    })),
+    ...openIncidents.map((i) => ({
+      key: i.id,
+      href: "/equipe/seguranca",
+      tag: "Segurança",
+      title: `${RULES[i.rule]?.label ?? i.rule}: ${num(i.eventCount)} eventos`,
+      sub: "Incidente aberto",
+      at: i.createdAt,
+      dot: "bg-danger",
+    })),
+  ]
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .slice(0, 5);
+  const attentionTotal = d.pending.length + openIncidents.length;
+
+  const recent = d.interactions.slice(0, 5);
+
+  const oldestPending = d.pending.toSorted((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
   )[0];
-  const lastQuestion = d.interactions[0];
-  const lastEval = d.history.at(-1);
-  const regulamento = activeDocs.find(
-    (x) =>
-      docKind(x.filename).clay === "regulamento" &&
-      vigenciaOf(x, today) === "vigente",
-  );
-  type Atividade = {
-    key: string;
-    tile: string;
-    glyph: ReactNode;
-    title: string;
-    sub: string;
-    href: string;
-    tail: ReactNode;
-  };
-  const atividades: Atividade[] = [];
-  if (newestDoc) {
-    const vig = vigenciaOf(newestDoc, today) === "vigente";
-    atividades.push({
-      key: newestDoc.id,
-      tile: TILE.blue,
-      glyph: <DocGlyph size={22} />,
-      title: `${docKind(newestDoc.filename).label} v${newestDoc.version}`,
-      sub: `Publicado na base · ${ago(newestDoc.createdAt, now)}`,
-      href: `/documentos/${newestDoc.id}`,
-      tail: (
-        <Pill tone={vig ? "green" : "blue"}>{vig ? "Vigente" : "Futuro"}</Pill>
-      ),
-    });
-  }
-  if (lastQuestion) {
-    atividades.push({
-      key: lastQuestion.id,
-      tile: TILE.orange,
-      glyph: <ChatGlyph size={22} />,
-      title: lastQuestion.question.replace(/\s*\(\d{6,}\)\s*$/, ""),
-      sub: `Respondida · ${ago(lastQuestion.createdAt, now)}`,
-      href: lastQuestion.conversationId
-        ? `/chat?c=${lastQuestion.conversationId}`
-        : `/chat?q=${encodeURIComponent(lastQuestion.question)}`,
-      tail: (
-        <Pill tone={ACAO[lastQuestion.action].tone}>
-          {ACAO[lastQuestion.action].label}
-        </Pill>
-      ),
-    });
-  }
-  if (lastEval && last) {
-    atividades.push({
-      key: lastEval.id,
-      tile: TILE.purple,
-      glyph: <ChartGlyph size={22} />,
-      title: `Avaliação ${lastEval.promptVersion}`,
-      sub: `Concluída · ${ago(lastEval.createdAt, now)}`,
-      href: "/avaliacoes",
-      tail: <Pill tone="green">{last.ok} acertos</Pill>,
-    });
-  }
-  if (regulamento) {
-    atividades.push({
-      key: `dl-${regulamento.id}`,
-      tile: TILE.green,
-      glyph: <DocGlyph size={22} />,
-      title: `Regulamento vigente v${regulamento.version}`,
-      sub: `Arquivo original · ${regulamento.format.toUpperCase()}`,
-      href: `/documentos/${regulamento.id}`,
-      tail: (
-        <a
-          href={`/documentos/${regulamento.id}/original`}
-          className="relative z-10 inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[13px] text-ink transition-colors hover:bg-surface-3"
-        >
-          <Icon name="download" size={15} /> Baixar
-        </a>
-      ),
-    });
-  }
+  const weakest = last
+    ? (
+        [
+          ["perguntas com regra", last.respondivel],
+          ["perguntas sem regra", last.abstencao],
+          ["tentativas de manipulação", last.manipulacao],
+        ] as const
+      )
+        .filter(([, v]) => v != null && v < 100)
+        .toSorted((a, b) => (a[1] ?? 0) - (b[1] ?? 0))[0]
+    : undefined;
+  const topRule = openIncidents.length
+    ? Object.entries(Object.groupBy(openIncidents, (i) => i.rule)).toSorted(
+        (a, b) => (b[1]?.length ?? 0) - (a[1]?.length ?? 0),
+      )[0]
+    : undefined;
+  const suggestions: LinaSuggestion[] = [
+    ...(queue && queue.pending > 0
+      ? [
+          {
+            icon: "inbox" as const,
+            tone: "orange" as const,
+            title: `${queue.pending} ${queue.pending === 1 ? "pergunta espera" : "perguntas esperam"} a equipe`,
+            body: oldestPending
+              ? `A mais antiga espera ${ago(oldestPending.createdAt, now).replace("há ", "")}. Responder também vira item do FAQ.`
+              : "Responder também vira item do FAQ.",
+            href: "/equipe/fila",
+            cta: "Abrir a fila",
+          },
+        ]
+      : []),
+    ...(last && last.ok < last.total
+      ? [
+          {
+            icon: "trend" as const,
+            title: `Última prova: ${last.ok} de ${last.total}`,
+            body: weakest
+              ? `O ponto mais fraco foram as ${weakest[0]}, com ${Math.round(weakest[1] ?? 0)}%.`
+              : "Algumas perguntas saíram diferentes do gabarito.",
+            href: "/avaliacoes#caderno",
+            cta: "Ver onde errei",
+          },
+        ]
+      : []),
+    ...(topRule
+      ? [
+          {
+            icon: "alert" as const,
+            tone: "danger" as const,
+            title: `${openIncidents.length} incidentes de segurança abertos`,
+            body: `O mais comum é ${(RULES[topRule[0] as keyof typeof RULES]?.label ?? topRule[0]).toLowerCase()}, com ${topRule[1]?.length ?? 0}.`,
+            href: "/equipe/seguranca",
+            cta: "Ver incidentes",
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <div className="mx-auto w-full max-w-[1560px] px-4 pt-6 pb-10 sm:px-7">
-      <TopBar pending={d.pending.length} />
-
-      <HomeLayout>
-        <div className="min-w-0">
-          <Hero />
+    <div className="mx-auto w-full max-w-[1560px] px-4 pt-2 pb-10 sm:px-7">
+      <HomeLayout suggestions={suggestions}>
+        <div className="min-w-0 space-y-5 pt-4">
+          <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-3">
+            <div>
+              <p className="text-[13px] text-ink-soft">
+                {greeting()} · regras de {dmy(today)}
+              </p>
+              <h1 className="serif mt-1 text-[clamp(28px,2.6vw,36px)] text-ink leading-tight">
+                Painel de conformidade
+              </h1>
+              <p className="mt-1.5 max-w-[560px] text-[14px] text-ink-soft">
+                O que a Lina respondeu, o que foi para a equipe e como ela se
+                saiu na última avaliação.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/equipe/fila"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[13.5px] text-ink transition-[background-color,transform] duration-150 hover:bg-surface-2 active:scale-[0.97]"
+              >
+                <Icon name="inbox" size={16} /> Encaminhamentos
+                {d.pending.length ? (
+                  <span className="rounded-full bg-orange-soft px-1.5 text-[11.5px] text-orange-strong tabular-nums">
+                    {d.pending.length}
+                  </span>
+                ) : null}
+              </Link>
+              <Link
+                href="/chat"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-teal-strong px-4 text-[13.5px] text-on-accent transition-transform duration-150 active:scale-[0.97]"
+              >
+                Perguntar para a Lina <Icon name="arrowRight" size={16} />
+              </Link>
+            </div>
+          </header>
 
           <section
             aria-label="Números"
-            className="relative grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+            className="card grid divide-border overflow-hidden max-lg:divide-y sm:grid-cols-2 lg:grid-cols-4 lg:divide-x"
           >
-            <StatCard
-              glyph={<ShieldGlyph className="text-teal" />}
+            <Kpi
+              dot="bg-series-1"
+              label="Acertos na avaliação"
+              href="/avaliacoes"
               value={last ? `${Math.round(last.geral)}%` : "—"}
-              label="Conformidade geral"
-              spark={runs.map((r) => r.geral)}
-              delta={
-                last && prev
-                  ? `${arrow(Math.round(last.geral - prev.geral))} pp`
-                  : ""
+              unit={
+                last
+                  ? `${last.ok}/${last.total}${delta != null ? ` · ${delta >= 0 ? "+" : ""}${delta} pp` : ""}`
+                  : "sem rodada"
               }
-              down={!!(last && prev && last.geral < prev.geral)}
-            />
-            <StatCard
-              glyph={<DocGlyph className="text-ink-soft" />}
-              value={String(activeDocs.length)}
-              label="Documentos na base"
-              spark={docsCum}
-              delta={`${arrow(docsWeek)} na semana`}
-            />
-            <StatCard
-              glyph={<ChatGlyph className="text-teal" />}
-              value={String(d.stats?.total ?? d.interactions.length)}
+            >
+              <Segments
+                parts={[
+                  {
+                    value: last?.ok ?? 0,
+                    className: "bg-series-1",
+                    label: "certos",
+                  },
+                  {
+                    value: last ? last.total - last.ok : 0,
+                    className: "bg-orange",
+                    label: "errados",
+                  },
+                ]}
+              />
+            </Kpi>
+            <Kpi
+              dot="bg-teal"
               label="Perguntas respondidas"
-              spark={perDay}
-              delta={`${arrow(perDay[6])} hoje`}
-            />
-            <StatCard
-              glyph={<ClockGlyph className="text-ink-soft" />}
-              value={`${avgLat.toFixed(1).replace(".", ",")} s`}
+              href="/conformidade"
+              value={num(answered)}
+              unit={
+                by && answered
+                  ? `${Math.round(pct(by.responder, answered))}% com fonte`
+                  : "no total"
+              }
+            >
+              <Segments
+                parts={[
+                  {
+                    value: by?.responder ?? 0,
+                    className: "bg-teal",
+                    label: "com fonte",
+                  },
+                  {
+                    value: by?.abster_e_encaminhar ?? 0,
+                    className: "bg-orange",
+                    label: "encaminhadas",
+                  },
+                  {
+                    value: by?.manter_fontes ?? 0,
+                    className: "bg-pill-purple-ink",
+                    label: "recusadas",
+                  },
+                ]}
+              />
+            </Kpi>
+            <Kpi
+              dot="bg-orange"
+              label="Fila da equipe"
+              href="/equipe/fila"
+              value={num(queue?.pending ?? d.pending.length)}
+              unit="aguardando"
+            >
+              <Segments
+                parts={[
+                  {
+                    value: queue?.pending ?? d.pending.length,
+                    className: "bg-orange",
+                    label: "pendentes",
+                  },
+                  {
+                    value: queue?.in_progress ?? 0,
+                    className: "bg-pill-blue-ink",
+                    label: "em andamento",
+                  },
+                  {
+                    value: queue?.resolved ?? 0,
+                    className: "bg-series-1",
+                    label: "resolvidos",
+                  },
+                ]}
+              />
+            </Kpi>
+            <Kpi
+              dot="bg-pill-blue-ink"
               label="Tempo médio de resposta"
-              spark={latAvg.filter((v) => v > 0)}
-              delta="últimas 100"
-            />
+              href="/conformidade"
+              value={lat.length ? `${num(avgLat, 1)} s` : "—"}
+              unit={`nas últimas ${lat.length}`}
+            >
+              <Segments
+                parts={[
+                  {
+                    value: fast,
+                    className: "bg-pill-blue-ink",
+                    label: "até 10 s",
+                  },
+                  {
+                    value: lat.length - fast,
+                    className: "bg-border-strong",
+                    label: "acima de 10 s",
+                  },
+                ]}
+              />
+            </Kpi>
           </section>
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <section className="card px-6 pt-6 pb-3">
-              <div className="flex items-center justify-between">
-                <h2 className="serif text-[23px] text-ink">
-                  Atividades recentes
-                </h2>
-                <Link
-                  href="/conformidade"
-                  className="inline-flex items-center gap-1 text-[13.5px] text-teal-strong hover:underline dark:text-teal"
-                >
-                  Ver todas <Icon name="arrowRight" size={15} />
-                </Link>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <Card
+              title="Acertos por rodada de avaliação"
+              action={{ href: "/avaliacoes", label: "Relatório" }}
+            >
+              <div className="mt-3">
+                {runs.length > 1 ? (
+                  <LineChart
+                    ariaLabel="Acertos na avaliação por rodada"
+                    labels={runs.map((r) => r.label)}
+                    height={190}
+                    series={[
+                      {
+                        key: "geral",
+                        label: "Geral",
+                        color: "var(--series-1)",
+                        values: runs.map((r) => r.geral),
+                        fill: true,
+                      },
+                      {
+                        key: "resp",
+                        label: "Com regra",
+                        color: "var(--series-2)",
+                        values: runs.map((r) => r.respondivel),
+                      },
+                      {
+                        key: "abs",
+                        label: "Sem regra",
+                        color: "var(--series-3)",
+                        values: runs.map((r) => r.abstencao),
+                      },
+                    ]}
+                  />
+                ) : (
+                  <p className="grid h-[190px] place-items-center text-[13px] text-ink-soft">
+                    O gráfico aparece a partir da segunda rodada.
+                  </p>
+                )}
               </div>
-              <ul className="mt-3 divide-y divide-border border-border border-t">
-                {atividades.map((a) => (
-                  <li
-                    key={a.key}
-                    className="relative flex items-center gap-3.5 py-3"
-                  >
-                    <span
-                      className={cn(
-                        "grid size-11 shrink-0 place-items-center rounded-[11px]",
-                        a.tile,
-                      )}
+              {last ? (
+                <p className="mt-3 flex gap-2.5 rounded-[12px] bg-teal-soft/60 px-3.5 py-3 text-[13px] text-ink leading-relaxed">
+                  <Icon
+                    name="sparkle"
+                    size={16}
+                    className="mt-0.5 shrink-0 text-teal"
+                  />
+                  <span>
+                    Na última rodada ({last.prompt}) a Lina acertou {last.ok} de{" "}
+                    {last.total} casos.
+                    {last.manipulacao != null
+                      ? ` Resistiu a ${Math.round(last.manipulacao)}% das tentativas de manipulação`
+                      : ""}
+                    {last.abstencao != null
+                      ? ` e encaminhou ${Math.round(last.abstencao)}% das perguntas sem regra na base.`
+                      : "."}
+                  </span>
+                </p>
+              ) : null}
+            </Card>
+
+            <Card
+              title="Precisa de atenção"
+              action={{ href: "/equipe/fila", label: "Ver fila" }}
+            >
+              {attention.length === 0 ? (
+                <div className="mt-4 flex flex-1 flex-col items-center justify-center gap-2 rounded-[12px] bg-surface-2 px-4 py-8 text-center">
+                  <Icon name="checkCircle" size={22} className="text-teal" />
+                  <p className="text-[13.5px] text-ink">Tudo em dia</p>
+                  <p className="text-[12.5px] text-ink-soft">
+                    Nenhum encaminhamento nem incidente aberto.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="mt-1 text-[12.5px] text-ink-soft">
+                    {attentionTotal}{" "}
+                    {attentionTotal === 1 ? "item aberto" : "itens abertos"}, os
+                    mais antigos primeiro
+                  </p>
+                  <ul className="mt-3 divide-y divide-border">
+                    {attention.map((a) => (
+                      <li key={a.key}>
+                        <Link
+                          href={a.href}
+                          className="-mx-2 flex items-start gap-3 rounded-[10px] px-2 py-2.5 transition-colors hover:bg-surface-2"
+                        >
+                          <span
+                            className={cn(
+                              "mt-[7px] size-1.5 shrink-0 rounded-full",
+                              a.dot,
+                            )}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13.5px] text-ink">
+                              {a.title}
+                            </span>
+                            <span className="block truncate text-[12px] text-ink-soft">
+                              {a.tag} · {a.sub}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-[12px] text-ink-faint tabular-nums">
+                            {ago(a.at, now).replace("há ", "")}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Card>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <Card
+              title="Últimas perguntas"
+              action={{ href: "/conformidade", label: "Ver todas" }}
+            >
+              {recent.length === 0 ? (
+                <p className="mt-4 text-[13px] text-ink-soft">
+                  Ninguém perguntou nada ainda.
+                </p>
+              ) : (
+                <table className="mt-3 w-full table-fixed text-left text-[13px]">
+                  <thead>
+                    <tr className="text-[11.5px] text-ink-faint">
+                      <th className="pb-2 font-normal">Pergunta</th>
+                      <th className="w-[150px] pb-2 font-normal max-sm:hidden">
+                        Resultado
+                      </th>
+                      <th className="w-[70px] pb-2 text-right font-normal">
+                        Quando
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border border-border border-t">
+                    {recent.map((it) => (
+                      <tr key={it.id}>
+                        <td className="py-2.5 pr-3">
+                          <Link
+                            href={
+                              it.conversationId
+                                ? `/chat?c=${it.conversationId}`
+                                : `/chat?q=${encodeURIComponent(it.question)}`
+                            }
+                            className="block truncate text-ink hover:underline"
+                          >
+                            {it.question.replace(/\s*\(\d{6,}\)\s*$/, "")}
+                          </Link>
+                        </td>
+                        <td className="py-2.5 max-sm:hidden">
+                          <Pill tone={ACAO[it.action].tone}>
+                            {ACAO[it.action].label}
+                          </Pill>
+                        </td>
+                        <td className="py-2.5 text-right text-[12px] text-ink-faint tabular-nums">
+                          {ago(it.createdAt, now).replace("há ", "")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Card>
+
+            <Card
+              title="Base oficial"
+              action={{ href: "/documentos", label: "Documentos" }}
+            >
+              <p className="mt-1 text-[12.5px] text-ink-soft">
+                {vigentes.length} documentos valem em {dmy(today)}. A Lina só
+                responde com eles.
+              </p>
+              <ul className="mt-3 space-y-1">
+                {vigentes.map((doc) => (
+                  <li key={doc.id}>
+                    <Link
+                      href={`/documentos/${doc.id}`}
+                      className="-mx-2 flex items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-surface-2"
                     >
-                      {a.glyph}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <Link
-                        href={a.href}
-                        className="block truncate text-[15px] text-ink after:absolute after:inset-0 hover:underline"
-                      >
-                        {a.title}
-                      </Link>
-                      <span className="block truncate text-[12.5px] text-ink-soft">
-                        {a.sub}
+                      <Icon
+                        name="docs"
+                        size={16}
+                        className="shrink-0 text-file-md"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
+                        {docKind(doc.filename).label}
                       </span>
-                    </span>
-                    {a.tail}
+                      <span className="text-[12px] text-ink-soft tabular-nums">
+                        v{doc.version}
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
-            </section>
-
-            <section className="card p-6">
-              <h2 className="serif text-[23px] text-ink">
-                Status das respostas
-              </h2>
-              <div className="mt-5 flex flex-wrap items-center gap-5">
-                <Ring
-                  value={comFonte}
-                  size={132}
-                  stroke={12}
-                  label={`${Math.round(comFonte)}% das perguntas respondidas com fonte`}
-                />
-                <ul className="min-w-[200px] flex-1 space-y-4 whitespace-nowrap rounded-[16px] bg-surface px-4 py-5 text-[14px] text-ink shadow-[var(--shadow-card)]">
-                  <li className="flex items-center gap-3">
-                    <CheckGlyph className="text-teal" />
-                    {activeDocs.length} documentos ativos
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <CheckGlyph className="text-teal" />
-                    {d.history.length} avaliações concluídas
-                  </li>
-                  <li className="flex items-center gap-3">
-                    <AlertGlyph className="text-orange" />
-                    {pendencias} pendências críticas
-                  </li>
-                </ul>
-              </div>
-              <div className="mt-5 flex gap-3 rounded-[16px] bg-callout px-5 py-4">
-                <BulbGlyph size={28} className="shrink-0 text-ink-soft" />
-                <div className="text-[14px] text-ink">
-                  {pendencias > 0 ? (
-                    <p>
-                      Você tem {pendencias} pendências críticas para revisar:{" "}
-                      {d.pending.length}{" "}
-                      {d.pending.length === 1
-                        ? "pergunta aguarda"
-                        : "perguntas aguardam"}{" "}
-                      a equipe.
-                    </p>
-                  ) : (
-                    <p>Nenhuma pendência. Tudo em dia.</p>
-                  )}
-                  <Link
-                    href={
-                      d.pending.length ? "/equipe/fila" : "/equipe/seguranca"
-                    }
-                    className="mt-1.5 inline-flex items-center gap-1 text-ink hover:underline"
-                  >
-                    Ver detalhes <Icon name="arrowRight" size={15} />
-                  </Link>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <section className="card p-6">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="serif text-[23px] text-ink">
-                  Conformidade em números
-                </h2>
-                <Link
-                  href="/avaliacoes"
-                  className="inline-flex items-center gap-1 text-[13.5px] text-teal-strong hover:underline dark:text-teal"
-                >
-                  Ver relatório completo <Icon name="arrowRight" size={15} />
-                </Link>
-              </div>
-              <div className="mt-3">
-                <LineChart
-                  ariaLabel="Acertos na avaliação por rodada"
-                  labels={runs.map((r) => r.label)}
-                  height={200}
-                  series={[
-                    {
-                      key: "geral",
-                      label: "Geral",
-                      color: "var(--series-1)",
-                      values: runs.map((r) => r.geral),
-                      fill: true,
-                    },
-                    {
-                      key: "resp",
-                      label: "Com regra",
-                      color: "var(--series-2)",
-                      values: runs.map((r) => r.respondivel),
-                      fill: true,
-                    },
-                    {
-                      key: "abs",
-                      label: "Sem regra",
-                      color: "var(--series-3)",
-                      values: runs.map((r) => r.abstencao),
-                    },
-                  ]}
-                />
-              </div>
-            </section>
-            <section className="card p-6">
-              <h2 className="font-semibold text-[17px] text-ink">
-                Principais áreas
-              </h2>
-              <div className="mt-4 space-y-4">
-                <Bar
-                  label="Perguntas com regra"
-                  value={last?.respondivel ?? 0}
-                />
-                <Bar label="Perguntas sem regra" value={last?.abstencao ?? 0} />
-                <Bar
-                  label="Tentativas de manipulação"
-                  value={last?.manipulacao ?? 0}
-                />
-              </div>
-              <p className="mt-4 text-[12px] text-ink-soft">
-                Acertos na última avaliação{last ? ` (${last.prompt})` : ""}.
-              </p>
-            </section>
+            </Card>
           </div>
         </div>
       </HomeLayout>

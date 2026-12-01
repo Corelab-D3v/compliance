@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   cacheComponents: true,
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   partialPrefetching: true,
   turbopack: {
     rules: {

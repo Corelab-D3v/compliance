@@ -15,10 +15,19 @@ export async function DocumentsPage({
   const today = todayInSaoPaulo();
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 pt-8 pb-14 sm:px-10 lg:pt-10">
-      <PageHeader title="Documentos" action={<UploadButton />}>
-        Acesse e confira toda a base oficial da Estrutura Horizonte (fictícia).
-        Cada versão fica guardada com o período em que valeu.
+    <div className="mx-auto w-full max-w-[1480px] px-4 pt-6 pb-14 sm:px-7 lg:pt-7">
+      <PageHeader
+        title="Documentos oficiais"
+        eyebrow={
+          docs
+            ? `${docs.filter((d) => d.active).length} versões ativas · a Lina só cita a versão que valia na data da pergunta`
+            : undefined
+        }
+        action={<UploadButton />}
+      >
+        A base da Estrutura Horizonte (fictícia). Cada versão fica guardada com
+        o período em que valeu, para conferir o que a regra dizia em qualquer
+        data.
       </PageHeader>
       <div className="mt-7">
         {docs ? (

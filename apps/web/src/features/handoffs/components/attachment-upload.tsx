@@ -20,14 +20,14 @@ export function AttachmentUpload({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <label
         className={cn(
-          "flex cursor-pointer items-center gap-2 rounded-[2px] border-2 border-ink/25 border-dashed px-3 py-2.5 text-[13px] text-ink/75 transition-colors hover:border-ink/50 hover:text-ink",
+          "flex cursor-pointer items-center gap-2 rounded-[12px] border border-border-strong border-dashed px-3 py-2.5 text-[13px] text-ink-soft transition-colors hover:border-teal hover:text-ink",
           pending && "pointer-events-none opacity-60",
         )}
       >
         <Icon name="clip" size={16} />
         {pending
           ? "Conferindo o arquivo…"
-          : "Grampear imagem ou PDF (até 10 MB)"}
+          : "Anexar imagem ou PDF da equipe (até 10 MB)"}
         <input
           type="file"
           name="file"

@@ -138,3 +138,28 @@ export const corpusDocSchema = z.object({
 });
 export const corpusSchema = z.object({ data: z.array(corpusDocSchema) });
 export type CorpusDoc = z.infer<typeof corpusDocSchema>;
+
+export const visitorFileSchema = z.object({
+  id: z.uuid(),
+  filename: z.string(),
+  mime: z.string(),
+  sizeBytes: z.number(),
+  createdAt: z.string(),
+});
+
+export const endConversationSchema = z.object({
+  deleted: z.number(),
+  keptForHandoff: z.number(),
+  pending: z.number(),
+});
+
+export type VisitorFile = z.infer<typeof visitorFileSchema>;
+
+export type ChatFile = {
+  key: string;
+  name: string;
+  size: number;
+  mime: string;
+  status: "uploading" | "saved" | "error";
+  message?: string;
+};

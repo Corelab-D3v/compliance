@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { outlineButton, solidButton } from "@/components/ui/page-header";
+import { solidButton } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { type UploadState, uploadDocument } from "../services/upload.action";
 
@@ -33,9 +33,9 @@ export function UploadButton() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className={outlineButton}
+        className={solidButton}
       >
-        <Icon name="upload" size={16} /> Upload de documento
+        <Icon name="upload" size={16} /> Enviar nova versão
       </button>
       <dialog
         ref={dialog}

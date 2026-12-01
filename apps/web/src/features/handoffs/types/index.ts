@@ -43,6 +43,7 @@ export const attachmentListSchema = z.object({
   data: z.array(
     z.object({
       id: z.uuid(),
+      conversationId: z.uuid().nullish(),
       filename: z.string(),
       mime: z.string(),
       sizeBytes: z.number(),

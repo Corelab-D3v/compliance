@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api-client";
+import { env } from "@/lib/env";
 import {
   attachmentListSchema,
   type HandoffStatus,
@@ -23,7 +24,13 @@ export function getHandoff(id: string) {
 }
 
 export function listAttachments(id: string) {
-  return apiFetch(`/handoff/${id}/attachments`, attachmentListSchema);
+  return apiFetch(
+    `/handoff/${id}/attachment`,
+    attachmentListSchema,
+    env.INTERNAL_API_KEY
+      ? { headers: { "x-internal-key": env.INTERNAL_API_KEY } }
+      : undefined,
+  );
 }
 
 export function getStats() {

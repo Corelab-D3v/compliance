@@ -1,20 +1,29 @@
 @import "tailwindcss";
 
+@custom-variant rail (
+  &:where(
+    :root[data-sidebar="collapsed"] [data-rail] *,
+    :root[data-sidebar="collapsed"] [data-rail]
+  )
+);
+
 /*
   Lina: painel de compliance em creme, verde-petróleo e laranja.
   Componentes usam só estes tokens (nada de cor crua do Tailwind).
 */
 :root {
+  color-scheme: light;
+  --sidebar-w: 248px;
   --ease-morph: cubic-bezier(0.45, 0, 0.12, 1);
-  --bg: #f6efe4;
-  --surface: #fdf9f3;
-  --surface-2: #f4ece0;
-  --surface-3: #efe5d6;
-  --border: #ebe0cf;
-  --border-strong: #ddcfba;
-  --ink: #1e2b29;
-  --ink-soft: #5d6966;
-  --ink-faint: #8f9894;
+  --bg: #f4f3ef;
+  --surface: #ffffff;
+  --surface-2: #f6f5f1;
+  --surface-3: #eceae4;
+  --border: #e7e5df;
+  --border-strong: #d6d3cb;
+  --ink: #18211f;
+  --ink-soft: #5b6461;
+  --ink-faint: #8d9390;
 
   --sidebar: #17443e;
   --sidebar-2: #1d524b;
@@ -29,7 +38,7 @@
   --orange-strong: #cf5a20;
   --orange-soft: #fbe3d2;
   --peach: #f7d9bd;
-  --callout: #fbe8d2;
+  --callout: #f3efe6;
   --on-accent: #ffffff;
 
   --pill-green: #dcefe3;
@@ -38,7 +47,7 @@
   --pill-orange-ink: #c35a22;
   --pill-blue: #e1ebf7;
   --pill-blue-ink: #2f669f;
-  --pill-gray: #ece7df;
+  --pill-gray: #efeeea;
   --pill-gray-ink: #6b6660;
   --pill-purple: #ece5f8;
   --pill-purple-ink: #7351b8;
@@ -57,95 +66,10 @@
   --success: #2b7650;
 
   --shadow-card:
-    0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px -16px rgb(60 40 20 / 0.18);
+    0 1px 2px rgb(20 30 28 / 0.04), 0 6px 20px -14px rgb(20 30 28 / 0.14);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #121c1a;
-    --surface: #18241f;
-    --surface-2: #1d2a26;
-    --surface-3: #22322d;
-    --border: #2a3a35;
-    --border-strong: #374a44;
-    --ink: #eef1ec;
-    --ink-soft: #a9b4af;
-    --ink-faint: #7d8a85;
-    --sidebar: #0c2622;
-    --sidebar-2: #12322d;
-    --teal: #5fb3a4;
-    --teal-strong: #8ed1c3;
-    --teal-soft: #1d3a34;
-    --teal-mist: #25463f;
-    --orange: #f07b40;
-    --orange-strong: #f48f5a;
-    --orange-soft: #3a261b;
-    --peach: #3b2a1e;
-    --callout: #33261b;
-    --on-accent: #10201d;
-    --pill-green: #1c3a2b;
-    --pill-green-ink: #7fd1a5;
-    --pill-orange: #3d2619;
-    --pill-orange-ink: #f5a173;
-    --pill-blue: #1b2c40;
-    --pill-blue-ink: #8ab8ec;
-    --pill-gray: #2a302d;
-    --pill-gray-ink: #b5bcb8;
-    --pill-purple: #2c2440;
-    --pill-purple-ink: #bba3ec;
-    --series-1: #2fb196;
-    --series-2: #ea7433;
-    --series-3: #a983ea;
-    --series-4: #3a9ccc;
-    --danger: #ef7b66;
-    --success: #7fd1a5;
-    --shadow-card:
-      0 1px 2px rgb(0 0 0 / 0.3), 0 10px 26px -18px rgb(0 0 0 / 0.7);
-  }
-}
-
-:root[data-theme="dark"] {
-  --bg: #121c1a;
-  --surface: #18241f;
-  --surface-2: #1d2a26;
-  --surface-3: #22322d;
-  --border: #2a3a35;
-  --border-strong: #374a44;
-  --ink: #eef1ec;
-  --ink-soft: #a9b4af;
-  --ink-faint: #7d8a85;
-  --sidebar: #0c2622;
-  --sidebar-2: #12322d;
-  --teal: #5fb3a4;
-  --teal-strong: #8ed1c3;
-  --teal-soft: #1d3a34;
-  --teal-mist: #25463f;
-  --orange: #f07b40;
-  --orange-strong: #f48f5a;
-  --orange-soft: #3a261b;
-  --peach: #3b2a1e;
-  --callout: #33261b;
-  --on-accent: #10201d;
-  --pill-green: #1c3a2b;
-  --pill-green-ink: #7fd1a5;
-  --pill-orange: #3d2619;
-  --pill-orange-ink: #f5a173;
-  --pill-blue: #1b2c40;
-  --pill-blue-ink: #8ab8ec;
-  --pill-gray: #2a302d;
-  --pill-gray-ink: #b5bcb8;
-  --pill-purple: #2c2440;
-  --pill-purple-ink: #bba3ec;
-  --series-1: #2fb196;
-  --series-2: #ea7433;
-  --series-3: #a983ea;
-  --series-4: #3a9ccc;
-  --danger: #ef7b66;
-  --success: #7fd1a5;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 26px -18px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -197,6 +121,10 @@
   --color-success: var(--success);
 }
 
+:root[data-sidebar="collapsed"] {
+  --sidebar-w: 76px;
+}
+
 html {
   background: var(--bg);
 }
@@ -209,7 +137,7 @@ body {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 16px;
   box-shadow: var(--shadow-card);
 }
 
@@ -278,6 +206,16 @@ body {
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
   }
 }
 
@@ -1367,6 +1305,7 @@ body {
   color: var(--on-accent);
 }
 
+/* biome-ignore-start lint/complexity/noImportantStyles: reduzir movimento precisa vencer qualquer animação */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -1383,3 +1322,4 @@ body {
     transition-duration: 1ms !important;
   }
 }
+/* biome-ignore-end lint/complexity/noImportantStyles: fim do bloco */

@@ -165,6 +165,23 @@ describe("POST /question", () => {
 				promptVersion: expect.any(String),
 				clientIp: "10.0.0.31",
 			}),
+			undefined,
+		);
+	});
+
+	it("repassa o Authorization do site à gravação (liga a interação ao uid na API)", async () => {
+		recorder.record.mockClear();
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
+			headers: { authorization: "Bearer id-token" },
+			remoteAddress: "10.0.0.32",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.any(Object),
+			"Bearer id-token",
 		);
 	});
 
@@ -220,6 +237,7 @@ describe("POST /question", () => {
 				conversationId: id,
 				rewrittenQuestion: REWRITTEN,
 			}),
+			undefined,
 		);
 	});
 
@@ -373,6 +391,7 @@ describe("POST /question", () => {
 		expect(recorder.record).toHaveBeenCalledTimes(1);
 		expect(recorder.record).toHaveBeenCalledWith(
 			expect.objectContaining({ clientIp: "10.0.0.51", action: "responder" }),
+			undefined,
 		);
 
 		const json = await fastify.inject({
@@ -468,6 +487,7 @@ describe("POST /question", () => {
 				clientIp: "10.0.0.62",
 				reason: "answered",
 			}),
+			undefined,
 		);
 		expect(recorder.record.mock.calls[0]).not.toHaveProperty("0.cached");
 

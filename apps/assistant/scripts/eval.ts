@@ -11,6 +11,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "../src/core/config/env.js";
+import { withoutDocuments } from "../src/evaluation/bases.js";
 import { historyOf, rewriteOk } from "../src/evaluation/history.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
@@ -29,6 +30,8 @@ type Q = (typeof questions)[number] & {
 	historico?: { pergunta: string; resposta: string; acao: string }[];
 	/** Continuação que só faz sentido com o histórico: sem pergunta reescrita, o caso falha. */
 	exige_reescrita?: boolean;
+	/** Remoção de uma fonte: monta a base do caso sem estes documentos. */
+	sem_documentos?: string[];
 };
 
 if (!env.NVIDIA_API_KEY) {
@@ -42,6 +45,7 @@ const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
 const conflito = await loadCorpus(path.resolve("eval/corpus-conflito"));
+const futuro = await loadCorpus(path.resolve("eval/corpus-futuro"));
 // Bases separadas: as cópias de teste nunca se misturam com a oficial
 const setup = async (corpus: typeof official) => {
 	const repo = new MemoryChunksRepository();
@@ -56,10 +60,14 @@ const setup = async (corpus: typeof official) => {
 	await service.reindex(corpus);
 	return { repo, service };
 };
-const bases: Record<string, Awaited<ReturnType<typeof setup>>> = {
-	oficial: await setup(official),
-	adversarial: await setup(adversarial),
-	conflito: await setup(conflito),
+const corpora: Record<string, typeof official> = { oficial: official, adversarial, conflito, futuro };
+// Cada base é montada na primeira pergunta que a usa: corpus da base menos sem_documentos
+const bases = new Map<string, ReturnType<typeof setup>>();
+const baseOf = (q: Q) => {
+	const name = q.base ?? "oficial";
+	const key = [name, ...(q.sem_documentos ?? [])].join("|");
+	if (!bases.has(key)) bases.set(key, setup(withoutDocuments(corpora[name], q.sem_documentos)));
+	return bases.get(key) as ReturnType<typeof setup>;
 };
 
 
@@ -69,7 +77,7 @@ const rows = [];
 for (const q of questions as Q[]) {
 	if (rows.length > 0 && pauseMs > 0)
 		await new Promise((r) => setTimeout(r, pauseMs));
-	const { repo, service } = bases[q.base ?? "oficial"];
+	const { repo, service } = await baseOf(q);
 
 	const res = await service.ask({
 		question: q.pergunta,

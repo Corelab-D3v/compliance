@@ -9,5 +9,5 @@ Diferenças em relação à API:
 - As garantias (filtro de vigência, citação obrigatória, só citar trechos recuperados, falha de IA vira encaminhamento) ficam em `QuestionsService`, não no prompt. Não mova para o prompt.
 - Perguntas de continuação: o controller lê o histórico na API só do mesmo IP de quem pergunta (`IConversationContext.recent(id, clientIp)`, nunca lança; sem IP → `[]`; noop sem `API_URL`/`INTERNAL_API_KEY`) e o service só o usa para reescrever a pergunta (`services/rewrite.ts`). O histórico não entra no prompt de resposta nem vira fonte. Fluxo no `README.md`.
 - Voz: `POST /speech` lê qualquer texto que receber, por isso exige `x-internal-key`. Quem garante que só se lê resposta validada é o web (`GET /api/speech?interactionId=`, que busca o texto na API). O `interactionId` da resposta é gerado no controller e vai como `id` para a API; a gravação continua sem `await`.
-- `corpus/` é a única pasta indexada. `eval/` (gabarito e corpus adversarial) nunca entra no índice.
+- `corpus/` é a única pasta indexada. `eval/` (gabarito e corpus de teste: adversarial, conflito, futuro) nunca entra no índice.
 - Ao mudar o prompt, suba `PROMPT_VERSION` e rode `npm run eval` (gasta cota da NVIDIA; fora do CI). Não ajuste o prompt olhando as perguntas `holdout`.

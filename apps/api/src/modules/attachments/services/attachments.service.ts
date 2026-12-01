@@ -78,8 +78,8 @@ export class AttachmentsService implements IAttachmentsService {
 		conversationId,
 		...file
 	}: UploadAttachmentInput & { conversationId: string }) {
+		// Conversa sem trocas vale: o site cria o id ao abrir o chat e só ele chama (x-internal-key)
 		const state = await this.repo.conversationState(conversationId);
-		if (!state.exists) throw new NotFoundError("Conversation", conversationId);
 		if (state.ended)
 			throw new AppError(
 				"Conversa encerrada: os arquivos dela já foram excluídos e ela não recebe novos.",
@@ -161,7 +161,6 @@ export class AttachmentsService implements IAttachmentsService {
 		conversationId: string,
 	): Promise<EndConversationResult> {
 		const state = await this.repo.conversationState(conversationId);
-		if (!state.exists) throw new NotFoundError("Conversation", conversationId);
 		await this.repo.markEnded(conversationId);
 		// Encaminhamento aberto: a equipe precisa dos arquivos; saem quando ele for resolvido
 		if (state.openHandoff)

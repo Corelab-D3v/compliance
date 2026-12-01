@@ -4,8 +4,6 @@ import type {
 } from "@/infra/db/schema/index.js";
 
 export type ConversationFilesState = {
-	/** Tem ao menos uma troca em `interactions`. */
-	exists: boolean;
 	ended: boolean;
 	files: number;
 	/** Algum encaminhamento da conversa ainda não resolvido. */

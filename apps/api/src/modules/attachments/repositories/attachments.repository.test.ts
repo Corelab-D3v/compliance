@@ -35,6 +35,20 @@ describe("AttachmentsRepository.findDeletable", () => {
 		expect(text).toMatch(
 			/greatest\([\s\S]*\) < now\(\) - make_interval\(secs => \$\d+\)/,
 		);
+		// O próprio envio conta como atividade: conversa só com arquivo sai após o TTL
+		expect(text).toMatch(
+			/greatest\([\s\S]*max\("interactions"\."created_at"\)[\s\S]*max\(a2\.created_at\) from "attachments" a2[\s\S]*\)/,
+		);
 		expect(values).toEqual(expect.arrayContaining(["c1", 7200, 200]));
+	});
+});
+
+describe("AttachmentsRepository.conversationState", () => {
+	it("não exige trocas: o id que o site criou já recebe arquivo", async () => {
+		const { db, queries } = fakeDb();
+		await new AttachmentsRepository({ db })
+			.conversationState("c1")
+			.catch(() => {});
+		expect(queries[0].text).not.toMatch(/from "interactions"/);
 	});
 });

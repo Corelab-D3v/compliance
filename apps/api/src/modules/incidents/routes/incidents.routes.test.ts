@@ -110,7 +110,11 @@ describe("incidents routes", () => {
 		expect(bad.statusCode).toBe(400);
 		expect(service.update).not.toHaveBeenCalled();
 
-		service.update.mockResolvedValue({ ...incident, status: "acknowledged" });
+		service.update.mockResolvedValue({
+			...incident,
+			status: "acknowledged",
+			updatedBy: "admin-1",
+		});
 		const ok = await fastify.inject({
 			method: "PATCH",
 			url: `/incident/${id}`,
@@ -124,6 +128,7 @@ describe("incidents routes", () => {
 			"admin-1",
 		);
 		expect(ok.json().status).toBe("acknowledged");
+		expect(ok.body).not.toContain("admin-1");
 	});
 
 	it("documenta as rotas no OpenAPI", () => {

@@ -22,6 +22,11 @@ export async function sessionAuthorization(): Promise<string | undefined> {
   return token ? `Bearer ${token}` : undefined;
 }
 
+/** Há sessão? Use antes de chamar `/me`: 401 conta como tentativa de força bruta na API. */
+export async function hasSession(): Promise<boolean> {
+  return (await cookies()).has(SESSION_COOKIE);
+}
+
 /**
  * POST /api/session com `Authorization: Bearer <idToken>`: grava o cookie até o token expirar (≤ 1 h).
  * Header customizado de propósito: outro site não consegue mandá-lo sem preflight (CSRF).

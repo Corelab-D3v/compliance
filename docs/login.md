@@ -30,7 +30,9 @@ O navegador nunca fala com a API. A API valida o token em toda requisição; o N
    O SDK renova o token a cada hora e dispara `onIdTokenChanged`; o cookie vale até o token expirar
    (no máximo 1 h), então é preciso reenviar a cada renovação.
 3. Nada mais: server actions, páginas e o chat já mandam o token à API a partir do cookie
-   (`apiHeaders()` em `lib/api-client.ts` e `proxyQuestionStream`).
+   (`apiHeaders()` em `lib/api-client.ts` e `proxyQuestionStream`). Só chame `/me/*` com sessão
+   (`hasSession()` em `lib/session.ts`): a API conta cada 401 como tentativa de chave errada, e cinco
+   num minuto do mesmo IP abrem um incidente de força bruta.
 4. Depois de virar admin (`npm run set-admin`), a pessoa precisa renovar o token para a claim valer:
    `user.getIdToken(true)` e reenviar ao `/api/session` (ou sair e entrar).
 5. Excluir conta: `DELETE /me` (pelo servidor) **e depois** `deleteUser(user)` no SDK, para o e-mail sair

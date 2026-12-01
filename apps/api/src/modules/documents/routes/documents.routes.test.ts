@@ -216,6 +216,8 @@ describe("documents routes", () => {
 			...row,
 			active: false,
 			deactivatedAt: new Date(),
+			uploadedBy: "admin-1",
+			updatedBy: "admin-1",
 		});
 		const res = await fastify.inject({
 			method: "PATCH",
@@ -225,6 +227,8 @@ describe("documents routes", () => {
 		});
 		expect(res.statusCode).toBe(200);
 		expect(service.setActive).toHaveBeenCalledWith(id, false, "admin-1");
+		// Auditoria interna: o uid do admin não sai na rota pública
+		expect(res.body).not.toContain("admin-1");
 	});
 
 	it("POST sem chave ou com chave errada é 401 e não chega ao service", async () => {

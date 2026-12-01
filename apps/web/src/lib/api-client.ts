@@ -25,9 +25,13 @@ export async function apiHeaders(): Promise<Record<string, string>> {
     : { "x-internal-key": env.INTERNAL_API_KEY };
 }
 
-/** Para `.catch`: 404 vira null; limite (429), queda e resposta inválida sobem para a tela de erro. */
+/** Para `.catch`: id inválido (400) ou inexistente (404) vira null; limite (429) e queda sobem para a tela de erro. */
 export function nullIfNotFound(error: unknown): null {
-  if (error instanceof ApiError && error.status === 404) return null;
+  if (
+    error instanceof ApiError &&
+    (error.status === 400 || error.status === 404)
+  )
+    return null;
   throw error;
 }
 

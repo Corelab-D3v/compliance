@@ -56,8 +56,9 @@ describe("apiFetch", () => {
 });
 
 describe("nullIfNotFound", () => {
-  it("só o 404 vira null; o resto sobe", () => {
+  it("só 400/404 viram null; o resto sobe", () => {
     expect(nullIfNotFound(new ApiError(404, "x"))).toBeNull();
+    expect(nullIfNotFound(new ApiError(400, "x"))).toBeNull();
     expect(() => nullIfNotFound(new ApiError(429, "x"))).toThrow(ApiError);
     expect(() => nullIfNotFound(new ApiError(503, "x"))).toThrow(ApiError);
   });

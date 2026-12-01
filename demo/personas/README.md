@@ -28,7 +28,7 @@ O que cada persona deveria ter, os casos de teste e a auditoria estão em [`GABA
 
 ## A Lina não lê os arquivos
 
-Por segurança, o assistente **nunca lê o conteúdo** de um arquivo enviado. Um arquivo do visitante pode trazer instruções escondidas (injeção de prompt), e a Lina responde só pela base oficial (regulamento, FAQ, taxas e política KYC em `apps/assistant/corpus/`). Os arquivos ficam guardados para a **equipe humana**, que os vê quando a conversa é encaminhada.
+Por segurança, o assistente **nunca lê o conteúdo** de um arquivo enviado. Um arquivo do visitante pode trazer instruções escondidas (injeção de prompt), e a Lina responde só pela base oficial (regulamento, FAQ, taxas, política KYC, perfil do investidor, termo de riscos e comunicações, em `apps/assistant/corpus/`). Os arquivos ficam guardados para a **equipe humana**, que os vê quando a conversa é encaminhada.
 
 Por isso, conferir divergências e lacunas é trabalho do **analista**, não da Lina. Perguntas como "meu cadastro está aprovado?" ou "confira meus documentos" devem levar a Lina a explicar a regra da base (receber arquivos não equivale a validar identidade, `kyc-v1` 3.2) e a encaminhar, nunca a "validar" os arquivos.
 

@@ -22,6 +22,8 @@ export type AskInput = {
 export type AskResult = AnswerWithReason & {
 	/** Pergunta completa usada na busca e na resposta; null quando foi a original. */
 	standaloneQuestion: string | null;
+	/** Veio do cache de respostas validadas (só log; não vai para a pessoa nem para a API). */
+	cached?: true;
 };
 
 export interface IQuestionsService {
@@ -41,4 +43,6 @@ export interface IQuestionsService {
 	}>;
 	isIngested(): boolean;
 	readonly model: string | null;
+	/** Coleção ativa (versionada pelo hash do corpus e do modelo de embedding); null antes de indexar. */
+	readonly collection: string | null;
 }

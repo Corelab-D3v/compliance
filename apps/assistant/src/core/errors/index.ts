@@ -36,3 +36,9 @@ export class ForbiddenError extends AppError {
 		super(message, 403, "FORBIDDEN");
 	}
 }
+
+export class ServiceUnavailableError extends AppError {
+	constructor(message: string, code = "SERVICE_UNAVAILABLE") {
+		super(message, 503, code);
+	}
+}

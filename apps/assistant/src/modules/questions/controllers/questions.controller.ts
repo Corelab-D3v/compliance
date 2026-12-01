@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PassThrough } from "node:stream";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { AppError, ServiceUnavailableError } from "@/core/errors/index.js";
 import type { IConversationContext } from "@/infra/api/conversation-context.js";
 import type { IInteractionsRecorder } from "@/infra/api/interactions-recorder.js";
 import { clientIp } from "@/infra/http/client-ip.js";
@@ -67,8 +68,13 @@ export class QuestionsController {
 				);
 				send("answer", AskResponseSchema.parse(body));
 			} catch (error) {
-				request.log.error({ err: error }, "assistant: stream failed");
-				send("error", { message: "Não foi possível concluir a resposta." });
+				// AppError (cota esgotada) tem mensagem para a pessoa e já foi logado
+				if (error instanceof AppError)
+					send("error", { message: error.message });
+				else {
+					request.log.error({ err: error }, "assistant: stream failed");
+					send("error", { message: "Não foi possível concluir a resposta." });
+				}
 			} finally {
 				stop();
 				stream.end();
@@ -95,7 +101,7 @@ export class QuestionsController {
 		const history = request.body.conversationId
 			? await this.context.recent(conversationId, ip)
 			: [];
-		const { reason, referenceDate, standaloneQuestion, ...answer } =
+		const { reason, referenceDate, standaloneQuestion, cached, ...answer } =
 			await this.service.ask(
 				{
 					question,
@@ -104,6 +110,15 @@ export class QuestionsController {
 				},
 				onStep,
 			);
+		// Cota esgotada: sistema ocupado, não resposta. Não grava (não abre encaminhamento nem
+		// entra nas estatísticas e no histórico da conversa); a pessoa vê "tente de novo"
+		if (reason === "ai_busy") {
+			request.log.warn(
+				{ event: "busy", conversationId, ms: Date.now() - started },
+				"answer",
+			);
+			throw new ServiceUnavailableError(answer.answer, "AI_BUSY");
+		}
 		const latencyMs = Date.now() - started;
 		const interactionId = randomUUID();
 		// Registro de cada resposta com a fonte (cenário fictício: a pergunta é dado de teste)
@@ -121,6 +136,7 @@ export class QuestionsController {
 				reason,
 				sources: answer.sources.map((s) => `${s.document}#${s.item}`),
 				ms: latencyMs,
+				cached: cached ?? false,
 			},
 			"answer",
 		);

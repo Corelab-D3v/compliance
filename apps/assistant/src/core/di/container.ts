@@ -18,6 +18,7 @@ import { IncidentSummariesService } from "@/modules/incidents/services/incidents
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { ChunksRepository } from "@/modules/questions/repositories/chunks.repository.js";
+import { CachedQuestionsService } from "@/modules/questions/services/cached-questions.service.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
 import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 
@@ -82,7 +83,9 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		chunksRepository: asClass(ChunksRepository).singleton(),
 
 		// Services
-		questionsService: asClass(QuestionsService).singleton(),
+		// Quem resolve `questionsService` ganha o cache de respostas validadas (decorator)
+		uncachedQuestionsService: asClass(QuestionsService).singleton(),
+		questionsService: asClass(CachedQuestionsService).singleton(),
 		incidentSummariesService: asClass(IncidentSummariesService).singleton(),
 
 		// Controllers

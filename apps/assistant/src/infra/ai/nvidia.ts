@@ -25,6 +25,8 @@ export interface SpeechModel {
 }
 
 export class AIError extends Error {}
+/** Cota esgotada: o 429 continuou depois das novas tentativas. É sistema ocupado, não dúvida sem regra. */
+export class AIBusyError extends AIError {}
 
 type NvidiaOptions = {
 	apiKey: string;
@@ -71,6 +73,7 @@ async function send(
 		if (res.status !== 429 || attempt >= delays.length) break;
 		await sleep(retryWait(res, delays[attempt]));
 	}
+	if (res.status === 429) throw new AIBusyError(`NVIDIA ${label} answered 429`);
 	if (!res.ok) throw new AIError(`NVIDIA ${label} answered ${res.status}`);
 	return res;
 }

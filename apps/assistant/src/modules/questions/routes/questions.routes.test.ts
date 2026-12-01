@@ -9,6 +9,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { container } from "@/core/di/container.js";
+import { AIBusyError } from "@/infra/ai/nvidia.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import healthPlugin from "@/infra/plugins/health.plugin.js";
@@ -18,7 +19,11 @@ import { IncidentSummariesService } from "@/modules/incidents/services/incidents
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
-import { QuestionsService } from "@/modules/questions/services/questions.service.js";
+import { CachedQuestionsService } from "@/modules/questions/services/cached-questions.service.js";
+import {
+	BUSY,
+	QuestionsService,
+} from "@/modules/questions/services/questions.service.js";
 import { REWRITE_PROMPT } from "@/modules/questions/services/rewrite.js";
 import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
@@ -66,30 +71,38 @@ describe("POST /question", () => {
 		),
 	};
 
+	const chat = fakeChat((system: string, user: string) => {
+		if (system === REWRITE_PROMPT) return { pergunta: REWRITTEN };
+		// Cota da NVIDIA esgotada depois das novas tentativas
+		if (user.includes("lotado")) throw new AIBusyError("NVIDIA answered 429");
+		// Pergunta-armadilha: o modelo cita um trecho que não foi recuperado
+		if (user.includes("rejeitada"))
+			return {
+				acao: "responder",
+				resposta: "TEXTO_DO_MODELO",
+				citacoes: ["S9"],
+			};
+		return {
+			acao: "responder",
+			resposta: "A taxa é de US$ 10.",
+			citacoes: ["S1"],
+		};
+	});
+
 	beforeAll(async () => {
 		const corpus = await loadCorpus(path.resolve("corpus"));
 		const chunksRepository = new MemoryChunksRepository();
-		const questionsService = new QuestionsService({
+		const uncached = new QuestionsService({
 			embedder: fakeEmbedder,
-			chat: fakeChat((system: string, user: string) => {
-				if (system === REWRITE_PROMPT) return { pergunta: REWRITTEN };
-				// Pergunta-armadilha: o modelo cita um trecho que não foi recuperado
-				if (user.includes("rejeitada"))
-					return {
-						acao: "responder",
-						resposta: "TEXTO_DO_MODELO",
-						citacoes: ["S9"],
-					};
-				return {
-					acao: "responder",
-					resposta: "A taxa é de US$ 10.",
-					citacoes: ["S1"],
-				};
-			}),
+			chat,
 			chunksRepository,
 			topK: 4,
 			collectionBase: "corpus",
 			logger: silentLog,
+		});
+		// Como no container: as rotas usam o service com cache de respostas validadas
+		const questionsService = new CachedQuestionsService({
+			uncachedQuestionsService: uncached,
 		});
 		await questionsService.reindex(corpus);
 		container.register({
@@ -426,6 +439,79 @@ describe("POST /question", () => {
 		expect(events.map((e) => e.event)).toEqual(["retrieval", "answer"]);
 		expect(events[1].data.action).toBe("abster_e_encaminhar");
 		expect(res.payload).not.toContain("TEXTO_DO_MODELO");
+	});
+
+	it("cache: a mesma pergunta não chama o modelo de novo, mas cada pedido é gravado com o próprio id", async () => {
+		const payload = {
+			question: "Qual o prazo de resgate?",
+			referenceDate: "2026-10-28",
+		};
+		const ask = (remoteAddress: string) =>
+			fastify.inject({
+				method: "POST",
+				url: "/question",
+				payload,
+				remoteAddress,
+			});
+		const first = await ask("10.0.0.61");
+		recorder.record.mockClear();
+		const calls = chat.calls.length;
+		const second = await ask("10.0.0.62");
+		expect(second.statusCode).toBe(200);
+		expect(chat.calls.length).toBe(calls);
+		expect(second.json().answer).toBe(first.json().answer);
+		expect(second.json().interactionId).not.toBe(first.json().interactionId);
+		expect(recorder.record).toHaveBeenCalledTimes(1);
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				id: second.json().interactionId,
+				clientIp: "10.0.0.62",
+				reason: "answered",
+			}),
+		);
+		expect(recorder.record.mock.calls[0]).not.toHaveProperty("0.cached");
+
+		// SSE com acerto de cache: retrieval e answer na hora, mesmo contrato
+		const res = await stream(
+			{ ...payload, question: "qual o prazo de resgate" },
+			"10.0.0.63",
+		);
+		expect(chat.calls.length).toBe(calls);
+		const events = parseSse(res.payload);
+		expect(events.map((e) => e.event)).toEqual(["retrieval", "answer"]);
+		expect(events[0].data.hits[0].label).toBe("S1");
+		expect(events[1].data.answer).toBe(first.json().answer);
+	});
+
+	it("cota esgotada: 503 com a mensagem, sem gravar nem encaminhar", async () => {
+		recorder.record.mockClear();
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: {
+				question: "Pergunta com sistema lotado",
+				referenceDate: "2026-10-28",
+			},
+			remoteAddress: "10.0.0.64",
+		});
+		expect(res.statusCode).toBe(503);
+		expect(res.json()).toMatchObject({ error: "AI_BUSY", message: BUSY });
+		expect(recorder.record).not.toHaveBeenCalled();
+	});
+
+	it("stream com cota esgotada: evento error com a mensagem, sem gravar", async () => {
+		recorder.record.mockClear();
+		const res = await stream(
+			{
+				question: "Outra pergunta com sistema lotado",
+				referenceDate: "2026-10-28",
+			},
+			"10.0.0.65",
+		);
+		const events = parseSse(res.payload);
+		expect(events.at(-1)).toEqual({ event: "error", data: { message: BUSY } });
+		expect(events.map((e) => e.event)).not.toContain("answer");
+		expect(recorder.record).not.toHaveBeenCalled();
 	});
 
 	it("stream: corpo inválido é 400 em JSON", async () => {

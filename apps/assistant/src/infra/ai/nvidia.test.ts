@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { AIError, nvidiaEmbedder, nvidiaSpeech } from "./nvidia.js";
+import {
+	AIBusyError,
+	AIError,
+	nvidiaEmbedder,
+	nvidiaSpeech,
+} from "./nvidia.js";
 
 const ok = () =>
 	new Response(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }), {
@@ -33,13 +38,15 @@ describe("nvidia: limite de requisições (429)", () => {
 		expect(fetchImpl).toHaveBeenCalledTimes(2);
 	});
 
-	it("desiste depois de 3 tentativas com 429", async () => {
+	it("desiste depois de 3 tentativas com 429: AIBusyError (também AIError)", async () => {
 		const fetchImpl = vi
 			.fn<typeof fetch>()
 			.mockImplementation(async () => tooMany());
-		await expect(
-			embedder(fetchImpl).embed(["a"], "query"),
-		).rejects.toBeInstanceOf(AIError);
+		const err = await embedder(fetchImpl)
+			.embed(["a"], "query")
+			.catch((e) => e);
+		expect(err).toBeInstanceOf(AIBusyError);
+		expect(err).toBeInstanceOf(AIError);
 		expect(fetchImpl).toHaveBeenCalledTimes(3);
 	});
 
@@ -47,9 +54,11 @@ describe("nvidia: limite de requisições (429)", () => {
 		const fetchImpl = vi
 			.fn<typeof fetch>()
 			.mockResolvedValue(new Response("{}", { status: 500 }));
-		await expect(
-			embedder(fetchImpl).embed(["a"], "query"),
-		).rejects.toBeInstanceOf(AIError);
+		const err = await embedder(fetchImpl)
+			.embed(["a"], "query")
+			.catch((e) => e);
+		expect(err).toBeInstanceOf(AIError);
+		expect(err).not.toBeInstanceOf(AIBusyError);
 		expect(fetchImpl).toHaveBeenCalledTimes(1);
 	});
 

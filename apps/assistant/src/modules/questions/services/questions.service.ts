@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
-import type { ChatModel, Embedder } from "@/infra/ai/nvidia.js";
+import {
+	AIBusyError,
+	type ChatModel,
+	type Embedder,
+} from "@/infra/ai/nvidia.js";
 import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
 import type {
@@ -22,6 +26,8 @@ import { rewriteQuestion } from "./rewrite.js";
 
 export const HANDOFF =
 	"Não encontrei essa regra nos documentos oficiais do cenário. Vou encaminhar sua dúvida para uma pessoa da equipe.";
+export const BUSY =
+	"Muita gente está perguntando agora. Tente de novo em alguns instantes.";
 
 // Os rótulos [S1] são só para o modelo; a pessoa vê as fontes em `sources`
 const LABELS = /\s*[([]S\d+(?:\s*[,;e]\s*S\d+)*[)\]]/g;
@@ -37,7 +43,8 @@ const toSource = ({ chunk }: Hit) => ({
 /**
  * Pergunta → trechos vigentes na data → modelo → resposta citada.
  * As garantias ficam aqui, não no prompt: sem citação válida, ou com citação de um trecho
- * que não foi recuperado, a resposta vira "vou chamar alguém". Falha de IA também.
+ * que não foi recuperado, a resposta vira "vou chamar alguém". Falha de IA também, menos cota
+ * esgotada (429), que volta como `ai_busy` com o texto de "tente de novo".
  */
 export class QuestionsService implements IQuestionsService {
 	private embedder: Embedder | null;
@@ -47,6 +54,7 @@ export class QuestionsService implements IQuestionsService {
 	private base: string;
 	private log: FastifyBaseLogger;
 	private ingested = false;
+	private active: string | null = null;
 	// Reindexações em fila: a última chamada define o corpus final
 	private queue: Promise<unknown> = Promise.resolve();
 	private waiting: ReturnType<IQuestionsService["reindexFrom"]> | null = null;
@@ -80,6 +88,11 @@ export class QuestionsService implements IQuestionsService {
 
 	isIngested() {
 		return this.ingested;
+	}
+
+	/** Coleção em uso nas buscas (hash do corpus + modelo de embedding); null antes de indexar. */
+	get collection() {
+		return this.active;
 	}
 
 	/**
@@ -128,6 +141,7 @@ export class QuestionsService implements IQuestionsService {
 			await this.repo.upsert(collection, chunks, vectors);
 		}
 		this.repo.use(collection);
+		this.active = collection;
 		await this.repo.prune(collection);
 		this.ingested = true;
 		return { created, chunks: chunks.length, collection };
@@ -192,6 +206,11 @@ export class QuestionsService implements IQuestionsService {
 				renderUserMessage(asked, referenceDate, hits, question),
 			);
 		} catch (error) {
+			// Cota esgotada não é dúvida sem regra: o controller avisa "tente de novo" e não abre encaminhamento
+			if (error instanceof AIBusyError) {
+				this.log.warn("assistant: NVIDIA quota exhausted");
+				return { ...abstain("ai_busy"), answer: BUSY };
+			}
 			this.log.error({ err: error }, "assistant: AI or vector store failed");
 			return abstain("ai_error");
 		}

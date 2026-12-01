@@ -1,6 +1,6 @@
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { AIError, type ChatModel } from "@/infra/ai/nvidia.js";
+import { AIBusyError, AIError, type ChatModel } from "@/infra/ai/nvidia.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
 import {
@@ -9,7 +9,12 @@ import {
 } from "@/modules/questions/schemas/index.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import { PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt.js";
-import { HANDOFF, QuestionsService, stripLabels } from "./questions.service.js";
+import {
+	BUSY,
+	HANDOFF,
+	QuestionsService,
+	stripLabels,
+} from "./questions.service.js";
 import { REWRITE_PROMPT } from "./rewrite.js";
 
 const repo = new MemoryChunksRepository();
@@ -126,6 +131,21 @@ describe("QuestionsService.ask", () => {
 			action: "abster_e_encaminhar",
 			reason: "ai_error",
 		});
+	});
+
+	it("cota esgotada (429) volta como ai_busy, com o texto de tente de novo", async () => {
+		const chat = fakeChat(() => {
+			throw new AIBusyError("NVIDIA answered 429");
+		});
+		const res = await service(chat).ask({
+			question: "Qual a taxa?",
+			referenceDate: "2026-10-28",
+		});
+		expect(res).toMatchObject({ reason: "ai_busy", answer: BUSY, sources: [] });
+	});
+
+	it("expõe a coleção ativa depois de indexar", () => {
+		expect(service(null).collection).toBeNull();
 	});
 
 	it("sem IA configurada, encaminha", async () => {

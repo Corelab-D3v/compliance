@@ -33,6 +33,9 @@ describe("setupContainer", () => {
 		"conversationsRepository",
 		"conversationsService",
 		"conversationsController",
+		"meRepository",
+		"meService",
+		"meController",
 	])("resolve %s", (name) => {
 		expect(setupContainer(logger).resolve(name)).toBeDefined();
 	});

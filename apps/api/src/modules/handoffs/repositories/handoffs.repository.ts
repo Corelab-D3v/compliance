@@ -58,7 +58,11 @@ export class HandoffsRepository implements IHandoffsRepository {
 		return row ? toDto(row) : null;
 	}
 
-	async update(id: string, { status, resolution }: UpdateHandoffBody) {
+	async update(
+		id: string,
+		{ status, resolution }: UpdateHandoffBody,
+		by: string,
+	) {
 		const resolved = status === "resolved";
 		const updated = await this.db
 			.update(handoffs)
@@ -66,6 +70,7 @@ export class HandoffsRepository implements IHandoffsRepository {
 				status,
 				resolution: resolved ? resolution : (resolution ?? null),
 				resolvedAt: resolved ? new Date() : null,
+				resolvedBy: resolved ? by : null,
 				updatedAt: new Date(),
 			})
 			.where(eq(handoffs.id, id))

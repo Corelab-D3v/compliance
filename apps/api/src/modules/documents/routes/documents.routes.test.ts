@@ -20,10 +20,12 @@ import { UnprocessableError } from "@/core/errors/index.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
 import type { IDocumentsService } from "@/modules/documents/interfaces/documents.service.interface.js";
+import { ADMIN, registerFakeAuth } from "@/testing/fake-auth.js";
 import { documentsRoutes } from "./index.js";
 
 const KEY = "test-internal-key-0123456789abcdef";
-const auth = { "x-internal-key": KEY };
+// Chave interna (servidor do site) + login de admin
+const auth = { "x-internal-key": KEY, ...ADMIN };
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 const row = {
 	id,
@@ -81,6 +83,7 @@ describe("documents routes", () => {
 			limits: { fileSize: 10 * 1024 * 1024, files: 1 },
 		});
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(documentsRoutes, { prefix: "/document" });
 		await fastify.ready();
 	});
@@ -221,7 +224,7 @@ describe("documents routes", () => {
 			payload: { active: false },
 		});
 		expect(res.statusCode).toBe(200);
-		expect(service.setActive).toHaveBeenCalledWith(id, false);
+		expect(service.setActive).toHaveBeenCalledWith(id, false, "admin-1");
 	});
 
 	it("POST sem chave ou com chave errada é 401 e não chega ao service", async () => {

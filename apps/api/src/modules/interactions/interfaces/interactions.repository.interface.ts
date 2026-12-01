@@ -9,7 +9,7 @@ import type {
 export interface IInteractionsRepository {
 	/** Grava a interação e, se pedido, o handoff na mesma transação. */
 	create(
-		data: CreateInteractionBody,
+		data: CreateInteractionBody & { userId: string | null },
 		withHandoff: boolean,
 	): Promise<{ interaction: Interaction; handoff: Handoff | null }>;
 	findAll(

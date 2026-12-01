@@ -51,6 +51,8 @@ export const incidents = pgTable(
 		aiGenerated: boolean("ai_generated").notNull().default(false),
 		status: incidentStatus("status").notNull().default("open"),
 		emailedAt: timestamp("emailed_at"),
+		/** uid do admin que mudou o status por último (auditoria interna). */
+		updatedBy: varchar("updated_by", { length: 128 }),
 	},
 	(t) => [
 		index("incidents_rule_ip_created_at_idx").on(t.rule, t.ip, t.createdAt),

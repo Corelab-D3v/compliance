@@ -22,10 +22,13 @@ export class InteractionsService implements IInteractionsService {
 		this.incidents = incidentsService;
 	}
 
-	async create(data: CreateInteractionBody) {
+	async create(data: CreateInteractionBody, userId: string | null = null) {
 		// Toda resposta "vou chamar alguém" abre um item na fila da pessoa de compliance
 		const withHandoff = data.action === "abster_e_encaminhar";
-		const { interaction, handoff } = await this.repo.create(data, withHandoff);
+		const { interaction, handoff } = await this.repo.create(
+			{ ...data, userId },
+			withHandoff,
+		);
 		// Manipulação barrada conta para a regra de ataque ao assistente; fora do caminho da resposta
 		const ip = data.clientIp;
 		if (data.action === "manter_fontes" && ip)

@@ -94,7 +94,7 @@ export class DocumentsService implements IDocumentsService {
 		return text;
 	}
 
-	async upload({ filename, buffer: input, ip }: UploadInput) {
+	async upload({ filename, buffer: input, ip, by }: UploadInput) {
 		// Extensão, tamanho, tipo real e conteúdo malicioso: tudo no checker
 		const { ext, mime, buffer } = await this.fileChecker.check({
 			filename,
@@ -159,6 +159,7 @@ export class DocumentsService implements IDocumentsService {
 				sizeBytes: buffer.length,
 				r2Key,
 				uploadedIp: ip,
+				uploadedBy: by ?? null,
 			},
 			() => storage.put(r2Key, buffer, mime),
 		);
@@ -206,8 +207,8 @@ export class DocumentsService implements IDocumentsService {
 		return storage.signedUrl(row.r2Key, row.filename);
 	}
 
-	async setActive(id: string, active: boolean) {
-		const row = await this.repo.setActive(id, active);
+	async setActive(id: string, active: boolean, by: string) {
+		const row = await this.repo.setActive(id, active, by);
 		if (!row) throw new NotFoundError("Document", id);
 		void this.notifier.reindex();
 		return row;

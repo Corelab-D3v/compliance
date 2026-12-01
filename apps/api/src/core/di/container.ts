@@ -15,6 +15,7 @@ import {
 	assistantReindexNotifier,
 	noopReindexNotifier,
 } from "@/infra/assistant/reindex-notifier.js";
+import { firebaseTokenVerifier } from "@/infra/auth/firebase.js";
 import { CacheService } from "@/infra/cache/cache.service.js";
 import { getRedis } from "@/infra/cache/client.js";
 import { getDb } from "@/infra/db/client.js";
@@ -50,6 +51,9 @@ import { IncidentsService } from "@/modules/incidents/services/incidents.service
 import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
 import { InteractionsRepository } from "@/modules/interactions/repositories/interactions.repository.js";
 import { InteractionsService } from "@/modules/interactions/services/interactions.service.js";
+import { MeController } from "@/modules/me/controllers/me.controller.js";
+import { MeRepository } from "@/modules/me/repositories/me.repository.js";
+import { MeService } from "@/modules/me/services/me.service.js";
 
 export const container = createContainer({
 	injectionMode: InjectionMode.PROXY,
@@ -87,6 +91,21 @@ export function setupContainer(logger: FastifyBaseLogger) {
 				: noopReindexNotifier,
 		),
 
+		// Login: null sem as credenciais do Firebase (ações da equipe respondem 503, nunca liberam)
+		tokenVerifier: asValue(
+			env.FIREBASE_PROJECT_ID &&
+				env.FIREBASE_CLIENT_EMAIL &&
+				env.FIREBASE_PRIVATE_KEY
+				? firebaseTokenVerifier(
+						{
+							projectId: env.FIREBASE_PROJECT_ID,
+							clientEmail: env.FIREBASE_CLIENT_EMAIL,
+							privateKey: env.FIREBASE_PRIVATE_KEY,
+						},
+						env.FIREBASE_ADMIN_CLAIM,
+					)
+				: null,
+		),
 		pdfText: asValue(extractPdfText),
 
 		malwareScanner: asValue(noopMalwareScanner),
@@ -121,6 +140,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		securityEventsRepository: asClass(SecurityEventsRepository).singleton(),
 		incidentsRepository: asClass(IncidentsRepository).singleton(),
 		conversationsRepository: asClass(ConversationsRepository).singleton(),
+		meRepository: asClass(MeRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
@@ -130,6 +150,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		evaluationsService: asClass(EvaluationsService).singleton(),
 		incidentsService: asClass(IncidentsService).singleton(),
 		conversationsService: asClass(ConversationsService).singleton(),
+		meService: asClass(MeService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
@@ -139,6 +160,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		evaluationsController: asClass(EvaluationsController).singleton(),
 		incidentsController: asClass(IncidentsController).singleton(),
 		conversationsController: asClass(ConversationsController).singleton(),
+		meController: asClass(MeController).singleton(),
 	});
 
 	return container;

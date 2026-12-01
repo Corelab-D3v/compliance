@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
+import { requireAdmin } from "@/infra/plugins/auth.plugin.js";
 import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import type { AttachmentsController } from "@/modules/attachments/controllers/attachments.controller.js";
 import {
@@ -22,15 +23,19 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 		"/handoff/:id/attachment",
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+			// Ação da equipe; antes do handler, então sem admin o multipart nem é lido
+			preHandler: requireAdmin,
 			schema: {
 				tags: ["Attachments"],
 				summary: "Anexa uma imagem (PNG, JPG, WebP) ou PDF ao encaminhamento",
 				description:
-					"multipart/form-data, campo `file`. Imagem até 5 MB (gravada regravada, sem metadados), PDF até 10 MB e sem script, ação automática, arquivo embutido ou mídia.",
+					"multipart/form-data, campo `file`. Imagem até 5 MB (gravada regravada, sem metadados), PDF até 10 MB e sem script, ação automática, arquivo embutido ou mídia. Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim, 503 com o login desligado.",
 				consumes: ["multipart/form-data"],
 				params: AttachmentParamsSchema,
 				response: {
 					201: AttachmentSchema,
+					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 					503: ErrorResponseSchema,

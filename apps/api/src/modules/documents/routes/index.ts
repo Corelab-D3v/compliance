@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
+import { requireAdmin } from "@/infra/plugins/auth.plugin.js";
 import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import type { DocumentsController } from "@/modules/documents/controllers/documents.controller.js";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@/modules/documents/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Sem login (decisão do projeto): leitura pública; escrita no corpus exige a chave interna.
+// Leitura pública; escrita no corpus exige a chave interna (só o servidor do site) e login de admin.
 export async function documentsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<DocumentsController>(
@@ -25,19 +26,20 @@ export async function documentsRoutes(app: FastifyInstance) {
 		"",
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
-			// Antes do handler: sem chave, o multipart nem é lido.
-			preHandler: requireInternalKey,
+			// Antes do handler: sem chave e admin, o multipart nem é lido.
+			preHandler: [requireInternalKey, requireAdmin],
 			schema: {
 				tags: ["Documents"],
 				summary:
 					"Envia um documento oficial do cenário (.md ou .pdf com texto)",
 				description:
-					"multipart/form-data, campo `file`. Precisa ter título com FICTÍCIO, Versão, Vigência e itens numerados. Versão nova de um título existente encerra a anterior no dia antes de começar. Mesmo arquivo de novo devolve o existente (200). Exige o header x-internal-key.",
+					"multipart/form-data, campo `file`. Precisa ter título com FICTÍCIO, Versão, Vigência e itens numerados. Versão nova de um título existente encerra a anterior no dia antes de começar. Mesmo arquivo de novo devolve o existente (200). Exige o header x-internal-key. Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim, 503 com o login desligado.",
 				consumes: ["multipart/form-data"],
 				response: {
 					200: DocumentSchema,
 					201: DocumentSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					409: ErrorResponseSchema,
 					422: ErrorResponseSchema,
 					503: ErrorResponseSchema,
@@ -100,18 +102,20 @@ export async function documentsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
-			preHandler: requireInternalKey,
+			preHandler: [requireInternalKey, requireAdmin],
 			schema: {
 				tags: ["Documents"],
 				summary: "Desativa ou reativa uma versão",
 				description:
-					"Desativar a versão mais nova não reabre a vigência da anterior. Exige o header x-internal-key.",
+					"Desativar a versão mais nova não reabre a vigência da anterior. Exige o header x-internal-key. Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim, 503 com o login desligado.",
 				params: DocumentParamsSchema,
 				body: UpdateDocumentBodySchema,
 				response: {
 					200: DocumentSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
+					503: ErrorResponseSchema,
 				},
 			},
 		},

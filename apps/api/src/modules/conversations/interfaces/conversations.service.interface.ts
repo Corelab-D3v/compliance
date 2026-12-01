@@ -6,11 +6,18 @@ import type {
 } from "@/modules/conversations/schemas/index.js";
 
 export interface IConversationsService {
-	list(query: ListConversationsQuery): Promise<{
+	/** `userId`: só as conversas e trocas dessa pessoa (rotas /me). */
+	list(
+		query: ListConversationsQuery,
+		userId?: string,
+	): Promise<{
 		data: ConversationRow[];
 		meta: { total: number; page: number; limit: number; totalPages: number };
 	}>;
-	getById(id: string): Promise<{
+	getById(
+		id: string,
+		userId?: string,
+	): Promise<{
 		id: string;
 		startedAt: Date;
 		lastAt: Date;

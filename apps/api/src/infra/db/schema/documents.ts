@@ -33,6 +33,9 @@ export const documents = pgTable(
 		r2Key: varchar("r2_key", { length: 255 }).notNull(),
 		active: boolean("active").notNull().default(true),
 		uploadedIp: varchar("uploaded_ip", { length: 45 }),
+		/** uid do admin que enviou e do que ativou/desativou por último (auditoria interna). */
+		uploadedBy: varchar("uploaded_by", { length: 128 }),
+		updatedBy: varchar("updated_by", { length: 128 }),
 		createdAt: timestamp("created_at").notNull().defaultNow(),
 		deactivatedAt: timestamp("deactivated_at"),
 	},

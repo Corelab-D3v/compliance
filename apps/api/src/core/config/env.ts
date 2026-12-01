@@ -31,6 +31,12 @@ const envSchema = z.object({
 	RATE_LIMIT_WINDOW: z.string().default("1 minute"),
 	// Arquivos que o visitante envia na conversa: apagados após esse tempo sem atividade
 	CONVERSATION_FILES_TTL_HOURS: z.coerce.number().positive().default(2),
+	// Login (Firebase Auth): conta de serviço que valida o ID token. Sem as três, as ações da equipe respondem 503.
+	FIREBASE_PROJECT_ID: z.string().min(1).optional(),
+	FIREBASE_CLIENT_EMAIL: z.string().min(1).optional(),
+	FIREBASE_PRIVATE_KEY: z.string().min(1).optional(),
+	// Custom claim que marca a equipe (admin); o lead marca com `npm run set-admin`
+	FIREBASE_ADMIN_CLAIM: z.string().min(1).default("admin"),
 	// Adicione outras variáveis conforme o projeto crescer
 });
 

@@ -21,6 +21,7 @@ import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import { clientIp } from "@/infra/plugins/internal-key.js";
 import { AttachmentsController } from "@/modules/attachments/controllers/attachments.controller.js";
 import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
+import { ADMIN, registerFakeAuth } from "@/testing/fake-auth.js";
 import { attachmentsRoutes } from "./index.js";
 
 const handoffId = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
@@ -44,7 +45,10 @@ const form = (filename: string, content: string) => {
 	const boundary = "----b";
 	return {
 		payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n${content}\r\n--${boundary}--\r\n`,
-		headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+		headers: {
+			"content-type": `multipart/form-data; boundary=${boundary}`,
+			...ADMIN,
+		},
 	};
 };
 
@@ -78,6 +82,7 @@ describe("attachments routes", () => {
 			limits: { fileSize: 10 * 1024 * 1024, files: 1 },
 		});
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(attachmentsRoutes);
 		await fastify.ready();
 	});
@@ -117,7 +122,7 @@ describe("attachments routes", () => {
 			url: `/handoff/${handoffId}/attachment`,
 			remoteAddress: "10.1.1.2",
 			payload: "--b--\r\n",
-			headers: { "content-type": "multipart/form-data; boundary=b" },
+			headers: { "content-type": "multipart/form-data; boundary=b", ...ADMIN },
 		});
 		expect(res.statusCode).toBe(400);
 	});

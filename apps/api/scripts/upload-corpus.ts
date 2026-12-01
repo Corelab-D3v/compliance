@@ -1,7 +1,8 @@
 /**
  * Leva o corpus do repositório (apps/assistant/corpus) para a API de development:
  *   npm run upload:corpus -w @compliance/api -- <apiUrl>            # só mostra o plano
- *   INTERNAL_API_KEY=... npm run upload:corpus -w @compliance/api -- <apiUrl> --apply
+ *   INTERNAL_API_KEY=... ADMIN_ID_TOKEN=... npm run upload:corpus -w @compliance/api -- <apiUrl> --apply
+ * ADMIN_ID_TOKEN: ID token do Firebase de um admin (escrever no corpus é ação da equipe).
  * Ver o plano em corpus-plan.ts. Só development ou localhost (dev-target.ts). Cada
  * PATCH/POST reindexa o assistente: entre desativar e subir, o título some da base por
  * alguns segundos. Para na primeira falha.
@@ -16,9 +17,10 @@ import { assertDevTarget, devFetch } from "./dev-target.js";
 const [apiArg, flag] = process.argv.slice(2);
 const apply = flag === "--apply";
 const key = process.env.INTERNAL_API_KEY;
-if (!apiArg || (apply && !key)) {
+const idToken = process.env.ADMIN_ID_TOKEN;
+if (!apiArg || (apply && (!key || !idToken))) {
 	console.error(
-		"Uso: [INTERNAL_API_KEY=... ] npm run upload:corpus -w @compliance/api -- <apiUrl> [--apply]",
+		"Uso: [INTERNAL_API_KEY=... ADMIN_ID_TOKEN=... ] npm run upload:corpus -w @compliance/api -- <apiUrl> [--apply]",
 	);
 	process.exit(1);
 }
@@ -56,7 +58,10 @@ if (!apply) {
 	process.exit(0);
 }
 
-const headers = { "x-internal-key": key as string };
+const headers = {
+	"x-internal-key": key as string,
+	authorization: `Bearer ${idToken}`,
+};
 let posts = 0;
 for (const s of steps) {
 	let r: Response;

@@ -7,8 +7,10 @@ import type {
 } from "@/modules/interactions/schemas/index.js";
 
 export interface IInteractionsService {
+	/** `userId`: uid do ID token repassado pelo assistente; null = anônimo. */
 	create(
 		data: CreateInteractionBody,
+		userId?: string | null,
 	): Promise<Interaction & { handoffId: string | null }>;
 	list(query: ListInteractionsQuery): Promise<{
 		data: Interaction[];

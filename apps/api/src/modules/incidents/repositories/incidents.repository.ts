@@ -68,8 +68,8 @@ export class IncidentsRepository implements IIncidentsRepository {
 		return row ?? null;
 	}
 
-	async updateStatus(id: string, status: IncidentStatus) {
-		return this.update(id, { status });
+	async updateStatus(id: string, status: IncidentStatus, by: string) {
+		return this.update(id, { status, updatedBy: by });
 	}
 
 	async update(id: string, patch: Partial<NewIncident>) {

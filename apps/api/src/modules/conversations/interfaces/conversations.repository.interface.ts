@@ -12,12 +12,14 @@ export type ConversationRow = {
 
 export interface IConversationsRepository {
 	/** Uma consulta agregada por conversa, mais recente primeiro; ignora trocas sem conversa. */
+	/** `userId`: só as trocas dessa pessoa (rotas /me). */
 	list(query: {
 		page: number;
 		limit: number;
+		userId?: string;
 	}): Promise<{ rows: ConversationRow[]; total: number }>;
 	/** As 100 trocas mais recentes da conversa, em ordem cronológica. */
-	getTurns(id: string): Promise<Interaction[]>;
+	getTurns(id: string, userId?: string): Promise<Interaction[]>;
 	/**
 	 * Últimas `limit` trocas dos últimos `minutes` minutos feitas pelo IP `clientIp`, sem as
 	 * `manter_fontes`, da mais antiga para a mais nova.

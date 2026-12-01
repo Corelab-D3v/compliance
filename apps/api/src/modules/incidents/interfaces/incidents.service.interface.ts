@@ -24,5 +24,6 @@ export interface IIncidentsService {
 		meta: { total: number; page: number; limit: number; totalPages: number };
 	}>;
 	getById(id: string): Promise<Incident>;
-	update(id: string, data: UpdateIncidentBody): Promise<Incident>;
+	/** `by`: uid do admin, gravado em updatedBy. */
+	update(id: string, data: UpdateIncidentBody, by: string): Promise<Incident>;
 }

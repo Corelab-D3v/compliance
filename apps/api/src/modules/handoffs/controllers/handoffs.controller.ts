@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { uidOf } from "@/infra/plugins/auth.plugin.js";
 import type { IHandoffsService } from "@/modules/handoffs/interfaces/handoffs.service.interface.js";
 import type {
 	HandoffParams,
@@ -36,6 +37,12 @@ export class HandoffsController {
 		reply: FastifyReply,
 	) =>
 		reply.send(
-			toPublic(await this.service.update(request.params.id, request.body)),
+			toPublic(
+				await this.service.update(
+					request.params.id,
+					request.body,
+					uidOf(request),
+				),
+			),
 		);
 }

@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "@/core/errors/index.js";
+import { uidOf } from "@/infra/plugins/auth.plugin.js";
 import { clientIp } from "@/infra/plugins/internal-key.js";
 import type { IDocumentsService } from "@/modules/documents/interfaces/documents.service.interface.js";
 import type {
@@ -27,6 +28,7 @@ export class DocumentsController {
 			filename: file.filename,
 			buffer,
 			ip: clientIp(request),
+			by: uidOf(request),
 		});
 		return reply.status(created ? 201 : 200).send(document);
 	};
@@ -57,6 +59,10 @@ export class DocumentsController {
 		reply: FastifyReply,
 	) =>
 		reply.send(
-			await this.service.setActive(request.params.id, request.body.active),
+			await this.service.setActive(
+				request.params.id,
+				request.body.active,
+				uidOf(request),
+			),
 		);
 }

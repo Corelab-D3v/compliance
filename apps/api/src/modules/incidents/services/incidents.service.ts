@@ -130,8 +130,8 @@ export class IncidentsService implements IIncidentsService {
 		return incident;
 	}
 
-	async update(id: string, data: UpdateIncidentBody) {
-		const incident = await this.repo.updateStatus(id, data.status);
+	async update(id: string, data: UpdateIncidentBody, by: string) {
+		const incident = await this.repo.updateStatus(id, data.status, by);
 		if (!incident) throw new NotFoundError("Incident", id);
 		return incident;
 	}

@@ -78,6 +78,13 @@
 			"when": 1796059831863,
 			"tag": "0010_conversation_attachments",
 			"breakpoints": true
+		},
+		{
+			"idx": 11,
+			"version": "7",
+			"when": 1796132360437,
+			"tag": "0011_auth_users",
+			"breakpoints": true
 		}
 	]
 }

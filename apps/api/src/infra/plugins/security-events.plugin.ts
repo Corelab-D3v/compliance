@@ -6,6 +6,8 @@ import type { SecurityEventInput } from "@/modules/incidents/interfaces/security
 const BY_STATUS: Record<number, SecurityEventType> = {
 	404: "not_found",
 	401: "bad_key",
+	// Sem a claim de admin numa ação da equipe: mesma família da chave errada (força bruta)
+	403: "bad_key",
 	429: "rate_limited",
 };
 // O healthcheck do Coolify bate em /health o tempo todo; /docs é a documentação

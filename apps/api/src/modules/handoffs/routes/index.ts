@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
+import { requireAdmin } from "@/infra/plugins/auth.plugin.js";
 import type { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import {
 	HandoffParamsSchema,
@@ -11,7 +12,7 @@ import {
 } from "@/modules/handoffs/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
-// Sem login: a API é aberta (decisão do projeto) e a banca testa o lado da pessoa de compliance sem cadastro.
+// Leitura pública (a banca vê a fila sem login); mudar o atendimento é ação da equipe (admin).
 export async function handoffsRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller =
@@ -47,17 +48,21 @@ export async function handoffsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
+			preHandler: requireAdmin,
 			schema: {
 				tags: ["Handoffs"],
 				summary: "Atualiza o atendimento (status e resposta dada)",
 				description:
-					"Para status resolved, a resolution é obrigatória; resolvedAt é preenchido automaticamente.",
+					"Para status resolved, a resolution é obrigatória; resolvedAt é preenchido automaticamente. Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim.",
 				params: HandoffParamsSchema,
 				body: UpdateHandoffBodySchema,
 				response: {
 					200: HandoffSchema,
 					400: ErrorResponseSchema,
+					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 					404: ErrorResponseSchema,
+					503: ErrorResponseSchema,
 				},
 			},
 		},

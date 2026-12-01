@@ -100,6 +100,7 @@ describe("AttachmentsService.upload", () => {
 			sha256: createHash("sha256").update(body).digest("hex"),
 			r2Key: key,
 			uploadedIp: "10.0.0.1",
+			uploadedBy: null,
 		});
 		expect(out).toMatchObject({ id: "a1", handoffId: HANDOFF });
 	});

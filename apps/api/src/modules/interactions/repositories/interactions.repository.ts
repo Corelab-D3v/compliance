@@ -14,7 +14,10 @@ export class InteractionsRepository implements IInteractionsRepository {
 		this.db = db;
 	}
 
-	async create(data: CreateInteractionBody, withHandoff: boolean) {
+	async create(
+		data: CreateInteractionBody & { userId: string | null },
+		withHandoff: boolean,
+	) {
 		return this.db.transaction(async (tx) => {
 			const [interaction] = await tx
 				.insert(interactions)

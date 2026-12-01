@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { z } from "zod";
 import { visitorIp } from "@/lib/client-ip";
 import { env } from "@/lib/env";
+import { sessionAuthorization } from "@/lib/session";
 
 export class ApiError extends Error {
   constructor(
@@ -14,15 +15,21 @@ export class ApiError extends Error {
 }
 
 /**
- * Assinatura de toda chamada do servidor à API: a chave interna e o IP do visitante.
- * Sem isso a API conta todos os visitantes num balde só (o IP do servidor do site) e devolve 429.
+ * Assinatura de toda chamada do servidor à API: a chave interna, o IP do visitante e, se a pessoa
+ * fez login, o ID token dela (Authorization), vindo do cookie da sessão (lib/session.ts).
+ * Sem o IP a API conta todos os visitantes num balde só (o IP do servidor do site) e devolve 429.
  */
 export async function apiHeaders(): Promise<Record<string, string>> {
-  if (!env.INTERNAL_API_KEY) return {};
-  const ip = visitorIp(await headers());
-  return ip
-    ? { "x-internal-key": env.INTERNAL_API_KEY, "x-client-ip": ip }
-    : { "x-internal-key": env.INTERNAL_API_KEY };
+  const [requestHeaders, authorization] = await Promise.all([
+    headers(),
+    sessionAuthorization(),
+  ]);
+  const ip = visitorIp(requestHeaders);
+  return {
+    ...(env.INTERNAL_API_KEY && { "x-internal-key": env.INTERNAL_API_KEY }),
+    ...(env.INTERNAL_API_KEY && ip && { "x-client-ip": ip }),
+    ...(authorization && { authorization }),
+  };
 }
 
 /** Para `.catch`: id inválido (400) ou inexistente (404) vira null; limite (429) e queda sobem para a tela de erro. */

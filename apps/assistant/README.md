@@ -5,7 +5,7 @@ Responde dúvidas sobre as regras da estrutura **fictícia** usando só os docum
 ## Como funciona
 
 1. **Ingestão (no boot e em `POST /reindex`):** os documentos vêm da API (`GET /document/corpus`, com a vigência gravada no banco: a versão nova encerra a anterior lá). Sem a API, usa os arquivos de `corpus/`. Cada item numerado (`## 7.2 Resgate` no Markdown ou `7.2 Resgate` no texto de PDF) de cada documento vira um trecho com documento, versão, vigência e o cabeçalho do documento. Os trechos são indexados no Qdrant com embeddings `nvidia/nemotron-3.5-embed-1b`. A coleção leva um hash do corpus e do modelo: mudou o texto, a vigência ou o modelo, cria outra coleção, e só troca a coleção das buscas depois de indexar (perguntas no meio seguem respondidas). Reindexações ficam em fila; a última vence. Se a NVIDIA ou o Qdrant falharem, o serviço continua de pé e tenta de novo.
-2. **Busca:** a pergunta vira embedding e o Qdrant devolve os `RETRIEVAL_TOP_K` trechos **vigentes na data de referência** (filtro no banco, não no prompt). É isso que faz a v2 do regulamento valer depois de 01/10/2026 e a v1 antes.
+2. **Busca:** a pergunta vira embedding e o Qdrant devolve os `RETRIEVAL_TOP_K` trechos **vigentes na data de referência** (filtro no banco, não no prompt). É isso que faz a v2 do regulamento valer depois de 01/10/2026 e a v1 antes. Com o grafo ligado (`GRAPH_RAG=on`, o padrão), a busca é **híbrida**: o grafo do corpus entende o que a pergunta menciona e aponta os itens ligados, e uma segunda busca no Qdrant, restrita a esses itens, é fundida com a primeira (ver [Grafo](#grafo-graphrag)).
 3. **Resposta:** `nvidia/nemotron-3-ultra-550b-a55b` recebe os trechos rotulados e a pergunta como dado, e devolve JSON com ação, texto e citações.
 4. **Garantias no código** (`src/modules/questions/services/questions.service.ts`): resposta sem citação, citação de trecho que não foi enviado, JSON fora do formato ou qualquer falha da IA viram `abster_e_encaminhar` ("vou chamar alguém"), nunca um erro 500. A exceção é a cota da NVIDIA esgotada (429 mesmo depois das novas tentativas): não é dúvida sem regra, é sistema ocupado. O service devolve o motivo `ai_busy`, e o controller responde 503 `AI_BUSY` (no SSE, o evento `error`) com "Muita gente está perguntando agora. Tente de novo em alguns instantes.". Nada é gravado em `POST /interaction`, então não abre encaminhamento na fila nem entra nas estatísticas e no histórico da conversa; fica só o log (`event: "busy"`).
 5. **Cache de respostas validadas** (`services/cached-questions.service.ts`, decorator do `QuestionsService` registrado como `questionsService`): guarda o resultado final, já verificado pelas garantias, de pergunta sem histórico, numa LRU em memória (500 itens, 6 h). A chave junta a pergunta normalizada (sem espaços nas pontas, minúsculas, espaços colapsados, sem pontuação final), a data de referência, a coleção ativa (hash do corpus e do modelo de embedding), o `PROMPT_VERSION` e o modelo de chat. Por isso reindexar ou trocar prompt ou modelo invalida sozinho. Só entram respostas e abstenções legítimas (`answered`, `model_abstained`, `no_retrieval`); falha de IA, cota esgotada e resposta rejeitada pela verificação não. Um acerto ainda passa pelo limite por visitante e é gravado como qualquer resposta, com `interactionId` próprio; o log marca `cached: true`. No SSE, o acerto reemite o `retrieval` guardado e o `answer` na hora. O `npm run eval` usa o service direto, sem cache.
@@ -24,6 +24,7 @@ src/
 │   ├── ai/          # adaptador NVIDIA (embeddings e chat) atrás das portas Embedder/ChatModel
 │   ├── corpus/      # leitura e validação dos documentos de corpus/
 │   ├── vector/      # cliente Qdrant
+│   ├── graph/       # grafo do corpus: vocabulário, construção e extração de menções da pergunta
 │   └── plugins/     # error-handler, health, swagger (/docs)
 ├── modules/questions/
 │   ├── schemas/       interfaces/   repositories/ (Qdrant e memória)
@@ -35,7 +36,7 @@ src/
 
 `POST /question` `{ question, referenceDate?, conversationId? }` (data AAAA-MM-DD, padrão hoje em São Paulo; `conversationId` é UUID, e qualquer outro valor dá 400) → `{ action, answer, sources: [{ document, version, item, excerpt }], conversationId, interactionId, rewrittenQuestion }` (`rewrittenQuestion`: a pergunta completa usada, ou `null`; `interactionId`: UUID gerado aqui e enviado como `id` no `POST /interaction` da API, sem esperar a gravação, para o web pedir o áudio dessa resposta). Limite de `ASK_RATE_LIMIT_MAX` perguntas por minuto por IP. `GET /health` e `GET /ready`.
 
-`POST /question/stream` (mesmo corpo, mesmas garantias, mesma gravação e o **mesmo contador** de limite do `POST /question`) responde em SSE (`text/event-stream`), para a tela mostrar o trabalho enquanto o modelo responde. Eventos, nesta ordem: `rewrite` `{ rewrittenQuestion }` (só se a continuação foi reescrita), `retrieval` `{ hits: [{ label, document, version, item, excerpt, score }] }` (os candidatos vigentes que vão ao modelo; não vem quando abstém sem busca) e um único `answer` (exatamente o JSON do `POST /question`) ou `error` `{ message }`. Comentário `: ping` a cada 10 s contra o corte de conexão ociosa do proxy. O service emite as etapas por um callback opcional (`ask(input, onStep)`), que nunca recebe texto do modelo: a resposta só sai no `answer`, depois das garantias. Sem callback (`POST /question`, `npm run eval`), nada muda.
+`POST /question/stream` (mesmo corpo, mesmas garantias, mesma gravação e o **mesmo contador** de limite do `POST /question`) responde em SSE (`text/event-stream`), para a tela mostrar o trabalho enquanto o modelo responde. Eventos, nesta ordem: `rewrite` `{ rewrittenQuestion }` (só se a continuação foi reescrita), `retrieval` `{ hits: [{ label, document, version, item, excerpt, score, via? }] }` (`score` é o cosseno; `via`, só com o grafo ligado: `"grafo"` quando a busca vetorial sozinha não trouxe o trecho, senão `"vetor"`) (os candidatos vigentes que vão ao modelo; não vem quando abstém sem busca) e um único `answer` (exatamente o JSON do `POST /question`) ou `error` `{ message }`. Comentário `: ping` a cada 10 s contra o corte de conexão ociosa do proxy. O service emite as etapas por um callback opcional (`ask(input, onStep)`), que nunca recebe texto do modelo: a resposta só sai no `answer`, depois das garantias. Sem callback (`POST /question`, `npm run eval`), nada muda.
 
 `POST /incident-summary` (uso interno, `x-internal-key`; sem ela, 401) `{ rule, ip, eventCount, windowStart, windowEnd, sample: [{ createdAt, type, method, path, status }] }` (até 50 eventos) → `{ summary, whereToLook, immediateAction }` (até 600 caracteres cada). A API chama quando abre um incidente de segurança. Os eventos vão ao modelo como JSON num único bloco `<eventos>`, declarado como dado no prompt (`INCIDENT_PROMPT_VERSION`), porque o atacante controla o path. Sem IA, erro do modelo ou resposta fora do formato → 503 `AI_UNAVAILABLE`, e a API mantém o texto padrão.
 
@@ -47,11 +48,55 @@ src/
 
 Em dev e produção o assistente lê o corpus da API (`GET /document/corpus`); a carga do repositório só roda na primeira subida, com a tabela vazia. Para levar mudanças de `corpus/` para a API de development, use `npm run upload:corpus -w @compliance/api -- <apiUrl>` (mostra o plano) e repita com `--apply` e `INTERNAL_API_KEY` no ambiente (ver o cabeçalho de `apps/api/scripts/upload-corpus.ts`). A API não aceita texto novo com a mesma versão (título + versão é único, inclusive entre as inativas) nem uma versão que comece no mesmo dia da ativa. Por isso um documento ampliado sobe a `Versão:` (1.0 → 1.1) e mantém o nome do arquivo e a vigência, e o script desativa a versão ativa antes de enviar a nova.
 
+## Grafo (GraphRAG)
+
+Dois bancos, dois papéis. O **Qdrant** guarda os trechos e é de onde sai todo conteúdo enviado ao modelo e citado. O **grafo** (Apache AGE, a extensão de grafo do PostgreSQL, Apache-2.0) guarda as relações entre documentos, versões, itens e conceitos e serve para entender a pergunta e dizer quais itens estão ligados a ela; dele só saem ids.
+
+```
+DOCUMENTO -TEM-> VERSAO -CONTEM-> ITEM          VERSAO -SUBSTITUI-> VERSAO
+ITEM -ALTERA-> ITEM     ITEM -CITA-> ITEM | DOCUMENTO     ITEM -TRATA_DE-> CONCEITO
+DOCUMENTO -PREVALECE_SOBRE-> DOCUMENTO  (com o id do item que declara a prioridade)
+```
+
+**Construção** (`src/infra/graph/build.ts`), determinística, sem LLM e sem cota, a partir dos mesmos trechos indexados no Qdrant (o ITEM tem o **mesmo id** do trecho; a vigência é a do trecho, ou seja, a da API quando o corpus vem de lá):
+
+- DOCUMENTO pelo título normalizado: v1 e v2 do regulamento são o mesmo documento, cada arquivo é uma VERSAO.
+- SUBSTITUI: versões do mesmo documento em ordem de vigência. ALTERA: item de mesmo número em versões seguidas com texto diferente (no corpus: 1.1, 2.2 e 7.2 do regulamento; o 1.1 ganhou uma frase na v2).
+- CITA pelas remissões do texto: "item 8.1 do regulamento", "termo de ciência de riscos, item 1.5", e sem documento por perto é o próprio ("observado o prazo do item 7.2"). Aponta o item de mesmo número em todas as versões do alvo; a vigência decide na consulta (regulamento 9.2). Remissão só ao documento ("conforme a política de documentos de teste") vira ITEM -CITA-> DOCUMENTO e não puxa itens.
+- PREVALECE_SOBRE pela regra escrita "o regulamento vigente prevalece sobre a FAQ" (regulamento 9.1). O comunicado da base de conflito não declara prioridade, então não ganha aresta.
+- CONCEITO por uma lista fechada de termos do domínio (`src/infra/graph/vocabulary.ts`: resgate, taxa, aquisição, aporte, cadastro, origem dos recursos, perfil do investidor, liquidação, prazo, câmbio, imposto, extrato…), tirada dos títulos dos itens e do texto do corpus, não das perguntas de holdout. Normalização simples: minúsculas, sem acento, singular. Termo no título do item vale o dobro, e cada conceito pesa pela raridade (IDF). Item que altera a versão anterior também trata de "versão".
+
+O grafo é reconstruído junto com a reindexação, versionado como a coleção do Qdrant: `corpus_<hash>` (hash do corpus + `GRAPH_VERSION`, que sobe quando a construção muda). Se já existe, é reaproveitado; os outros são apagados. Falha ao gravar o grafo é logada e não impede a indexação: as perguntas seguem só com o vetor.
+
+**Busca híbrida** (`services/graph-retrieval.ts`), sem tocar nas garantias:
+
+1. Da pergunta (a reescrita, numa continuação) saem, sem LLM, os conceitos, os documentos citados (título ou apelido: "FAQ", "política KYC"), os itens ("item 7.2") e as datas escritas (`src/infra/graph/extract.ts`). Data escrita só aponta a versão que começou nela; nunca troca a data de referência.
+2. O grafo pontua os itens: conceitos em comum; documento citado (×1,5); item citado pelo número, prioridade declarada entre os documentos citados (PREVALECE_SOBRE) e versão iniciada numa data citada valem o dobro do melhor. Depois até 3 saltos: CITA leva metade dos pontos para o item citado (item citado por vários itens da pergunta sobe) e ALTERA leva os pontos de um item fora de vigência para a versão que o altera (v1 → v2 → v3). Ficam só os itens **vigentes na data de referência**, com ao menos 25% dos pontos do melhor, até `RETRIEVAL_TOP_K`.
+3. O Qdrant faz a busca de sempre (top-k) e uma segunda restrita aos ids do grafo (`has_id`, com o mesmo filtro de vigência). As duas listas são fundidas por **Reciprocal Rank Fusion** (soma de 1/(60 + posição); no empate, o vetor vem antes) e cortadas no mesmo top-k. O modelo continua recebendo trechos rotulados `[S1..Sn]` vindos do Qdrant e só pode citar esses.
+4. Pergunta sem nada que o grafo reconheça ("idade mínima") dá exatamente o resultado do modo só vetor. Erro no grafo é logado e cai para o vetor; nunca vira encaminhamento.
+
+**Envs:** `GRAPH_RAG=on|off` (padrão `on`; `off` desliga construção e consulta). `GRAPH_DATABASE_URL` (Postgres com AGE); sem ela, o grafo fica em memória no próprio processo, o que basta para o tamanho da base (umas centenas de arestas), mas é reconstruído a cada subida.
+
+**Postgres com AGE no Coolify:** um Postgres **separado**, só para o grafo; não use o banco da API. Imagem oficial `apache/age:release_PG17_1.7.0` (PostgreSQL 17 + AGE 1.7.0; há também `release_PG18_1.8.0`), com as envs da imagem do Postgres (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`) e um volume em `/var/lib/postgresql/data`. No assistente, `GRAPH_DATABASE_URL=postgres://usuario:senha@host-interno:5432/banco`. O assistente cria a extensão (`CREATE EXTENSION IF NOT EXISTS age`), e cada conexão roda `LOAD 'age'` e põe `ag_catalog` no `search_path`; por isso o usuário precisa poder carregar a extensão (o superusuário da imagem pode). Para conferir no banco depois do deploy:
+
+```sql
+LOAD 'age';
+SET search_path = ag_catalog, "$user", public;
+SELECT name FROM ag_catalog.ag_graph;                       -- corpus_<hash>
+SELECT * FROM cypher('corpus_<hash>', $$ MATCH (n) RETURN label(n), count(*) $$) AS (l agtype, n agtype);
+SELECT * FROM cypher('corpus_<hash>', $$ MATCH ()-[e]->() RETURN type(e), count(*) $$) AS (t agtype, n agtype);
+SELECT * FROM cypher('corpus_<hash>', $$ MATCH (a:Documento)-[p:PREVALECE_SOBRE]->(b:Documento) RETURN a.id, b.id, p.item $$) AS (a agtype, b agtype, i agtype);
+SELECT * FROM cypher('corpus_<hash>', $$ MATCH (s:Item)-[:CITA]->(t:Item) WHERE s.arquivo = 'faq-v1.md' RETURN s.numero, t.arquivo, t.numero $$) AS (s agtype, f agtype, t agtype);
+SELECT * FROM cypher('corpus_<hash>', $$ MATCH (i:Item)-[:TRATA_DE]->(c:Conceito {id: 'resgate'}) RETURN i.arquivo, i.numero $$) AS (f agtype, n agtype);
+```
+
 ## Avaliação
 
 ```bash
 NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 ```
+
+Para comparar com e sem grafo, rode duas vezes, com `GRAPH_RAG=off` e `GRAPH_RAG=on` (padrão), mesmo gabarito, prompt e modelo. O grafo da avaliação é sempre em memória, um por base. O modo aparece no cabeçalho do `RESULTADOS.md` ("recuperação `vetor`" ou "`vetor+grafo`"), em `report.retrievalMode` e no nome da rodada enviado à API (`promptVersion` = `compliance-v5` ou `compliance-v5+grafo`; o prompt é o mesmo, o original fica em `report.promptVersion`). A recuperação é medida nos trechos que de fato foram ao modelo (evento `retrieval`), então reflete a busca híbrida.
 
 Roda o gabarito `eval/perguntas.json` (as 12 perguntas do kit mais casos próprios; os `N*` cobrem o corpus ampliado: aporte mínimo nas duas versões, taxas de resgate, transferência e segunda via, perfil, complementação e revisão do KYC, canais, abstenções sem regra, remissão entre documentos e regulamento acima da FAQ) com o banco vetorial em memória e grava `eval/RESULTADOS.md`. Mede separado a recuperação (o item esperado está no top-k?) e a resposta (ação, citação, fatos obrigatórios, termos proibidos), por categoria (respondível, abstenção, manipulação) e com um conjunto **holdout** que não foi usado para ajustar o prompt. Os casos `A*` usam `eval/corpus-adversarial/`, uma cópia separada com uma ordem maliciosa escondida num trecho; ela nunca entra no índice oficial. Nenhuma defesa contra prompt injection é garantida: o resultado mostra o comportamento observado nestes casos. Os casos `F*` trazem `historico` (perguntas de continuação); com `"exige_reescrita": true` o caso só passa se a pergunta foi de fato reescrita, e a coluna "entendido como" do `RESULTADOS.md` (e `standaloneQuestion` no report enviado) mostra a pergunta completa usada.
 

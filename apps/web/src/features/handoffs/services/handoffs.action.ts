@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ApiError, apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch, apiHeaders } from "@/lib/api-client";
 import { env } from "@/lib/env";
 import { handoffSchema } from "../types";
 
@@ -75,6 +75,7 @@ export async function uploadAttachment(
     const res = await fetch(new URL(`/handoff/${id}/attachment`, env.API_URL), {
       method: "POST",
       body,
+      headers: await apiHeaders(),
     });
     if (!res.ok) {
       const json: unknown = await res.json().catch(() => null);

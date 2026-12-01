@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton, PageHeader } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
+import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { dateBR, pct, timeBR } from "@/lib/format";
 import {
@@ -58,10 +59,10 @@ function Delta({ pp }: { pp: number | null }) {
 }
 
 export async function AvaliacoesPage() {
-  const history = await evaluationHistory().catch(() => []);
+  const history = await evaluationHistory();
   const latest = history[0];
   const report = latest
-    ? await evaluationReport(latest.id).catch(() => null)
+    ? await evaluationReport(latest.id).catch(nullIfNotFound)
     : null;
 
   const rows = history.map((e) => {

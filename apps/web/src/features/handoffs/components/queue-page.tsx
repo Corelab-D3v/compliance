@@ -8,6 +8,7 @@ import {
   getDocument,
   listDocuments,
 } from "@/features/documents/services/documents.service";
+import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { docKind, parseDoc, protocolOf } from "@/lib/documents";
 import { ago, dateBR, timeBR } from "@/lib/format";
@@ -280,18 +281,15 @@ export async function QueuePage({
 }) {
   const sp = await searchParams;
   const status = TABS.find((t) => t.status === sp.status)?.status ?? "pending";
-  const [list, stats] = await Promise.all([
-    listHandoffs(status).catch(() => null),
-    getStats().catch(() => null),
-  ]);
-  const items = list?.data ?? [];
+  const [list, stats] = await Promise.all([listHandoffs(status), getStats()]);
+  const items = list.data;
   const selectedId = typeof sp.id === "string" ? sp.id : items[0]?.id;
   const [selected, attachments, faq] = await Promise.all([
-    selectedId ? getHandoff(selectedId).catch(() => null) : null,
+    selectedId ? getHandoff(selectedId).catch(nullIfNotFound) : null,
     selectedId
       ? listAttachments(selectedId)
           .then((r) => r.data)
-          .catch(() => [])
+          .catch((e) => nullIfNotFound(e) ?? [])
       : [],
     faqInfo(),
   ]);

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { apiHeaders } from "@/lib/api-client";
 import { env } from "@/lib/env";
 
 export type UploadState =
@@ -27,9 +28,7 @@ export async function uploadDocument(
     const res = await fetch(new URL("/document", env.API_URL), {
       method: "POST",
       body,
-      headers: env.INTERNAL_API_KEY
-        ? { "x-internal-key": env.INTERNAL_API_KEY }
-        : undefined,
+      headers: await apiHeaders(),
     });
     const json: unknown = await res.json().catch(() => null);
     const message =

@@ -71,7 +71,12 @@ export const StepEventSchema = z.discriminatedUnion("event", [
 		event: z.literal("retrieval"),
 		data: z.object({
 			hits: z.array(
-				SourceSchema.extend({ label: z.string(), score: z.number() }),
+				SourceSchema.extend({
+					label: z.string(),
+					score: z.number(),
+					/** Só com o grafo ligado: "grafo" quando a busca vetorial sozinha não trouxe o trecho. */
+					via: z.enum(["vetor", "grafo"]).optional(),
+				}),
 			),
 		}),
 	}),

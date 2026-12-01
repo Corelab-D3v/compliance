@@ -7,10 +7,14 @@ import {
 } from "@/infra/ai/nvidia.js";
 import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
+import { buildGraph, graphName } from "@/infra/graph/build.js";
+import { extractMentions } from "@/infra/graph/extract.js";
+import { documentKey } from "@/infra/graph/vocabulary.js";
 import type {
 	Hit,
 	IChunksRepository,
 } from "@/modules/questions/interfaces/chunks.repository.interface.js";
+import type { IGraphRepository } from "@/modules/questions/interfaces/graph.repository.interface.js";
 import type {
 	AskInput,
 	AskResult,
@@ -21,6 +25,7 @@ import {
 	type OnStep,
 	type StepEvent,
 } from "@/modules/questions/schemas/index.js";
+import { fuse, graphRank } from "./graph-retrieval.js";
 import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
 
@@ -53,6 +58,10 @@ export class QuestionsService implements IQuestionsService {
 	private topK: number;
 	private base: string;
 	private log: FastifyBaseLogger;
+	/** null: GRAPH_RAG=off, só a busca vetorial. */
+	private graph: IGraphRepository | null;
+	/** Documentos do grafo em uso (para achar os nomes citados na pergunta); vazio = grafo fora. */
+	private graphDocuments: string[] = [];
 	private ingested = false;
 	private active: string | null = null;
 	// Reindexações em fila: a última chamada define o corpus final
@@ -63,6 +72,7 @@ export class QuestionsService implements IQuestionsService {
 		embedder,
 		chat,
 		chunksRepository,
+		graphRepository = null,
 		topK,
 		collectionBase,
 		logger,
@@ -70,6 +80,7 @@ export class QuestionsService implements IQuestionsService {
 		embedder: Embedder | null;
 		chat: ChatModel | null;
 		chunksRepository: IChunksRepository;
+		graphRepository?: IGraphRepository | null;
 		topK: number;
 		collectionBase: string;
 		logger: FastifyBaseLogger;
@@ -77,6 +88,7 @@ export class QuestionsService implements IQuestionsService {
 		this.embedder = embedder;
 		this.chat = chat;
 		this.repo = chunksRepository;
+		this.graph = graphRepository;
 		this.topK = topK;
 		this.base = collectionBase;
 		this.log = logger;
@@ -144,7 +156,66 @@ export class QuestionsService implements IQuestionsService {
 		this.active = collection;
 		await this.repo.prune(collection);
 		this.ingested = true;
+		await this.reindexGraph(chunks, hash);
 		return { created, chunks: chunks.length, collection };
+	}
+
+	/**
+	 * Grafo do mesmo corpus, versionado pelo hash dele. Falha aqui não impede a indexação:
+	 * as perguntas seguem só com a busca vetorial até a próxima reindexação.
+	 */
+	private async reindexGraph(chunks: Chunk[], hash: string) {
+		const graph = this.graph;
+		if (!graph) return;
+		try {
+			const name = graphName(hash);
+			if (!(await graph.isReady(name)))
+				await graph.save(name, buildGraph(chunks));
+			graph.use(name);
+			this.graphDocuments = [
+				...new Set(chunks.map((c) => documentKey(c.title))),
+			];
+			await graph.prune(name);
+		} catch (error) {
+			this.graphDocuments = [];
+			this.log.error({ err: error }, "assistant: graph build failed");
+		}
+	}
+
+	/**
+	 * Busca híbrida: a busca vetorial de sempre e, com o grafo, uma segunda busca no banco vetorial
+	 * restrita aos itens ligados às menções da pergunta, fundidas por RRF no mesmo top-k. Os trechos
+	 * sempre vêm do banco vetorial (com o filtro de vigência); do grafo só saem ids. Sem menção
+	 * reconhecida, ou com o grafo fora, o resultado é o da busca vetorial.
+	 */
+	private async retrieve(question: string, vector: number[], date: number) {
+		const hits = await this.repo.search(vector, date, this.topK);
+		if (!this.graph || this.graphDocuments.length === 0) return hits;
+		try {
+			const ranked = await graphRank(
+				this.graph,
+				extractMentions(question, this.graphDocuments),
+				date,
+				this.topK,
+			);
+			if (ranked.length === 0) return hits;
+			const found = new Map(
+				(
+					await this.repo.search(
+						vector,
+						date,
+						ranked.length,
+						ranked.map((r) => r.id),
+					)
+				).map((h) => [h.chunk.id, h]),
+			);
+			// Na ordem do grafo, não do cosseno
+			const linked = ranked.flatMap((r) => found.get(r.id) ?? []);
+			return fuse(hits, linked, this.topK);
+		} catch (error) {
+			this.log.warn({ err: error }, "assistant: graph query failed");
+			return hits;
+		}
 	}
 
 	/**
@@ -189,7 +260,7 @@ export class QuestionsService implements IQuestionsService {
 		let reply: unknown;
 		try {
 			const [vector] = await this.embedder.embed([asked], "query");
-			hits = await this.repo.search(vector, isoToInt(referenceDate), this.topK);
+			hits = await this.retrieve(asked, vector, isoToInt(referenceDate));
 			if (hits.length === 0) return abstain("no_retrieval");
 			emit({
 				event: "retrieval",
@@ -198,6 +269,7 @@ export class QuestionsService implements IQuestionsService {
 						label: label(i),
 						...toSource(hit),
 						score: hit.score,
+						...(hit.via && { via: hit.via }),
 					})),
 				},
 			});

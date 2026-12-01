@@ -24,6 +24,10 @@ const envSchema = z.object({
 	QDRANT_API_KEY: z.string().optional(),
 	QDRANT_COLLECTION: z.string().default("corpus"),
 	RETRIEVAL_TOP_K: z.coerce.number().int().min(1).default(4),
+	// GraphRAG: o grafo do corpus (Apache AGE) refina a busca vetorial. Sem URL, o grafo fica em
+	// memória no próprio processo. off = só a busca vetorial (para comparar no npm run eval).
+	GRAPH_DATABASE_URL: z.string().optional(),
+	GRAPH_RAG: z.enum(["on", "off"]).default("on"),
 	// Cada pergunta gasta cota da NVIDIA: limite por IP só nesta rota
 	ASK_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
 	// Cada leitura em voz alta também gasta cota: limite próprio por IP

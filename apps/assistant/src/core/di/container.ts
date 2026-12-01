@@ -1,6 +1,7 @@
 import path from "node:path";
 import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import type { FastifyBaseLogger } from "fastify";
+import pg from "pg";
 import { env } from "@/core/config/env.js";
 import { nvidiaChat, nvidiaEmbedder, nvidiaSpeech } from "@/infra/ai/nvidia.js";
 import {
@@ -18,6 +19,8 @@ import { IncidentSummariesService } from "@/modules/incidents/services/incidents
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { ChunksRepository } from "@/modules/questions/repositories/chunks.repository.js";
+import { AgeGraphRepository } from "@/modules/questions/repositories/graph.age-repository.js";
+import { MemoryGraphRepository } from "@/modules/questions/repositories/graph.memory-repository.js";
 import { CachedQuestionsService } from "@/modules/questions/services/cached-questions.service.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
 import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
@@ -35,6 +38,17 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 				timeoutS: env.AI_TIMEOUT_S,
 			}
 		: null;
+
+	// Postgres só do grafo (Apache AGE), separado do banco da API. Cada conexão carrega a extensão.
+	const graphPool = env.GRAPH_DATABASE_URL
+		? new pg.Pool({ connectionString: env.GRAPH_DATABASE_URL, max: 4 })
+		: null;
+	graphPool?.on("connect", (client) => {
+		client
+			.query(`LOAD 'age'; SET search_path = ag_catalog, "$user", public;`)
+			.catch((err) => logger.error({ err }, "graph: LOAD 'age' failed"));
+	});
+	graphPool?.on("error", (err) => logger.error({ err }, "graph: pool error"));
 
 	container.register({
 		// Infra
@@ -81,6 +95,14 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),
+		graphPool: asValue(graphPool),
+		graphRepository: asValue(
+			env.GRAPH_RAG === "off"
+				? null
+				: graphPool
+					? new AgeGraphRepository({ graphPool })
+					: new MemoryGraphRepository(),
+		),
 
 		// Services
 		// Quem resolve `questionsService` ganha o cache de respostas validadas (decorator)

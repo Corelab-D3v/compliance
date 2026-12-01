@@ -24,7 +24,7 @@ beforeAll(async () => {
 
 const setup = ({
 	handoff = { id: HANDOFF, interaction: { conversationId: CONV } } as unknown,
-	conversation = { exists: true, ended: false, files: 0, openHandoff: false },
+	conversation = { ended: false, files: 0, openHandoff: false },
 	deletable = [] as { id: string; r2Key: string }[],
 	storage = {
 		put: vi.fn().mockResolvedValue(undefined),
@@ -225,7 +225,7 @@ const toConversation = (service: AttachmentsService, filename = "print.png") =>
 	});
 
 describe("AttachmentsService.uploadToConversation", () => {
-	it("grava em conversations/<id>/ com conversationId e IP, sem handoffId", async () => {
+	it("grava em conversations/<id>/ com conversationId e IP, sem handoffId, mesmo sem trocas", async () => {
 		const { service, storage, repo } = setup();
 		await toConversation(service);
 		expect(storage?.put.mock.calls[0][0]).toMatch(
@@ -246,13 +246,11 @@ describe("AttachmentsService.uploadToConversation", () => {
 	});
 
 	it.each([
-		["conversa inexistente", { exists: false }, 404, "NOT_FOUND"],
 		["conversa encerrada", { ended: true }, 409, "CONVERSATION_ENDED"],
 		["limite de 5 arquivos", { files: 5 }, 409, "ATTACHMENT_LIMIT"],
 	])("%s: %i %s e nada é gravado", async (_, patch, statusCode, code) => {
 		const { service, storage, check } = setup({
 			conversation: {
-				exists: true,
 				ended: false,
 				files: 0,
 				openHandoff: false,
@@ -298,7 +296,7 @@ describe("AttachmentsService.endConversation", () => {
 
 	it("é idempotente: encerrar de novo sem arquivos devolve zeros", async () => {
 		const { service } = setup({
-			conversation: { exists: true, ended: true, files: 0, openHandoff: false },
+			conversation: { ended: true, files: 0, openHandoff: false },
 		});
 		await expect(service.endConversation(CONV)).resolves.toEqual({
 			deleted: 0,
@@ -309,7 +307,7 @@ describe("AttachmentsService.endConversation", () => {
 
 	it("com encaminhamento aberto mantém os arquivos e diz quantos", async () => {
 		const { service, repo, storage } = setup({
-			conversation: { exists: true, ended: false, files: 3, openHandoff: true },
+			conversation: { ended: false, files: 3, openHandoff: true },
 		});
 		await expect(service.endConversation(CONV)).resolves.toEqual({
 			deleted: 0,
@@ -321,19 +319,14 @@ describe("AttachmentsService.endConversation", () => {
 		expect(repo.deleteById).not.toHaveBeenCalled();
 	});
 
-	it("conversa inexistente é 404 e nada é marcado", async () => {
-		const { service, repo } = setup({
-			conversation: {
-				exists: false,
-				ended: false,
-				files: 0,
-				openHandoff: false,
-			},
+	it("conversa só com arquivos (sem trocas) encerra e apaga", async () => {
+		const { service, repo } = setup({ deletable: files });
+		await expect(service.endConversation(CONV)).resolves.toEqual({
+			deleted: 2,
+			keptForHandoff: 0,
+			pending: 0,
 		});
-		await expect(service.endConversation(CONV)).rejects.toMatchObject({
-			statusCode: 404,
-		});
-		expect(repo.markEnded).not.toHaveBeenCalled();
+		expect(repo.markEnded).toHaveBeenCalledWith(CONV);
 	});
 
 	it("falha no R2 não apaga a linha: fica pendente para a faxina", async () => {

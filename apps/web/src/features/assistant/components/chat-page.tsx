@@ -10,9 +10,9 @@ import { useCorpus, useStagePref } from "../hooks/use-search-stage";
 import { morph, navigateWithMorph } from "../lib/morph";
 import { loadConversation } from "../services/conversations.action";
 import type { Source, Turn } from "../types";
-import { ChatFiles } from "./chat-files";
 import { ChatThread, LinaBubble, Sugestoes } from "./chat-thread";
 import { Composer } from "./composer";
+import { ConversationFiles, FilesPrivacy } from "./conversation-files";
 import { DemoMode } from "./demo-mode";
 import { HistoryDrawer } from "./history-drawer";
 import { LinaHeader } from "./lina-header";
@@ -49,16 +49,11 @@ export function ChatPage() {
     ask,
     reset,
     open,
+    attach,
     conversationId,
     busy,
     date,
     setDate,
-    files,
-    attach,
-    dismissFile,
-    end,
-    ending,
-    notice,
   } = useLinaChat();
   const [history, setHistory] = useState(false);
   const [demo, setDemo] = useState(false);
@@ -185,6 +180,7 @@ export function ChatPage() {
             onClick={reset}
             className={pill}
             aria-label="Novo chat"
+            title="Encerra esta conversa (exclui seus documentos) e começa outra"
           >
             <Icon name="plus" size={15} />{" "}
             <span className="max-sm:hidden">Novo chat</span>
@@ -269,32 +265,20 @@ export function ChatPage() {
 
         <div className="px-4 pt-2 pb-4 sm:px-6">
           <div className="mx-auto max-w-[780px]">
+            <ConversationFiles />
             <div style={morph("lina-composer", "lina-part")}>
-              <ChatFiles
-                files={files}
-                onDismiss={dismissFile}
-                onEnd={end}
-                ending={ending}
-              />
               <Composer
                 onSend={(q) => ask(q)}
                 busy={busy}
                 onAttach={attach}
-                attachHint={
-                  conversationId
-                    ? undefined
-                    : "Faça uma pergunta primeiro: os arquivos entram depois da primeira resposta"
-                }
                 autoFocus
               />
             </div>
-            <p
-              className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-ink-soft"
-              role={notice ? "status" : undefined}
-            >
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-ink-soft">
               <Icon name="info" size={14} className="shrink-0" />
-              {notice ?? "Fontes e referências são exibidas nas respostas."}
+              Fontes e referências são exibidas nas respostas.
             </p>
+            <FilesPrivacy />
           </div>
         </div>
       </section>

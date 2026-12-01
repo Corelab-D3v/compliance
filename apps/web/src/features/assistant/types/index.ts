@@ -18,7 +18,7 @@ export const askInputSchema = z.object({
     (v) => v || undefined,
     z.iso.date("Informe uma data válida.").optional(),
   ),
-  // Id da conversa em andamento (vem da última resposta). Vazio = conversa nova.
+  // Id da conversa: o navegador cria ao abrir o chat (crypto.randomUUID). Vazio = o assistente cria.
   conversationId: z.preprocess((v) => v || undefined, z.uuid().optional()),
 });
 
@@ -139,27 +139,10 @@ export const corpusDocSchema = z.object({
 export const corpusSchema = z.object({ data: z.array(corpusDocSchema) });
 export type CorpusDoc = z.infer<typeof corpusDocSchema>;
 
-export const visitorFileSchema = z.object({
-  id: z.uuid(),
-  filename: z.string(),
-  mime: z.string(),
-  sizeBytes: z.number(),
-  createdAt: z.string(),
-});
-
+// Arquivos do visitante na conversa (POST /api/lina/attachment e /api/lina/end)
 export const endConversationSchema = z.object({
-  deleted: z.number(),
-  keptForHandoff: z.number(),
-  pending: z.number(),
+  deleted: z.number().int(),
+  keptForHandoff: z.number().int(),
+  pending: z.number().int(),
 });
-
-export type VisitorFile = z.infer<typeof visitorFileSchema>;
-
-export type ChatFile = {
-  key: string;
-  name: string;
-  size: number;
-  mime: string;
-  status: "uploading" | "saved" | "error";
-  message?: string;
-};
+export type EndConversation = z.infer<typeof endConversationSchema>;

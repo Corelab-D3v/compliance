@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
@@ -10,18 +10,16 @@ export function Composer({
   busy,
   autoFocus,
   onAttach,
-  attachHint,
   className,
 }: {
   onSend: (q: string) => void;
   busy: boolean;
   autoFocus?: boolean;
-  onAttach?: (files: File[]) => void;
-  attachHint?: string;
+  /** Liga o clipe: imagem ou PDF que vai para a conversa (a Lina não lê). */
+  onAttach?: (file: File) => void;
   className?: string;
 }) {
   const [value, setValue] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
   const ready = value.trim().length >= 3 && !busy;
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -33,37 +31,30 @@ export function Composer({
     <form
       onSubmit={submit}
       className={cn(
-        "flex items-center gap-2 rounded-full border border-border bg-surface shadow-[0_6px_18px_-14px_var(--ink)] transition-colors focus-within:border-teal py-1.5 pr-1.5",
-        onAttach ? "pl-1.5" : "pl-5",
+        "flex items-center gap-2 rounded-full border border-border bg-surface shadow-[0_6px_18px_-14px_var(--ink)] transition-colors focus-within:border-teal py-1.5 pr-1.5 pl-5",
         className,
       )}
     >
       {onAttach ? (
-        <>
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={Boolean(attachHint)}
-            aria-label="Anexar imagem ou PDF"
-            title={attachHint ?? "Anexar imagem ou PDF (até 5 por conversa)"}
-            className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft transition-[color,background-color,transform] duration-150 hover:bg-surface-2 hover:text-ink active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
-          >
-            <Icon name="clip" size={19} />
-          </button>
+        // O input fica invisível: o foco aparece no clipe
+        <label
+          title="Anexar imagem ou PDF"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-orange has-[:focus-visible]:outline-offset-2 -ml-2"
+        >
+          <Icon name="clip" size={19} />
+          <span className="sr-only">Anexar imagem ou PDF</span>
           <input
-            ref={fileRef}
             type="file"
-            multiple
             accept="image/png,image/jpeg,image/webp,application/pdf"
             className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
             onChange={(e) => {
-              onAttach(Array.from(e.target.files ?? []));
+              const file = e.target.files?.[0];
+              // Limpa para poder escolher o mesmo arquivo de novo
               e.target.value = "";
+              if (file) onAttach(file);
             }}
           />
-        </>
+        </label>
       ) : null}
       <label htmlFor="pergunta" className="sr-only">
         Sua pergunta
@@ -82,7 +73,7 @@ export function Composer({
         type="submit"
         disabled={!ready}
         aria-label="Enviar pergunta"
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-strong text-on-accent transition-[transform,opacity] duration-150 active:scale-95 disabled:cursor-default"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-strong text-on-accent transition-[transform,opacity] duration-150 active:scale-95 disabled:cursor-default dark:bg-teal"
       >
         {busy ? (
           <span className="size-4 animate-spin rounded-full border-2 border-on-accent/30 border-t-on-accent" />

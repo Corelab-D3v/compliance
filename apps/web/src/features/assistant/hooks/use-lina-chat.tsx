@@ -7,49 +7,53 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
 import { askLina } from "../services/ask.action";
-import {
-  endVisitorConversation,
-  uploadVisitorFile,
-} from "../services/files.action";
-import type { AskResult, ChatFile, Conversation, Turn } from "../types";
+import type { AskResult, Conversation, EndConversation, Turn } from "../types";
 
-export const MAX_FILES = 5;
-const ACCEPT: Record<string, number> = {
-  "image/png": 5,
-  "image/jpeg": 5,
-  "image/webp": 5,
-  "application/pdf": 10,
+/** Arquivo que o visitante enviou na conversa (a Lina não lê; fica para a equipe se houver encaminhamento). */
+export type SentFile = {
+  key: string;
+  name: string;
+  status: "sending" | "sent" | "refused";
+  message?: string;
 };
-
-function precheck(f: File): string | undefined {
-  const mb = ACCEPT[f.type];
-  if (!mb) return "Use PNG, JPG, WebP ou PDF.";
-  if (f.size > mb * 1024 * 1024) return `Passa de ${mb} MB.`;
-}
 
 type LinaChat = {
   turns: Turn[];
   ask: (raw: string, referenceDate?: string) => boolean;
+  /** Encerra a conversa atual (exclui os arquivos na API) e começa outra. */
   reset: () => void;
   open: (c: Conversation) => void;
+  attach: (file: File) => void;
+  files: SentFile[];
+  /** Aviso do último encerramento; sobrevive ao reset. */
+  notice: string | null;
   conversationId?: string;
   busy: boolean;
-  files: ChatFile[];
-  attach: (list: File[]) => void;
-  dismissFile: (key: string) => void;
-  end: () => Promise<void>;
-  ending: boolean;
-  notice: string | null;
   date: string;
   setDate: (d: string) => void;
 };
 
 const Ctx = createContext<LinaChat | null>(null);
+
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** Texto do aviso a partir de { deleted, keptForHandoff, pending } da API. */
+function endNotice({ deleted, keptForHandoff, pending }: EndConversation) {
+  if (keptForHandoff)
+    return `Conversa encerrada. ${count(keptForHandoff, "documento fica", "documentos ficam")} com a equipe até o atendimento terminar e depois ${keptForHandoff === 1 ? "é excluído" : "são excluídos"}.`;
+  if (pending)
+    return `Conversa encerrada. ${count(pending, "documento ainda será excluído", "documentos ainda serão excluídos")} em instantes.`;
+  if (deleted)
+    return `Conversa encerrada. Excluímos ${count(deleted, "documento seu", "documentos seus")}.`;
+  return "Conversa encerrada.";
+}
 
 /** Uma conversa só para o app inteiro: a prévia do início e a página do chat mostram a mesma. */
 export function LinaChatProvider({ children }: { children: ReactNode }) {
@@ -57,9 +61,17 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
   const [conversationId, setConversationId] = useState<string>();
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
-  const [files, setFiles] = useState<ChatFile[]>([]);
-  const [ending, setEnding] = useState(false);
+  const [files, setFiles] = useState<SentFile[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  // A conversa nasce no navegador na 1ª ação (pergunta ou arquivo): em handler/effect, nunca no render
+  const idRef = useRef<string | undefined>(undefined);
+  const ensureId = useCallback(() => {
+    if (!idRef.current) {
+      idRef.current = crypto.randomUUID();
+      setConversationId(idRef.current);
+    }
+    return idRef.current;
+  }, []);
 
   // A data de hoje só existe no navegador; no servidor o campo começa vazio
   useEffect(() => {
@@ -70,9 +82,9 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     (raw: string, referenceDate?: string) => {
       const question = raw.trim();
       if (question.length < 3 || busy) return false;
-      setNotice(null);
       const ref = referenceDate || date || todayInSaoPaulo();
       const id = crypto.randomUUID();
+      setNotice(null);
       setTurns((t) => [
         ...t,
         { id, question, referenceDate: ref, status: "pending" },
@@ -83,7 +95,11 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
         setTurns((t) =>
           t.map((turn) => (turn.id === id ? { ...turn, ...p } : turn)),
         );
-      const input = { question, referenceDate: ref, conversationId };
+      const input = {
+        question,
+        referenceDate: ref,
+        conversationId: ensureId(),
+      };
       askStream(input, {
         rewrite: (rewritten) => patch({ rewritten }),
         hits: (hits) => patch({ hits }),
@@ -107,7 +123,6 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
               ? { status: "done", answer: res.data }
               : { status: "error", error: res.message },
           );
-          if (res.ok) setConversationId(res.data.conversationId);
         })
         .catch(() => {
           setTurns((t) =>
@@ -125,108 +140,93 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
         .finally(() => setBusy(false));
       return true;
     },
-    [busy, conversationId, date],
+    [busy, date, ensureId],
   );
-
-  const reset = useCallback(() => {
-    setTurns([]);
-    setConversationId(undefined);
-    setFiles([]);
-    setNotice(null);
-  }, []);
 
   const attach = useCallback(
-    async (list: File[]) => {
-      if (!conversationId || list.length === 0) return;
-      const patch = (key: string, p: Partial<ChatFile>) =>
-        setFiles((fs) => fs.map((f) => (f.key === key ? { ...f, ...p } : f)));
-      const used = files.filter((f) => f.status !== "error").length;
-      const queue = list.map((file, i) => {
-        const problem =
-          used + i >= MAX_FILES
-            ? `Limite de ${MAX_FILES} arquivos por conversa.`
-            : precheck(file);
-        const item: ChatFile = {
-          key: crypto.randomUUID(),
-          name: file.name,
-          size: file.size,
-          mime: file.type,
-          status: problem ? "error" : "uploading",
-          message: problem,
-        };
-        return { file, item };
-      });
-      setFiles((fs) => [...fs, ...queue.map((q) => q.item)]);
-      for (const { file, item } of queue) {
-        if (item.status === "error") continue;
-        const fd = new FormData();
-        fd.set("conversationId", conversationId);
-        fd.set("file", file);
-        const res = await uploadVisitorFile(fd).catch(() => ({
-          ok: false as const,
-          message: "Não consegui enviar agora.",
-        }));
-        patch(
-          item.key,
-          res.ok
-            ? { status: "saved" }
-            : { status: "error", message: res.message },
+    (file: File) => {
+      const key = crypto.randomUUID();
+      const patch = (p: Partial<SentFile>) =>
+        setFiles((f) => f.map((x) => (x.key === key ? { ...x, ...p } : x)));
+      setNotice(null);
+      setFiles((f) => [...f, { key, name: file.name, status: "sending" }]);
+      const body = new FormData();
+      body.set("conversationId", ensureId());
+      body.set("file", file);
+      fetch("/api/lina/attachment", { method: "POST", body })
+        .then(async (res) => {
+          if (res.ok) return patch({ status: "sent" });
+          const json = await res.json().catch(() => null);
+          patch({
+            status: "refused",
+            message: json?.message ?? "Arquivo recusado.",
+          });
+        })
+        .catch(() =>
+          patch({
+            status: "refused",
+            message: "Não consegui enviar o arquivo agora.",
+          }),
         );
-      }
     },
-    [conversationId, files],
+    [ensureId],
   );
 
-  const dismissFile = useCallback((key: string) => {
-    setFiles((fs) => fs.filter((f) => f.key !== key));
-  }, []);
-
-  const end = useCallback(async () => {
-    if (!conversationId) return;
-    setEnding(true);
-    const res = await endVisitorConversation(conversationId).catch(() => ({
-      ok: false as const,
-      message: "Não consegui encerrar agora.",
-    }));
-    setEnding(false);
-    if (!res.ok) {
-      setNotice(res.message);
-      return;
-    }
-    reset();
-    const n = (x: number) => (x === 1 ? "1 arquivo" : `${x} arquivos`);
-    setNotice(
-      res.keptForHandoff > 0
-        ? `Conversa encerrada. ${n(res.keptForHandoff)} ficam com a equipe até o encaminhamento ser resolvido.`
-        : res.deleted > 0
-          ? `Conversa encerrada. ${n(res.deleted)} apagados.`
-          : "Conversa encerrada.",
-    );
-  }, [conversationId, reset]);
-
-  const open = useCallback((c: Conversation) => {
-    setTurns(
-      c.turns.map((t) => ({
-        id: t.id,
-        question: t.question,
-        referenceDate: t.referenceDate,
-        status: "done",
-        answer: {
-          action: t.action,
-          answer: t.answer,
-          sources: t.sources,
-          conversationId: c.id,
-          interactionId: t.id,
-          rewrittenQuestion: t.rewrittenQuestion,
-        },
-      })),
-    );
-    setConversationId(c.id);
+  // Encerra na API (exclui os arquivos do visitante) e mostra o aviso; a tela limpa sem esperar
+  const end = useCallback(() => {
+    const id = idRef.current;
+    idRef.current = undefined;
+    setConversationId(undefined);
     setFiles([]);
-    setNotice(null);
-    const last = c.turns.at(-1);
-    if (last) setDate(last.referenceDate);
+    if (!id) return;
+    fetch("/api/lina/end", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId: id }),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        setNotice(endNotice(await res.json()));
+      })
+      .catch(() =>
+        setNotice(
+          "Não consegui excluir agora; seus documentos são excluídos automaticamente em até 2 horas.",
+        ),
+      );
   }, []);
+
+  const reset = useCallback(() => {
+    end();
+    setTurns([]);
+  }, [end]);
+
+  const open = useCallback(
+    (c: Conversation) => {
+      // Trocar de conversa encerra a atual: os arquivos dela não ficam esperando a faxina
+      if (idRef.current !== c.id) end();
+      setTurns(
+        c.turns.map((t) => ({
+          id: t.id,
+          question: t.question,
+          referenceDate: t.referenceDate,
+          status: "done",
+          answer: {
+            action: t.action,
+            answer: t.answer,
+            sources: t.sources,
+            conversationId: c.id,
+            interactionId: t.id,
+            rewrittenQuestion: t.rewrittenQuestion,
+          },
+        })),
+      );
+      idRef.current = c.id;
+      setConversationId(c.id);
+      const last = c.turns.at(-1);
+      if (last) setDate(last.referenceDate);
+    },
+    [end],
+  );
 
   const value = useMemo(
     () => ({
@@ -234,31 +234,25 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       ask,
       reset,
       open,
+      attach,
+      files,
+      notice,
       conversationId,
       busy,
       date,
       setDate,
-      files,
-      attach,
-      dismissFile,
-      end,
-      ending,
-      notice,
     }),
     [
       turns,
       ask,
       reset,
       open,
+      attach,
+      files,
+      notice,
       conversationId,
       busy,
       date,
-      files,
-      attach,
-      dismissFile,
-      end,
-      ending,
-      notice,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

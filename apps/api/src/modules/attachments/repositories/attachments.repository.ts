@@ -54,17 +54,14 @@ export class AttachmentsRepository implements IAttachmentsRepository {
 		const {
 			rows: [row],
 		} = await this.db.execute<{
-			exists: boolean;
 			ended: boolean;
 			files: number;
 			open_handoff: boolean;
 		}>(sql`select
-			exists (select 1 from ${interactions} where ${interactions.conversationId} = ${conversationId}) as "exists",
 			exists (select 1 from ${endedConversations} where ${endedConversations.conversationId} = ${conversationId}) as "ended",
 			(select count(*)::int from ${attachments} where ${attachments.conversationId} = ${conversationId}) as "files",
 			${openHandoffIn(conversationId)} as "open_handoff"`);
 		return {
-			exists: row.exists,
 			ended: row.ended,
 			files: Number(row.files),
 			openHandoff: row.open_handoff,
@@ -88,7 +85,7 @@ export class AttachmentsRepository implements IAttachmentsRepository {
 		limit: number;
 	}) {
 		const conv = attachments.conversationId;
-		// Última atividade: a troca ou o arquivo mais recente da conversa
+		// Última atividade: a troca ou o arquivo mais recente (greatest ignora NULL: conversa só com arquivo conta pelo envio)
 		const lastActivity = sql`greatest(
 			(select max(${interactions.createdAt}) from ${interactions} where ${interactions.conversationId} = ${conv}),
 			(select max(a2.created_at) from ${attachments} a2 where a2.conversation_id = ${conv})

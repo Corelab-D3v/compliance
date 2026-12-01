@@ -23,14 +23,13 @@ export function getHandoff(id: string) {
   return apiFetch(`/handoff/${id}`, handoffSchema);
 }
 
+/** Com a chave interna (só no servidor), a lista traz também os arquivos que o visitante enviou na conversa. */
 export function listAttachments(id: string) {
-  return apiFetch(
-    `/handoff/${id}/attachment`,
-    attachmentListSchema,
-    env.INTERNAL_API_KEY
-      ? { headers: { "x-internal-key": env.INTERNAL_API_KEY } }
+  return apiFetch(`/handoff/${id}/attachment`, attachmentListSchema, {
+    headers: env.INTERNAL_API_KEY
+      ? { "x-internal-key": env.INTERNAL_API_KEY }
       : undefined,
-  );
+  });
 }
 
 export function getStats() {

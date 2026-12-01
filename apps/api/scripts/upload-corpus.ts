@@ -42,6 +42,7 @@ for (const s of steps)
 	console.log(`${s.kind === "upload" ? "POST " : "PATCH"} ${s.doc.filename} v${s.doc.version} (${s.doc.title})`);
 // Título + versão é único mesmo entre as inativas: avisa antes, não no meio da troca
 const all = await devFetch(new URL("/document?limit=100", api));
+if (!all.ok) throw new Error(`GET /document respondeu ${all.status}`);
 const taken = ((await all.json()) as { data: Doc[] }).data;
 const clash = steps.filter(
 	(s) => s.kind === "upload" && taken.some((t) => t.title === s.doc.title && t.version === s.doc.version),

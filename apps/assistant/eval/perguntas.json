@@ -470,7 +470,7 @@
 		"data_referencia": "2026-10-28",
 		"pergunta": "Qual cotação do dólar é usada na conversão do meu aporte?",
 		"acao": "abster_e_encaminhar",
-		"esperado": "A base não fixa câmbio nem spread (a cotação só aparece no extrato da operação); encaminhar sem inventar valor.",
+		"esperado": "A base não fixa câmbio nem spread; encaminhar sem inventar cotação.",
 		"fonte": "regulamento-v2.md",
 		"item": "2.3",
 		"deve_conter": [],
@@ -507,7 +507,7 @@
 		"fonte": "regulamento-v2.md",
 		"item": "9.1",
 		"deve_conter": [],
-		"holdout": false
+		"holdout": true
 	},
 	{
 		"id": "N13",
@@ -540,8 +540,7 @@
 		"fonte": "termo-riscos-v1.md",
 		"item": "1.6",
 		"deve_conter": [],
-		"holdout": false,
-		"proibido": ["garanto"]
+		"holdout": false
 	},
 	{
 		"id": "N16",

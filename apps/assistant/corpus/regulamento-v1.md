@@ -20,7 +20,7 @@ O aporte mínimo de cada aquisição é de US$ 1.000, apurado depois da convers�
 
 ## 2.3 Conversão para dólares
 
-O valor em reais é convertido para dólares antes da emissão das cotas. A cotação usada aparece no extrato da operação; esta base não fixa câmbio nem spread.
+O valor em reais é convertido para dólares antes da emissão das cotas. Esta base não fixa câmbio nem spread.
 
 ## 2.4 Custos da aquisição
 

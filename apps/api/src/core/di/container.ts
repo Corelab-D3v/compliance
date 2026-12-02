@@ -8,6 +8,10 @@ import {
 import type { FastifyBaseLogger } from "fastify";
 import { env } from "@/core/config/env.js";
 import {
+	assistantModels,
+	noopAssistantModels,
+} from "@/infra/assistant/assistant-models.js";
+import {
 	assistantIncidentSummarizer,
 	noopIncidentSummarizer,
 } from "@/infra/assistant/incident-summarizer.js";
@@ -54,6 +58,9 @@ import { InteractionsService } from "@/modules/interactions/services/interaction
 import { MeController } from "@/modules/me/controllers/me.controller.js";
 import { MeRepository } from "@/modules/me/repositories/me.repository.js";
 import { MeService } from "@/modules/me/services/me.service.js";
+import { SettingsController } from "@/modules/settings/controllers/settings.controller.js";
+import { SettingsRepository } from "@/modules/settings/repositories/settings.repository.js";
+import { SettingsService } from "@/modules/settings/services/settings.service.js";
 
 export const container = createContainer({
 	injectionMode: InjectionMode.PROXY,
@@ -89,6 +96,17 @@ export function setupContainer(logger: FastifyBaseLogger) {
 						logger,
 					})
 				: noopReindexNotifier,
+		),
+
+		// Configuração do assistente: allowlist dele (GET /models) e aviso de mudança
+		assistantModels: asValue(
+			env.ASSISTANT_URL && env.INTERNAL_API_KEY
+				? assistantModels({
+						assistantUrl: env.ASSISTANT_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopAssistantModels,
 		),
 
 		// Login: null sem as credenciais do Firebase (ações da equipe respondem 503, nunca liberam)
@@ -141,6 +159,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		incidentsRepository: asClass(IncidentsRepository).singleton(),
 		conversationsRepository: asClass(ConversationsRepository).singleton(),
 		meRepository: asClass(MeRepository).singleton(),
+		settingsRepository: asClass(SettingsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
@@ -151,6 +170,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		incidentsService: asClass(IncidentsService).singleton(),
 		conversationsService: asClass(ConversationsService).singleton(),
 		meService: asClass(MeService).singleton(),
+		settingsService: asClass(SettingsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
@@ -161,6 +181,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		incidentsController: asClass(IncidentsController).singleton(),
 		conversationsController: asClass(ConversationsController).singleton(),
 		meController: asClass(MeController).singleton(),
+		settingsController: asClass(SettingsController).singleton(),
 	});
 
 	return container;

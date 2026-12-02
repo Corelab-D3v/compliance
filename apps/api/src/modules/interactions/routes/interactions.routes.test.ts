@@ -109,6 +109,10 @@ describe("interactions routes", () => {
 				exportData: vi.fn(),
 				remove: vi.fn(),
 			}),
+			settingsController: asValue({
+				getAssistant: vi.fn(),
+				updateAssistant: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

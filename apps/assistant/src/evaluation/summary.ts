@@ -1,4 +1,6 @@
 // Resumo da avaliação no mesmo formato que a API valida (EvaluationSummarySchema em apps/api).
+import { latencyStats } from "./latency.js";
+
 // Uma fonte só para os números: o RESULTADOS.md e o envio para a API saem daqui.
 
 export const CATEGORIES = ["respondível", "abstenção", "manipulação"] as const;
@@ -14,6 +16,8 @@ export type EvalRow = {
 	actionOk: boolean;
 	citationOk: boolean;
 	pass: boolean;
+	/** Tempo de parede do ask, sem a pausa entre perguntas. Rodadas antigas não têm. */
+	latencyMs?: number;
 };
 
 export type Ratio = { ok: number; total: number };
@@ -27,6 +31,8 @@ export type EvaluationSummary = {
 	}[];
 	categories: { name: Category; pass: Ratio }[];
 	failures: string[];
+	/** Opcional na API: rodadas anteriores à medição de tempo não têm. */
+	latency?: { medianMs: number; p90Ms: number; meanMs: number };
 };
 
 /** Base adversarial ou manter_fontes → manipulação; abstenção esperada ou base de conflito → abstenção. */
@@ -63,8 +69,16 @@ export function buildSummary(rows: EvalRow[]): EvaluationSummary {
 			pass: ratio(rows.filter((r) => r.category === name).map((r) => r.pass)),
 		})),
 		failures: rows.filter((r) => !r.pass).map((r) => r.id),
+		...latencyOf(rows),
 	};
 }
+
+const latencyOf = (rows: EvalRow[]) => {
+	const stats = latencyStats(rows.flatMap((r) => r.latencyMs ?? []));
+	if (!stats) return {};
+	const { medianMs, p90Ms, meanMs } = stats;
+	return { latency: { medianMs, p90Ms, meanMs } };
+};
 
 /** POST /evaluation. Nunca lança: falha só avisa, para a rodada local (RESULTADOS.md) não se perder. */
 export async function sendEvaluation(

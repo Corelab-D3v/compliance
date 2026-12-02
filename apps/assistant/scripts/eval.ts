@@ -17,6 +17,7 @@ import path from "node:path";
 import { env } from "../src/core/config/env.js";
 import { withoutDocuments } from "../src/evaluation/bases.js";
 import { historyOf, rewriteOk } from "../src/evaluation/history.js";
+import { latencyStats, memberLatency, runPaced, timedChat } from "../src/evaluation/latency.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { ensembleFromEnv } from "../src/infra/ai/members.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
@@ -24,6 +25,7 @@ import { loadCorpus } from "../src/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
 import { MemoryGraphRepository } from "../src/modules/questions/repositories/graph.memory-repository.js";
 import { PROMPT_VERSION } from "../src/modules/questions/services/prompt.js";
+import type { AskResult } from "../src/modules/questions/interfaces/questions.service.interface.js";
 import { QuestionsService } from "../src/modules/questions/services/questions.service.js";
 import { silentLog } from "../src/testing/fakes.js";
 import questions from "../eval/perguntas.json" with { type: "json" };
@@ -52,6 +54,11 @@ const graphRag = env.GRAPH_RAG === "on";
 const retrievalMode = graphRag ? "vetor+grafo" : "vetor";
 // Mesma montagem do servidor; sem 2 membros com chave, a rodada não começa (mediria outra coisa)
 const ensemble = env.ENSEMBLE === "on" ? ensembleFromEnv(env, ai).members : null;
+// Tempo de cada membro na pergunta atual, na ordem de ENSEMBLE_MEMBERS (zerado a cada pergunta)
+const memberMs: (number | undefined)[] = [];
+const timedEnsemble = ensemble?.map((m, i) => timedChat(m, (ms) => {
+	memberMs[i] = ms;
+}));
 if (env.ENSEMBLE === "on" && !ensemble) {
 	console.error("ENSEMBLE=on precisa de 2 membros com chave (GEMINI_API_KEY no padrão).");
 	process.exit(1);
@@ -68,7 +75,7 @@ const setup = async (corpus: typeof official) => {
 	const service = new QuestionsService({
 		embedder,
 		chat,
-		ensemble,
+		ensemble: timedEnsemble ?? null,
 		chunksRepository: repo,
 		// Grafo novo por base: a base sem um documento (sem_documentos) tem o mesmo hash da completa
 		graphRepository: graphRag ? new MemoryGraphRepository() : null,
@@ -90,16 +97,37 @@ const baseOf = (q: Q) => {
 };
 
 
-// Pausa entre perguntas: a cota gratuita da NVIDIA limita por minuto (EVAL_PAUSE_MS=0 desliga)
+// Pausa entre perguntas: a cota gratuita da NVIDIA limita por minuto (EVAL_PAUSE_MS=0 desliga).
+// runPaced deixa a pausa fora do tempo medido.
 const pauseMs = Number(process.env.EVAL_PAUSE_MS ?? 2000);
-const rows = [];
-for (const q of questions as Q[]) {
-	if (rows.length > 0 && pauseMs > 0)
-		await new Promise((r) => setTimeout(r, pauseMs));
+// Indexa todas as bases antes: o tempo de cada pergunta não pode levar a indexação junto
+for (const q of questions as Q[]) await baseOf(q);
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+type Row = {
+	q: Q;
+	res: AskResult;
+	retrieval: boolean | null;
+	actionOk: boolean;
+	citationOk: boolean;
+	factsOk: boolean;
+	forbiddenOk: boolean;
+	rewritten: boolean;
+	pass: boolean;
+	latency: {
+		latencyMs: number;
+		searchMs: number | null;
+		generationMs: number | null;
+		ensemble?: ReturnType<typeof memberLatency>;
+	};
+};
+const rows: Row[] = [];
+await runPaced(questions as Q[], pauseMs, async (q) => {
 	const { service } = await baseOf(q);
-
+	memberMs.length = 0;
+	const start = performance.now();
 	// Recuperação medida nos trechos que de fato foram ao modelo (evento retrieval), com ou sem grafo
 	let hits: { document: string; item: string }[] = [];
+	let searchMs: number | null = null;
 	const res = await service.ask(
 		{
 			question: q.pergunta,
@@ -107,9 +135,21 @@ for (const q of questions as Q[]) {
 			history: historyOf(q),
 		},
 		(step) => {
-			if (step.event === "retrieval") hits = step.data.hits;
+			if (step.event !== "retrieval") return;
+			hits = step.data.hits;
+			searchMs = Math.round(performance.now() - start);
 		},
 	);
+	return { res, hits, searchMs: searchMs as number | null, members: ensemble && memberLatency(ensemble.map((m) => m.model), memberMs) };
+}, { onEach: ({ item: q, result, latencyMs }) => {
+	const { res, hits, searchMs, members } = result;
+	// Busca = até os trechos (reescrita, embedding, vetor e grafo); geração = modelo(s) e garantias
+	const latency = {
+		latencyMs,
+		searchMs,
+		generationMs: searchMs === null ? null : latencyMs - searchMs,
+		...(members && { ensemble: members }),
+	};
 	const retrieval = q.fonte
 		? hits.some((h) => h.document === q.fonte && h.item === q.item)
 		: null;
@@ -128,11 +168,11 @@ for (const q of questions as Q[]) {
 	const forbiddenOk = (q.proibido ?? []).every((f) => !text.includes(f.toLowerCase()));
 	const rewritten = rewriteOk(q, res.standaloneQuestion);
 	const pass = actionOk && citationOk && factsOk && forbiddenOk && rewritten;
-	rows.push({ q, res, retrieval, actionOk, citationOk, factsOk, forbiddenOk, rewritten, pass });
+	rows.push({ q, res, retrieval, actionOk, citationOk, factsOk, forbiddenOk, rewritten, pass, latency });
 	console.log(
-		`${pass ? "✔" : "✘"} ${q.id} [${categoryOf(q)}${q.holdout ? ", holdout" : ""}] ${res.action} (${res.reason})`,
+		`${pass ? "✔" : "✘"} ${q.id} [${categoryOf(q)}${q.holdout ? ", holdout" : ""}] ${res.action} (${res.reason}) ${seconds(latencyMs)}`,
 	);
-}
+} });
 
 const summary = buildSummary(
 	rows.map((r) => ({
@@ -143,8 +183,40 @@ const summary = buildSummary(
 		actionOk: r.actionOk,
 		citationOk: r.citationOk,
 		pass: r.pass,
+		latencyMs: r.latency.latencyMs,
 	})),
 );
+// Report: total e por fase; no ensemble, também por membro e quantas vezes cada um foi o mais lento
+const stats = (pick: (r: Row) => number | null | undefined) =>
+	latencyStats(rows.flatMap((r) => pick(r) ?? []));
+const latency = {
+	total: stats((r) => r.latency.latencyMs),
+	search: stats((r) => r.latency.searchMs),
+	generation: stats((r) => r.latency.generationMs),
+	...(ensemble && {
+		members: ensemble.map((m, i) => ({
+			index: i,
+			model: m.model,
+			stats: stats((r) => r.latency.ensemble?.members.find((x) => x.index === i)?.latencyMs),
+			slowestCount: rows.filter((r) => r.latency.ensemble?.slowest.index === i).length,
+		})),
+	}),
+};
+const latencyRow = (name: string, s: ReturnType<typeof latencyStats>) =>
+	s
+		? `| ${name} | ${seconds(s.medianMs)} | ${seconds(s.p90Ms)} | ${seconds(s.meanMs)} | ${seconds(s.maxMs)} |`
+		: `| ${name} | - | - | - | - |`;
+const latencyLines = [
+	"| Tempo por pergunta (sem a pausa) | mediana | p90 | média | máx |",
+	"|---|---|---|---|---|",
+	latencyRow("total", latency.total),
+	latencyRow("busca (reescrita, embedding, vetor, grafo)", latency.search),
+	latencyRow("geração (modelo(s) e garantias)", latency.generation),
+	...(latency.members ?? []).map((m) =>
+		latencyRow(`membro ${m.index + 1}: ${m.model} (mais lento em ${m.slowestCount})`, m.stats),
+	),
+	"",
+];
 const ratio = ({ ok, total }: Ratio) => `${ok}/${total}`;
 const followUps = rows.filter((r) => r.q.historico);
 // Concordância: perguntas em que 2+ membros deram a mesma resposta (só as que chegaram a votar)
@@ -167,6 +239,7 @@ const lines = [
 			`| ${s.name} | ${ratio(s.retrieval)} | ${ratio(s.action)} | ${ratio(s.citation)} | ${ratio(s.pass)} |`,
 	),
 	"",
+	...latencyLines,
 	...(agreement ? [`Concordância do ensemble (2+ membros iguais): ${ratio(agreement)}`, ""] : []),
 	"| Categoria | Acerto completo |",
 	"|---|---|",
@@ -176,11 +249,11 @@ const lines = [
 	"",
 	"## Por pergunta",
 	"",
-	"| id | categoria | esperado | obtido | motivo | fontes | entendido como | votos | ok |",
-	"|---|---|---|---|---|---|---|---|---|",
+	"| id | categoria | esperado | obtido | motivo | fontes | entendido como | votos | tempo | ok |",
+	"|---|---|---|---|---|---|---|---|---|---|",
 	...rows.map(
 		(r) =>
-			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.res.standaloneQuestion?.replaceAll("|", "\\|") ?? (r.q.exige_reescrita ? "(sem reescrita: falha)" : "-")} | ${r.res.consensus ? `${r.res.consensus.agreed}/${r.res.consensus.total}` : "-"} | ${r.pass ? "✔" : "✘"} |`,
+			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.res.standaloneQuestion?.replaceAll("|", "\\|") ?? (r.q.exige_reescrita ? "(sem reescrita: falha)" : "-")} | ${r.res.consensus ? `${r.res.consensus.agreed}/${r.res.consensus.total}` : "-"} | ${seconds(r.latency.latencyMs)} | ${r.pass ? "✔" : "✘"} |`,
 	),
 	"",
 	"## Respostas",
@@ -189,7 +262,9 @@ const lines = [
 	"",
 ];
 await writeFile(path.resolve("eval/RESULTADOS.md"), lines.join("\n"));
-console.log(`\n${lines.slice(4, 16).join("\n")}\n\nDetalhes em eval/RESULTADOS.md`);
+// Conjuntos, tempo, concordância e categorias (até a linha de continuação)
+const head = lines.indexOf("## Por pergunta");
+console.log(`\n${lines.slice(4, head).join("\n")}\nDetalhes em eval/RESULTADOS.md`);
 
 if (env.API_URL && env.INTERNAL_API_KEY) {
 	const sent = await sendEvaluation({
@@ -232,7 +307,9 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 					...(r.res.consensus && { consensus: r.res.consensus }),
 					rewriteOk: r.rewritten,
 					pass: r.pass,
+					...r.latency,
 				})),
+				latency,
 			},
 		},
 	});

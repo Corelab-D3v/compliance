@@ -132,6 +132,45 @@ describe("evaluations routes", () => {
 		expect(service.create.mock.calls[0][0].report).toEqual(valid.report);
 	});
 
+	it("resumo com latency grava e volta no GET; sem latency continua válido", async () => {
+		const latency = { medianMs: 2300, p90Ms: 4100, meanMs: 2600 };
+		const timed = { ...summary, latency };
+		service.create.mockResolvedValue({ ...row, summary: timed });
+		const res = await post(
+			{ ...valid, summary: timed },
+			{ "x-internal-key": KEY },
+		);
+		expect(res.statusCode).toBe(201);
+		expect(service.create.mock.calls[0][0].summary.latency).toEqual(latency);
+		expect(res.json().summary.latency).toEqual(latency);
+
+		service.latest.mockResolvedValue({ ...row, summary: timed });
+		const got = await fastify.inject({ url: "/evaluation/latest" });
+		expect(got.json().summary.latency).toEqual(latency);
+
+		// Rodada antiga, gravada antes do campo: segue válida no POST e no GET
+		service.create.mockResolvedValue(row);
+		expect((await post(valid, { "x-internal-key": KEY })).statusCode).toBe(201);
+		service.latest.mockResolvedValue(row);
+		const old = await fastify.inject({ url: "/evaluation/latest" });
+		expect(old.statusCode).toBe(200);
+		expect(old.json().summary).not.toHaveProperty("latency");
+	});
+
+	it("latency malformado é 400", async () => {
+		for (const latency of [
+			{ medianMs: -1, p90Ms: 1, meanMs: 1 },
+			{ medianMs: 1, p90Ms: 1 },
+		]) {
+			const res = await post(
+				{ ...valid, summary: { ...summary, latency } },
+				{ "x-internal-key": KEY },
+			);
+			expect(res.statusCode).toBe(400);
+		}
+		expect(service.create).not.toHaveBeenCalled();
+	});
+
 	it("relatório de 1,5 MB passa (acima do limite padrão de 1 MiB)", async () => {
 		service.create.mockResolvedValue(row);
 		const res = await post(

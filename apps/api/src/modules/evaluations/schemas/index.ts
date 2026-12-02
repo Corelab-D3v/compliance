@@ -32,6 +32,14 @@ export const EvaluationSummarySchema = z.object({
 	),
 	/** ids das perguntas que falharam */
 	failures: z.array(z.string()),
+	/** Tempo de resposta por pergunta, sem a pausa do eval. Opcional: rodadas antigas não têm. */
+	latency: z
+		.object({
+			medianMs: z.number().int().min(0),
+			p90Ms: z.number().int().min(0),
+			meanMs: z.number().int().min(0),
+		})
+		.optional(),
 });
 
 const MetaFields = {

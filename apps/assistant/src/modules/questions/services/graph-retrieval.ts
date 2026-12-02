@@ -1,6 +1,14 @@
+import type { FastifyBaseLogger } from "fastify";
 import type { ItemNode } from "@/infra/graph/build.js";
-import { isEmpty, type Mentions } from "@/infra/graph/extract.js";
-import type { Hit } from "@/modules/questions/interfaces/chunks.repository.interface.js";
+import {
+	extractMentions,
+	isEmpty,
+	type Mentions,
+} from "@/infra/graph/extract.js";
+import type {
+	Hit,
+	IChunksRepository,
+} from "@/modules/questions/interfaces/chunks.repository.interface.js";
 import type { IGraphRepository } from "@/modules/questions/interfaces/graph.repository.interface.js";
 
 export const MAX_HOPS = 3;
@@ -117,4 +125,84 @@ export function fuse(vector: Hit[], graph: Hit[], k: number): Hit[] {
 		.toSorted((a, b) => b.score - a.score)
 		.slice(0, k)
 		.map((f) => f.hit);
+}
+
+export type RetrievalTrace = {
+	mentions: Mentions;
+	/** Busca vetorial pura (top-k, vigentes na data). */
+	vector: Hit[];
+	/** Ranking do grafo (ids e pontos); vazio sem menção, com o grafo fora ou em falha. */
+	ranked: { id: string; score: number }[];
+	/** Os trechos do ranking do grafo, vindos do banco vetorial, na ordem do grafo. */
+	linked: Hit[];
+	/** O que vai ao modelo. */
+	fused: Hit[];
+	/** false: GRAPH_RAG=off, grafo não construído ou consulta falhou (ficou só o vetor). */
+	graphUsed: boolean;
+};
+
+/**
+ * Busca híbrida: a busca vetorial de sempre e, com o grafo, uma segunda busca no banco vetorial
+ * restrita aos itens ligados às menções da pergunta, fundidas por RRF no mesmo top-k. Os trechos
+ * sempre vêm do banco vetorial (com o filtro de vigência); do grafo só saem ids. Sem menção
+ * reconhecida, ou com o grafo fora, o resultado é o da busca vetorial. Devolve cada etapa: o
+ * QuestionsService usa só `fused`; `POST /retrieval/trace` mostra todas.
+ */
+export async function hybridRetrieve(
+	{
+		repo,
+		graph,
+		documents,
+		topK,
+		log,
+	}: {
+		repo: IChunksRepository;
+		graph: IGraphRepository | null;
+		/** Documentos do grafo em uso; vazio = grafo fora. */
+		documents: string[];
+		topK: number;
+		log: FastifyBaseLogger;
+	},
+	question: string,
+	vector: number[],
+	date: number,
+): Promise<RetrievalTrace> {
+	const hits = await repo.search(vector, date, topK);
+	const mentions = extractMentions(question, documents);
+	const vectorOnly = {
+		mentions,
+		vector: hits,
+		ranked: [],
+		linked: [],
+		fused: hits,
+	};
+	if (!graph || documents.length === 0)
+		return { ...vectorOnly, graphUsed: false };
+	try {
+		const ranked = await graphRank(graph, mentions, date, topK);
+		if (ranked.length === 0) return { ...vectorOnly, graphUsed: true };
+		const found = new Map(
+			(
+				await repo.search(
+					vector,
+					date,
+					ranked.length,
+					ranked.map((r) => r.id),
+				)
+			).map((h) => [h.chunk.id, h]),
+		);
+		// Na ordem do grafo, não do cosseno
+		const linked = ranked.flatMap((r) => found.get(r.id) ?? []);
+		return {
+			mentions,
+			vector: hits,
+			ranked,
+			linked,
+			fused: fuse(hits, linked, topK),
+			graphUsed: true,
+		};
+	} catch (error) {
+		log.warn({ err: error }, "assistant: graph query failed");
+		return { ...vectorOnly, graphUsed: false };
+	}
 }

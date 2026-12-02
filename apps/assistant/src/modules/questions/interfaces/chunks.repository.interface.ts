@@ -31,5 +31,7 @@ export interface IChunksRepository {
 		k: number,
 		ids?: string[],
 	): Promise<Hit[]>;
+	/** Todos os trechos da coleção em uso, com o vetor, em ordem de id (telas de inspeção). */
+	all(): Promise<{ chunk: Chunk; vector: number[] }[]>;
 	ping(): Promise<boolean>;
 }

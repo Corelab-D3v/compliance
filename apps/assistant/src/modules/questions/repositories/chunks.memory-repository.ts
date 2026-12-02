@@ -73,6 +73,12 @@ export class MemoryChunksRepository implements IChunksRepository {
 			.slice(0, k);
 	}
 
+	async all() {
+		return (this.store.get(this.active ?? "") ?? []).toSorted((a, b) =>
+			a.chunk.id.localeCompare(b.chunk.id),
+		);
+	}
+
 	async ping() {
 		return true;
 	}

@@ -16,6 +16,8 @@ import healthPlugin from "@/infra/plugins/health.plugin.js";
 import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
 import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
 import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
+import { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
+import { InsightsService } from "@/modules/insights/services/insights.service.js";
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
@@ -123,6 +125,16 @@ describe("POST /question", () => {
 			),
 			speechController: asValue(
 				new SpeechController({ speech: null, logger: silentLog }),
+			),
+			insightsController: asValue(
+				new InsightsController({
+					insightsService: new InsightsService({
+						uncachedQuestionsService: uncached,
+						chunksRepository,
+						embedder: fakeEmbedder,
+						logger: silentLog,
+					}),
+				}),
 			),
 			incidentSummariesController: asValue(
 				new IncidentSummariesController({

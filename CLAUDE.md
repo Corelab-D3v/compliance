@@ -56,6 +56,15 @@ A Lina lê em voz alta **só uma resposta que ela mesma deu e que já foi gravad
 - Respostas: `200 audio/wav` (PCM mono 22050 Hz, ~44 KB por segundo de fala, 1 a 2,5 s para começar, sem streaming), com `Cache-Control: private, max-age=86400`, então ouvir de novo no mesmo navegador não gasta cota. Erros em JSON `{ message }`: 400 (qualquer parâmetro além de `interactionId`, ou id inválido), 403 (pedido de outro site), 404 (resposta ainda não gravada: logo depois da resposta, tente de novo em 1 s), 413 (resposta com mais de 1000 caracteres), 429 (limite de leituras por minuto), 502/503 (API, assistente ou NVIDIA fora; sem `INTERNAL_API_KEY` no web).
 - Fluxo: web → `GET /interaction/:id` na API (texto validado pelo assistente) → `POST /speech` no assistente com `x-internal-key` e `x-client-ip` → Magpie TTS (voz Isabela).
 
+## Como a Lina busca (contrato para o front)
+
+Quatro leituras no assistente, nenhuma chama o modelo de chat nem grava nada. Contratos completos no `apps/assistant/README.md` ("Tela Como a Lina busca") e em `/docs` do assistente.
+
+- `GET /graph?date=AAAA-MM-DD` → `{ nodes, edges }` (~55 KB): nós `documento | versao | item | conceito` com `vigente` na data (padrão hoje em SP); arestas `{ de, para, tipo }`. Sem texto dos itens: ao clicar num item, `GET /graph/item/:id` traz `texto`, `cita` e `citadoPor` (~2 KB).
+- `GET /vectors/map` → `{ points: [{ id, x, y, documento, versao, item, titulo }] }` (~12 KB), x e y em [-1, 1], um ponto por trecho. Os `id` são os mesmos do grafo e do trace.
+- `POST /retrieval/trace { question, referenceDate? }` → `{ mentions, graph, vector, fused, mode }` (~2 KB): o que a busca do `/question` faria. `fused[].rank` 1 = `[S1]`, `via` diz se o trecho veio do vetor ou só do grafo. Exige `x-internal-key` e gasta 1 embedding (limite por visitante, 429 ao passar). Para continuação, mande a `rewrittenQuestion` como `question`.
+- No web: chame tudo pelo servidor (`ASSISTANT_URL`), como o resto. Mande `x-internal-key` + `x-client-ip` também nos GETs, para o limite contar por visitante e não pelo IP do servidor do Next; grafo e mapa mudam só com a reindexação, então podem ir para cache (o `collection` da resposta muda quando o corpus muda). Erros `{ message }`: 400, 401, 404, 429, 503 (`NOT_INDEXED`, ou IA ocupada no trace).
+
 ## Regras do desafio que afetam o código
 
 - Só dados fictícios; nenhum segredo ou dado pessoal no repositório.

@@ -48,7 +48,7 @@ export async function handoffsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
-			preHandler: requireAdmin,
+			preValidation: requireAdmin,
 			schema: {
 				tags: ["Handoffs"],
 				summary: "Atualiza o atendimento (status e resposta dada)",

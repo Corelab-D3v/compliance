@@ -27,7 +27,7 @@ export async function interactionsRoutes(app: FastifyInstance) {
 		{
 			// Só o assistente grava (x-internal-key). Todo tráfego vem do IP dele, então sem rate limit por IP.
 			config: { rateLimit: false },
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			schema: {
 				tags: ["Interactions"],
 				summary: "Registra uma resposta do assistente (uso interno)",

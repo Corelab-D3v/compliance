@@ -105,6 +105,7 @@ describe("incidents routes", () => {
 		const bad = await fastify.inject({
 			method: "PATCH",
 			url: `/incident/${id}`,
+			headers: ADMIN,
 			payload: { status: "closed" },
 		});
 		expect(bad.statusCode).toBe(400);

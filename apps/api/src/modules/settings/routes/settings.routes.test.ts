@@ -115,6 +115,10 @@ describe("settings routes", () => {
 				.statusCode,
 		).toBe(401);
 		expect((await patch(t.fastify, body, USER)).statusCode).toBe(403);
+		// O login é checado antes da validação: sem token, corpo inválido também é 401 (não expõe o schema)
+		const invalid = await patch(t.fastify, { ensemble: true }, {});
+		expect(invalid.statusCode).toBe(401);
+		expect(invalid.body).not.toContain("members");
 		expect(t.repo.save).not.toHaveBeenCalled();
 		expect(t.assistant.notify).not.toHaveBeenCalled();
 	});

@@ -25,7 +25,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
 		"",
 		{
 			// Perguntas de visitantes: só o servidor do site lê, com a chave
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			schema: {
 				tags: ["Conversations"],
 				summary: "Lista conversas (última atividade primeiro)",
@@ -44,7 +44,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"/:id",
 		{
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			schema: {
 				tags: ["Conversations"],
 				summary: "Trocas de uma conversa em ordem cronológica",
@@ -65,7 +65,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
 		{
 			// Só o assistente lê (x-internal-key). Todo tráfego vem do IP dele, então sem rate limit por IP.
 			config: { rateLimit: false },
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			schema: {
 				tags: ["Conversations"],
 				summary: "Contexto recente da conversa (uso interno)",

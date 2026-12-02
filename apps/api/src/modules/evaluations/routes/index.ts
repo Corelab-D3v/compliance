@@ -23,7 +23,7 @@ export async function evaluationsRoutes(app: FastifyInstance) {
 		"",
 		{
 			config: { rateLimit: false },
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			// Relatório completo até 2 MB; acima disso o Fastify responde 413
 			bodyLimit: 2 * 1024 * 1024,
 			schema: {

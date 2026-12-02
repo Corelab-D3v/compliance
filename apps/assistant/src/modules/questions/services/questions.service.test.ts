@@ -351,3 +351,150 @@ describe("stripLabels", () => {
 		).toBe("Vale a v2. Prevalece sobre a FAQ.");
 	});
 });
+
+describe("QuestionsService.ask com ensemble", () => {
+	const REPLY = {
+		acao: "responder",
+		resposta: "Pode pedir a partir de 30 dias [S1].",
+		citacoes: ["S1"],
+	};
+	const member = (model: string, reply: Parameters<typeof fakeChat>[0]) => ({
+		...fakeChat(reply),
+		model,
+	});
+	const primary = fakeChat(REPLY);
+	const ensemble = (...members: ChatModel[]) =>
+		new QuestionsService({
+			embedder: fakeEmbedder,
+			chat: primary,
+			ensemble: members,
+			chunksRepository: repo,
+			topK: 4,
+			collectionBase: "corpus",
+			logger: silentLog,
+		});
+	const ask = (s: QuestionsService) =>
+		s.ask({
+			question: "Posso pedir resgate antes de 30 dias?",
+			referenceDate: "2026-10-28",
+		});
+	const busy = () => {
+		throw new AIBusyError("429");
+	};
+
+	it("os mesmos trechos vão a todos; 2 x 1 responde pela maioria, com o consenso", async () => {
+		const a = member("a", REPLY);
+		const b = member("b", {
+			...REPLY,
+			acao: "abster_e_encaminhar",
+			citacoes: [],
+		});
+		const c = member("c", REPLY);
+		const s = ensemble(a, b, c);
+		const res = await ask(s);
+		expect(a.calls[0]).toBe(b.calls[0]);
+		expect(a.calls[0]).toBe(c.calls[0]);
+		expect(a.systems[0]).toBe(SYSTEM_PROMPT);
+		// O chat principal só reescreve; sem histórico, nem é chamado
+		expect(primary.calls).toHaveLength(0);
+		expect(res).toMatchObject({
+			action: "responder",
+			reason: "answered",
+			answer: "Pode pedir a partir de 30 dias.",
+			consensus: {
+				agreed: 2,
+				total: 3,
+				members: [
+					{ model: "a", action: "responder" },
+					{ model: "b", action: "abster_e_encaminhar", items: [] },
+					{ model: "c", action: "responder" },
+				],
+			},
+		});
+		expect(res.sources).toHaveLength(1);
+		expect(s.model).toBe("ensemble:a+b+c");
+	});
+
+	it("citação fora do recuperado é descartada: o membro não vota", async () => {
+		const res = await ask(
+			ensemble(
+				member("a", REPLY),
+				member("b", { ...REPLY, citacoes: ["S9"] }),
+				member("c", { ...REPLY, citacoes: [] }),
+			),
+		);
+		expect(res).toMatchObject({
+			action: "abster_e_encaminhar",
+			answer: HANDOFF,
+			sources: [],
+			reason: "ensemble_disagreement",
+			consensus: { agreed: 1, total: 3 },
+		});
+		expect(res.consensus?.members.map((m) => m.action)).toEqual([
+			"responder",
+			null,
+			null,
+		]);
+	});
+
+	it("1 x 1 x 1 encaminha, sem o texto de nenhum membro", async () => {
+		const res = await ask(
+			ensemble(
+				member("a", REPLY),
+				member("b", { ...REPLY, citacoes: ["S2"] }),
+				member("c", { ...REPLY, acao: "manter_fontes" }),
+			),
+		);
+		expect(res.reason).toBe("ensemble_disagreement");
+		expect(res.answer).toBe(HANDOFF);
+		expect(JSON.stringify(res)).not.toContain("30 dias [S1]");
+	});
+
+	it("membro que falha não vota; os outros dois concordando, responde", async () => {
+		const res = await ask(
+			ensemble(
+				member("a", REPLY),
+				member("b", () => {
+					throw new AIError("500");
+				}),
+				member("c", REPLY),
+			),
+		);
+		expect(res.reason).toBe("answered");
+		expect(res.consensus).toMatchObject({ agreed: 2, total: 3 });
+	});
+
+	it("todos falham (429 ou erro): ai_busy, sem encaminhar", async () => {
+		const res = await ask(
+			ensemble(
+				member("a", busy),
+				member("b", () => {
+					throw new AIError("500");
+				}),
+				member("c", busy),
+			),
+		);
+		expect(res).toMatchObject({ reason: "ai_busy", answer: BUSY, sources: [] });
+	});
+
+	it("abstenção em maioria é abstenção do modelo (model_abstained)", async () => {
+		const abstain = {
+			acao: "abster_e_encaminhar",
+			resposta: "Não sei.",
+			citacoes: [],
+		};
+		const res = await ask(
+			ensemble(member("a", abstain), member("b", abstain), member("c", REPLY)),
+		);
+		expect(res).toMatchObject({
+			action: "abster_e_encaminhar",
+			reason: "model_abstained",
+		});
+	});
+
+	it("sem ensemble, nada de consensus e o modelo é o do chat", async () => {
+		const res = await ask(service(fakeChat(REPLY)));
+		expect(res.consensus).toBeUndefined();
+		expect(service(fakeChat(REPLY)).model).toBe("fake-chat");
+	});
+});

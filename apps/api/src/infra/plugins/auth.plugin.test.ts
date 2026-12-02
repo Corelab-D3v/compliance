@@ -14,7 +14,7 @@ const build = async (verifier: TokenVerifier | null) => {
 	fastify.get("/me", { preHandler: requireUser }, async (req) => ({
 		user: req.user,
 	}));
-	fastify.patch("/admin", { preHandler: requireAdmin }, async (req) => ({
+	fastify.patch("/admin", { preValidation: requireAdmin }, async (req) => ({
 		user: req.user,
 	}));
 	await fastify.ready();
@@ -98,7 +98,7 @@ describe("auth plugin", () => {
 	it("rota sem o plugin registrado também falha fechada", async () => {
 		fastify = Fastify();
 		await fastify.register(errorHandlerPlugin);
-		fastify.patch("/admin", { preHandler: requireAdmin }, async () => ({}));
+		fastify.patch("/admin", { preValidation: requireAdmin }, async () => ({}));
 		const res = await fastify.inject({
 			method: "PATCH",
 			url: "/admin",

@@ -75,6 +75,7 @@ describe("handoffs routes", () => {
 		const res = await fastify.inject({
 			method: "PATCH",
 			url: `/handoff/${id}`,
+			headers: ADMIN,
 			payload: { status: "resolved" },
 		});
 		expect(res.statusCode).toBe(400);

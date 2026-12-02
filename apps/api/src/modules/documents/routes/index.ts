@@ -27,7 +27,7 @@ export async function documentsRoutes(app: FastifyInstance) {
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
 			// Antes do handler: sem chave e admin, o multipart nem é lido.
-			preHandler: [requireInternalKey, requireAdmin],
+			preValidation: [requireInternalKey, requireAdmin],
 			schema: {
 				tags: ["Documents"],
 				summary:
@@ -102,7 +102,7 @@ export async function documentsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
-			preHandler: [requireInternalKey, requireAdmin],
+			preValidation: [requireInternalKey, requireAdmin],
 			schema: {
 				tags: ["Documents"],
 				summary: "Desativa ou reativa uma versão",

@@ -48,7 +48,7 @@ export async function incidentsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/:id",
 		{
-			preHandler: requireAdmin,
+			preValidation: requireAdmin,
 			schema: {
 				tags: ["Incidents"],
 				summary: "Muda o status (open, acknowledged, resolved)",

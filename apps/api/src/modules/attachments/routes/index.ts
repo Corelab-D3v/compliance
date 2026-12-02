@@ -24,7 +24,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
 			// Ação da equipe; antes do handler, então sem admin o multipart nem é lido
-			preHandler: requireAdmin,
+			preValidation: requireAdmin,
 			schema: {
 				tags: ["Attachments"],
 				summary: "Anexa uma imagem (PNG, JPG, WebP) ou PDF ao encaminhamento",
@@ -50,7 +50,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 		{
 			config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
 			// Chave antes do handler: sem ela o multipart nem é lido
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			schema: {
 				tags: ["Attachments"],
 				summary: "Visitante envia imagem (PNG, JPG, WebP) ou PDF na conversa",
@@ -73,7 +73,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 	fastify.post(
 		"/conversation/:id/end",
 		{
-			preHandler: requireInternalKey,
+			preValidation: requireInternalKey,
 			schema: {
 				tags: ["Attachments"],
 				summary: "Encerra a conversa e exclui os arquivos do visitante",

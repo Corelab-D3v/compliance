@@ -31,7 +31,7 @@ export async function settingsRoutes(app: FastifyInstance) {
 	fastify.patch(
 		"/assistant",
 		{
-			preHandler: requireAdmin,
+			preValidation: requireAdmin,
 			schema: {
 				tags: ["Settings"],
 				summary: "Troca a configuração do assistente (vale sem reiniciar)",

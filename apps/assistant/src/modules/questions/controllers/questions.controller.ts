@@ -101,15 +101,21 @@ export class QuestionsController {
 		const history = request.body.conversationId
 			? await this.context.recent(conversationId, ip)
 			: [];
-		const { reason, referenceDate, standaloneQuestion, cached, ...answer } =
-			await this.service.ask(
-				{
-					question,
-					referenceDate: request.body.referenceDate,
-					history,
-				},
-				onStep,
-			);
+		const {
+			reason,
+			referenceDate,
+			standaloneQuestion,
+			cached,
+			consensus,
+			...answer
+		} = await this.service.ask(
+			{
+				question,
+				referenceDate: request.body.referenceDate,
+				history,
+			},
+			onStep,
+		);
 		// Cota esgotada: sistema ocupado, não resposta. Não grava (não abre encaminhamento nem
 		// entra nas estatísticas e no histórico da conversa); a pessoa vê "tente de novo"
 		if (reason === "ai_busy") {
@@ -137,6 +143,9 @@ export class QuestionsController {
 				sources: answer.sources.map((s) => `${s.document}#${s.item}`),
 				ms: latencyMs,
 				cached: cached ?? false,
+				...(consensus && {
+					consensus: `${consensus.agreed}/${consensus.total}`,
+				}),
 			},
 			"answer",
 		);
@@ -149,7 +158,8 @@ export class QuestionsController {
 				...answer,
 				reason,
 				promptVersion: PROMPT_VERSION,
-				model: this.service.model,
+				// A API aceita até 120 caracteres (o nome do ensemble junta os membros)
+				model: this.service.model?.slice(0, 120) ?? null,
 				latencyMs,
 				clientIp: ip,
 				conversationId,
@@ -159,6 +169,7 @@ export class QuestionsController {
 		);
 		return {
 			...answer,
+			...(consensus && { consensus }),
 			conversationId,
 			interactionId,
 			rewrittenQuestion: standaloneQuestion,

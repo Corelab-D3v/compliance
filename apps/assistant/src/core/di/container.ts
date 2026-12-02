@@ -3,6 +3,7 @@ import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import type { FastifyBaseLogger } from "fastify";
 import pg from "pg";
 import { env } from "@/core/config/env.js";
+import { ensembleFromEnv } from "@/infra/ai/members.js";
 import { nvidiaChat, nvidiaEmbedder, nvidiaSpeech } from "@/infra/ai/nvidia.js";
 import {
 	apiConversationContext,
@@ -39,6 +40,17 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 			}
 		: null;
 
+	const ensemble = env.ENSEMBLE === "on" ? ensembleFromEnv(env, ai) : null;
+	if (ensemble?.skipped.length)
+		logger.error(
+			{ skipped: ensemble.skipped },
+			"ensemble: membro sem chave ficou de fora",
+		);
+	if (env.ENSEMBLE === "on" && !ensemble?.members)
+		logger.error(
+			"ensemble: menos de 2 membros com chave, segue com um modelo só",
+		);
+
 	// Postgres só do grafo (Apache AGE), separado do banco da API. Cada conexão carrega a extensão.
 	const graphPool = env.GRAPH_DATABASE_URL
 		? new pg.Pool({ connectionString: env.GRAPH_DATABASE_URL, max: 4 })
@@ -58,6 +70,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 			ai ? nvidiaEmbedder({ ...ai, model: env.AI_EMBED_MODEL }) : null,
 		),
 		chat: asValue(ai ? nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL }) : null),
+		ensemble: asValue(ensemble?.members ?? null),
 		speech: asValue(
 			ai
 				? nvidiaSpeech({ ...ai, url: env.AI_TTS_URL, voice: env.AI_TTS_VOICE })

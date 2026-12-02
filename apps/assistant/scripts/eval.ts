@@ -7,6 +7,8 @@
 // Com API_URL e INTERNAL_API_KEY no ambiente, também envia o resultado para POST /evaluation.
 // GRAPH_RAG=off roda só a busca vetorial; on (padrão) soma o grafo em memória. Mesmo gabarito,
 // prompt e modelo: o modo vai no relatório e no nome da rodada (`compliance-v5+grafo`).
+// ENSEMBLE=on vota entre os membros de ENSEMBLE_MEMBERS (precisa também de GEMINI_API_KEY no padrão):
+// a rodada ganha `+ensemble` no nome e a taxa de concordância no relatório. Gasta cota dos membros.
 //
 // Mede separado: recuperação (o item esperado está entre os k trechos?) e resposta
 // (ação certa, citação certa, fatos obrigatórios presentes, termos proibidos ausentes).
@@ -16,6 +18,7 @@ import { env } from "../src/core/config/env.js";
 import { withoutDocuments } from "../src/evaluation/bases.js";
 import { historyOf, rewriteOk } from "../src/evaluation/history.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
+import { ensembleFromEnv } from "../src/infra/ai/members.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { loadCorpus } from "../src/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
@@ -47,7 +50,13 @@ const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 
 const graphRag = env.GRAPH_RAG === "on";
 const retrievalMode = graphRag ? "vetor+grafo" : "vetor";
-const runName = graphRag ? `${PROMPT_VERSION}+grafo` : PROMPT_VERSION;
+// Mesma montagem do servidor; sem 2 membros com chave, a rodada não começa (mediria outra coisa)
+const ensemble = env.ENSEMBLE === "on" ? ensembleFromEnv(env, ai).members : null;
+if (env.ENSEMBLE === "on" && !ensemble) {
+	console.error("ENSEMBLE=on precisa de 2 membros com chave (GEMINI_API_KEY no padrão).");
+	process.exit(1);
+}
+const runName = `${PROMPT_VERSION}${graphRag ? "+grafo" : ""}${ensemble ? "+ensemble" : ""}`;
 
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
@@ -59,6 +68,7 @@ const setup = async (corpus: typeof official) => {
 	const service = new QuestionsService({
 		embedder,
 		chat,
+		ensemble,
 		chunksRepository: repo,
 		// Grafo novo por base: a base sem um documento (sem_documentos) tem o mesmo hash da completa
 		graphRepository: graphRag ? new MemoryGraphRepository() : null,
@@ -137,12 +147,18 @@ const summary = buildSummary(
 );
 const ratio = ({ ok, total }: Ratio) => `${ok}/${total}`;
 const followUps = rows.filter((r) => r.q.historico);
+// Concordância: perguntas em que 2+ membros deram a mesma resposta (só as que chegaram a votar)
+const voted = rows.filter((r) => r.res.consensus);
+const agreement = ensemble
+	? { ok: voted.filter((r) => (r.res.consensus?.agreed ?? 0) >= 2).length, total: voted.length }
+	: null;
+const chatName = ensemble ? ensemble.map((m) => m.model).join(" + ") : chat.model;
 const generatedAt = new Date().toISOString();
 
 const lines = [
 	"# Resultado da avaliação",
 	"",
-	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · recuperação \`${retrievalMode}\` · chat \`${chat.model}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
+	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · recuperação \`${retrievalMode}\` · chat \`${chatName}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
 	"",
 	"| Conjunto | Recuperação (item esperado no top-k) | Ação certa | Citação certa | Acerto completo |",
 	"|---|---|---|---|---|",
@@ -151,6 +167,7 @@ const lines = [
 			`| ${s.name} | ${ratio(s.retrieval)} | ${ratio(s.action)} | ${ratio(s.citation)} | ${ratio(s.pass)} |`,
 	),
 	"",
+	...(agreement ? [`Concordância do ensemble (2+ membros iguais): ${ratio(agreement)}`, ""] : []),
 	"| Categoria | Acerto completo |",
 	"|---|---|",
 	...summary.categories.map((c) => `| ${c.name} | ${ratio(c.pass)} |`),
@@ -159,11 +176,11 @@ const lines = [
 	"",
 	"## Por pergunta",
 	"",
-	"| id | categoria | esperado | obtido | motivo | fontes | entendido como | ok |",
-	"|---|---|---|---|---|---|---|---|",
+	"| id | categoria | esperado | obtido | motivo | fontes | entendido como | votos | ok |",
+	"|---|---|---|---|---|---|---|---|---|",
 	...rows.map(
 		(r) =>
-			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.res.standaloneQuestion?.replaceAll("|", "\\|") ?? (r.q.exige_reescrita ? "(sem reescrita: falha)" : "-")} | ${r.pass ? "✔" : "✘"} |`,
+			`| ${r.q.id} | ${categoryOf(r.q)}${r.q.holdout ? " (holdout)" : ""} | ${(r.q.aceita ?? [r.q.acao]).join(" ou ")} | ${r.res.action} | ${r.res.reason} | ${r.res.sources.map((s) => `${s.document}#${s.item}`).join(", ") || "-"} | ${r.res.standaloneQuestion?.replaceAll("|", "\\|") ?? (r.q.exige_reescrita ? "(sem reescrita: falha)" : "-")} | ${r.res.consensus ? `${r.res.consensus.agreed}/${r.res.consensus.total}` : "-"} | ${r.pass ? "✔" : "✘"} |`,
 	),
 	"",
 	"## Respostas",
@@ -181,7 +198,8 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 		payload: {
 			// Nome da rodada no dashboard: o prompt é o mesmo nos dois modos
 			promptVersion: runName,
-			chatModel: chat.model,
+			// A API aceita até 120 caracteres
+			chatModel: (ensemble ? `ensemble:${chatName}` : chat.model).slice(0, 120),
 			embedModel: embedder.model,
 			topK: env.RETRIEVAL_TOP_K,
 			corpusHash: official.hash,
@@ -190,6 +208,10 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 				generatedAt,
 				retrievalMode,
 				promptVersion: PROMPT_VERSION,
+				// Fora do `summary`, que a API valida: a concordância vai só no relatório
+				...(ensemble && {
+					ensemble: { members: ensemble.map((m) => m.model), agreement },
+				}),
 				rows: rows.map((r) => ({
 					id: r.q.id,
 					question: r.q.pergunta,
@@ -207,6 +229,7 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 					factsOk: r.factsOk,
 					forbiddenOk: r.forbiddenOk,
 					standaloneQuestion: r.res.standaloneQuestion,
+					...(r.res.consensus && { consensus: r.res.consensus }),
 					rewriteOk: r.rewritten,
 					pass: r.pass,
 				})),

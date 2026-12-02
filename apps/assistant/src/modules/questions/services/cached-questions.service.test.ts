@@ -214,3 +214,19 @@ describe("CachedQuestionsService", () => {
 		).resolves.toMatchObject({ cached: true });
 	});
 });
+
+describe("CachedQuestionsService: modos", () => {
+	it("ensemble ligado e desligado não dividem entrada (o nome do modelo muda a chave)", async () => {
+		const shared = new TtlLru<never>();
+		const single = inner();
+		const ensemble = { ...inner(), model: "ensemble:a+b+c" };
+		const input = { question: "Qual a taxa?", referenceDate: "2026-10-28" };
+		await cached(single, shared).ask(input);
+		await cached(ensemble, shared).ask(input);
+		expect(single.ask).toHaveBeenCalledTimes(1);
+		expect(ensemble.ask).toHaveBeenCalledTimes(1);
+		// Na segunda vez, cada modo acerta o próprio cache
+		await cached(ensemble, shared).ask(input);
+		expect(ensemble.ask).toHaveBeenCalledTimes(1);
+	});
+});

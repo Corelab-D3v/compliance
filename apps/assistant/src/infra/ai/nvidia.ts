@@ -30,6 +30,9 @@ export class AIBusyError extends AIError {}
 
 type NvidiaOptions = {
 	apiKey: string;
+	/** Nome nas mensagens de erro e headers de autenticação (padrão: NVIDIA, Bearer). */
+	vendor?: string;
+	authHeaders?: Record<string, string>;
 	baseUrl: string;
 	timeoutS: number;
 	fetchImpl?: typeof fetch;
@@ -51,30 +54,35 @@ function retryWait(res: Response, fallbackMs: number) {
 }
 
 /** Uma chamada com timeout e nova tentativa em 429. `label` vai na mensagem de erro, nunca o corpo. */
-async function send(
+export async function send(
 	o: Omit<NvidiaOptions, "baseUrl">,
 	url: string,
 	label: string,
 	init: { headers?: Record<string, string>; body: BodyInit },
 ) {
 	const delays = o.retryDelaysMs ?? RETRY_DELAYS_MS;
+	const vendor = o.vendor ?? "NVIDIA";
 	let res: Response;
 	for (let attempt = 0; ; attempt++) {
 		try {
 			res = await (o.fetchImpl ?? fetch)(url, {
 				method: "POST",
-				headers: { authorization: `Bearer ${o.apiKey}`, ...init.headers },
+				headers: {
+					...(o.authHeaders ?? { authorization: `Bearer ${o.apiKey}` }),
+					...init.headers,
+				},
 				body: init.body,
 				signal: AbortSignal.timeout(o.timeoutS * 1000),
 			});
 		} catch (error) {
-			throw new AIError(`NVIDIA ${label} request failed`, { cause: error });
+			throw new AIError(`${vendor} ${label} request failed`, { cause: error });
 		}
 		if (res.status !== 429 || attempt >= delays.length) break;
 		await sleep(retryWait(res, delays[attempt]));
 	}
-	if (res.status === 429) throw new AIBusyError(`NVIDIA ${label} answered 429`);
-	if (!res.ok) throw new AIError(`NVIDIA ${label} answered ${res.status}`);
+	if (res.status === 429)
+		throw new AIBusyError(`${vendor} ${label} answered 429`);
+	if (!res.ok) throw new AIError(`${vendor} ${label} answered ${res.status}`);
 	return res;
 }
 
@@ -109,9 +117,13 @@ export function nvidiaEmbedder(o: NvidiaOptions & { model: string }): Embedder {
 	};
 }
 
-export function nvidiaChat(o: NvidiaOptions & { model: string }): ChatModel {
+/** `temperature` (padrão 0) diferente de 0 entra no nome: duas Nemotrons no ensemble têm rótulos distintos. */
+export function nvidiaChat(
+	o: NvidiaOptions & { model: string; temperature?: number },
+): ChatModel {
+	const temperature = o.temperature ?? 0;
 	return {
-		model: o.model,
+		model: temperature ? `${o.model}@${temperature}` : o.model,
 		async completeJson(system, user) {
 			const body = (await post(o, "/chat/completions", {
 				model: o.model,
@@ -119,7 +131,7 @@ export function nvidiaChat(o: NvidiaOptions & { model: string }): ChatModel {
 					{ role: "system", content: system },
 					{ role: "user", content: user },
 				],
-				temperature: 0,
+				temperature,
 				max_tokens: 2048,
 				reasoning_effort: "low",
 				// json_object, não json_schema: o modo por schema da NVIDIA corta strings em 256 caracteres

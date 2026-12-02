@@ -21,6 +21,7 @@ import type {
 	IQuestionsService,
 } from "@/modules/questions/interfaces/questions.service.interface.js";
 import {
+	type Consensus,
 	ModelReplySchema,
 	type OnStep,
 	type StepEvent,
@@ -28,6 +29,7 @@ import {
 import { fuse, graphRank } from "./graph-retrieval.js";
 import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
+import { type Checked, type MemberOutcome, vote } from "./vote.js";
 
 export const HANDOFF =
 	"Não encontrei essa regra nos documentos oficiais do cenário. Vou encaminhar sua dúvida para uma pessoa da equipe.";
@@ -46,14 +48,45 @@ const toSource = ({ chunk }: Hit) => ({
 });
 
 /**
+ * As garantias sobre a resposta de um modelo: formato, citação obrigatória e só de trecho recuperado.
+ * Mesma função no modo de um modelo só e para cada membro do ensemble.
+ */
+export function checkReply(
+	reply: unknown,
+	hits: Hit[],
+): { checked: Checked } | { rejected: string } {
+	const parsed = ModelReplySchema.safeParse(reply);
+	if (!parsed.success) return { rejected: "invalid_model_reply" };
+	const { acao, citacoes } = parsed.data;
+	const answer = stripLabels(parsed.data.resposta);
+
+	const byLabel = new Map(hits.map((hit, i) => [label(i), hit]));
+	const cited = [...new Set(citacoes)];
+	if (cited.some((c) => !byLabel.has(c)))
+		return { rejected: "unknown_citation" };
+	const sources = cited.map((c) => toSource(byLabel.get(c) as Hit));
+
+	if (acao === "abster_e_encaminhar")
+		return {
+			checked: { action: acao, answer, sources, reason: "model_abstained" },
+		};
+	if (sources.length === 0) return { rejected: "answer_without_citation" };
+	return { checked: { action: acao, answer, sources, reason: "answered" } };
+}
+
+/**
  * Pergunta → trechos vigentes na data → modelo → resposta citada.
  * As garantias ficam aqui, não no prompt: sem citação válida, ou com citação de um trecho
  * que não foi recuperado, a resposta vira "vou chamar alguém". Falha de IA também, menos cota
  * esgotada (429), que volta como `ai_busy` com o texto de "tente de novo".
+ * Com ENSEMBLE=on, os mesmos trechos vão em paralelo a cada membro; cada resposta passa pelas
+ * garantias e a votação (`vote.ts`, determinística) escolhe. Sem maioria, encaminha.
  */
 export class QuestionsService implements IQuestionsService {
 	private embedder: Embedder | null;
 	private chat: ChatModel | null;
+	/** null: ENSEMBLE=off, só `chat` responde. `chat` segue fazendo a reescrita nos dois modos. */
+	private ensemble: ChatModel[] | null;
 	private repo: IChunksRepository;
 	private topK: number;
 	private base: string;
@@ -71,6 +104,7 @@ export class QuestionsService implements IQuestionsService {
 	constructor({
 		embedder,
 		chat,
+		ensemble = null,
 		chunksRepository,
 		graphRepository = null,
 		topK,
@@ -79,6 +113,7 @@ export class QuestionsService implements IQuestionsService {
 	}: {
 		embedder: Embedder | null;
 		chat: ChatModel | null;
+		ensemble?: ChatModel[] | null;
 		chunksRepository: IChunksRepository;
 		graphRepository?: IGraphRepository | null;
 		topK: number;
@@ -87,6 +122,7 @@ export class QuestionsService implements IQuestionsService {
 	}) {
 		this.embedder = embedder;
 		this.chat = chat;
+		this.ensemble = ensemble;
 		this.repo = chunksRepository;
 		this.graph = graphRepository;
 		this.topK = topK;
@@ -94,7 +130,10 @@ export class QuestionsService implements IQuestionsService {
 		this.log = logger;
 	}
 
+	/** No ensemble, o nome dos membros: muda a chave do cache e aparece no registro. */
 	get model() {
+		if (this.ensemble && this.chat)
+			return `ensemble:${this.ensemble.map((m) => m.model).join("+")}`;
 		return this.chat?.model ?? null;
 	}
 
@@ -256,8 +295,20 @@ export class QuestionsService implements IQuestionsService {
 			});
 		const asked = standaloneQuestion ?? question;
 
+		const done = (c: Checked, consensus?: Consensus): AskResult => ({
+			...c,
+			...(consensus && { consensus }),
+			referenceDate,
+			standaloneQuestion,
+		});
+		const busy = () => {
+			this.log.warn("assistant: AI quota exhausted");
+			return { ...abstain("ai_busy"), answer: BUSY };
+		};
+
 		let hits: Hit[];
 		let reply: unknown;
+		let outcomes: MemberOutcome[] | null = null;
 		try {
 			const [vector] = await this.embedder.embed([asked], "query");
 			hits = await this.retrieve(asked, vector, isoToInt(referenceDate));
@@ -273,47 +324,45 @@ export class QuestionsService implements IQuestionsService {
 					})),
 				},
 			});
-			reply = await this.chat.completeJson(
-				SYSTEM_PROMPT,
-				renderUserMessage(asked, referenceDate, hits, question),
-			);
+			const message = renderUserMessage(asked, referenceDate, hits, question);
+			if (this.ensemble) {
+				const members = this.ensemble;
+				// Mesmos trechos para todos; allSettled: membro que falha só não vota
+				const settled = await Promise.allSettled(
+					members.map((m) => m.completeJson(SYSTEM_PROMPT, message)),
+				);
+				outcomes = settled.map((s, i) => ({
+					model: members[i].model,
+					...(s.status === "fulfilled"
+						? checkReply(s.value, hits)
+						: { failed: s.reason }),
+				}));
+			} else reply = await this.chat.completeJson(SYSTEM_PROMPT, message);
 		} catch (error) {
 			// Cota esgotada não é dúvida sem regra: o controller avisa "tente de novo" e não abre encaminhamento
-			if (error instanceof AIBusyError) {
-				this.log.warn("assistant: NVIDIA quota exhausted");
-				return { ...abstain("ai_busy"), answer: BUSY };
-			}
+			if (error instanceof AIBusyError) return busy();
 			this.log.error({ err: error }, "assistant: AI or vector store failed");
 			return abstain("ai_error");
 		}
 
-		const parsed = ModelReplySchema.safeParse(reply);
-		if (!parsed.success) return abstain("invalid_model_reply");
-		const { acao, citacoes } = parsed.data;
-		const answer = stripLabels(parsed.data.resposta);
+		if (outcomes) {
+			for (const o of outcomes)
+				if ("failed" in o && !(o.failed instanceof AIBusyError))
+					this.log.error(
+						{ err: o.failed, model: o.model },
+						"assistant: ensemble member failed",
+					);
+			// Nenhum membro respondeu (429 ou erro): como a cota esgotada, "tente de novo" sem encaminhar
+			if (outcomes.every((o) => "failed" in o)) return busy();
+			const { winner, consensus } = vote(outcomes);
+			return winner
+				? done(winner, consensus)
+				: { ...abstain("ensemble_disagreement"), consensus };
+		}
 
-		const byLabel = new Map(hits.map((hit, i) => [label(i), hit]));
-		const cited = [...new Set(citacoes)];
-		if (cited.some((c) => !byLabel.has(c))) return abstain("unknown_citation");
-		const sources = cited.map((c) => toSource(byLabel.get(c) as Hit));
-
-		if (acao === "abster_e_encaminhar")
-			return {
-				action: acao,
-				answer,
-				sources,
-				reason: "model_abstained",
-				referenceDate,
-				standaloneQuestion,
-			};
-		if (sources.length === 0) return abstain("answer_without_citation");
-		return {
-			action: acao,
-			answer,
-			sources,
-			reason: "answered",
-			referenceDate,
-			standaloneQuestion,
-		};
+		const result = checkReply(reply, hits);
+		return "rejected" in result
+			? abstain(result.rejected)
+			: done(result.checked);
 	}
 }

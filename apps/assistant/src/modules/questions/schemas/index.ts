@@ -22,10 +22,28 @@ export const SourceSchema = z.object({
 	excerpt: z.string(),
 });
 
+/**
+ * Só com ENSEMBLE=on: como os assistentes votaram (sem o texto de nenhum deles).
+ * `agreed`: tamanho do maior grupo de respostas iguais (ação + itens citados); `total`: membros.
+ * `action` null = o membro não votou (falha de IA ou resposta reprovada pelas garantias).
+ */
+export const ConsensusSchema = z.object({
+	agreed: z.number().int(),
+	total: z.number().int(),
+	members: z.array(
+		z.object({
+			model: z.string(),
+			action: AnswerActionSchema.nullable(),
+			items: z.array(z.object({ document: z.string(), item: z.string() })),
+		}),
+	),
+});
+
 export const AnswerSchema = z.object({
 	action: AnswerActionSchema,
 	answer: z.string(),
 	sources: z.array(SourceSchema),
+	consensus: ConsensusSchema.optional(),
 });
 
 export const AskResponseSchema = AnswerSchema.extend({
@@ -54,6 +72,7 @@ export const ModelReplySchema = z.object({
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type AskBody = z.infer<typeof AskBodySchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
+export type Consensus = z.infer<typeof ConsensusSchema>;
 export type Turn = z.infer<typeof TurnSchema>;
 
 /**

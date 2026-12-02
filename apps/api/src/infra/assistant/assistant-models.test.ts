@@ -64,6 +64,13 @@ describe("assistantModels", () => {
 		expect(f).toHaveBeenCalledTimes(4);
 	});
 
+	it("padrão com ENSEMBLE_MEMBERS de 1 ou 4 membros não derruba a lista", async () => {
+		const { c } = client(async () =>
+			json({ ...catalog, defaults: { ...catalog.defaults, members: ["a"] } }),
+		);
+		expect((await c.catalog())?.options).toEqual(catalog.options);
+	});
+
 	it("resposta fora do formato conta como falha", async () => {
 		const { c } = client(async () => json({ options: "x" }));
 		expect(await c.catalog()).toBeNull();

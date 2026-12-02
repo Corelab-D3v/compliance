@@ -14,9 +14,14 @@ export const AssistantSettingsSchema = z.object({
 	members: z.array(z.string().min(1).max(200)).min(2).max(3),
 });
 
+/** Padrão das envs do assistente: ENSEMBLE_MEMBERS pode ter qualquer tamanho, sem derrubar a lista. */
+export const DefaultsSchema = AssistantSettingsSchema.extend({
+	members: z.array(z.string()),
+});
+
 const CatalogSchema = z.object({
 	options: z.array(ModelOptionSchema),
-	defaults: AssistantSettingsSchema,
+	defaults: DefaultsSchema,
 });
 
 export type ModelOption = z.infer<typeof ModelOptionSchema>;

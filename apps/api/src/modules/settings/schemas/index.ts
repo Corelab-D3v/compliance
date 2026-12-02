@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
 	AssistantSettingsSchema,
+	DefaultsSchema,
 	ModelOptionSchema,
 } from "@/infra/assistant/assistant-models.js";
 import { DateTimeSchema } from "@/shared/schemas/common.js";
@@ -13,7 +14,7 @@ export const AssistantSettingsResponseSchema = z.object({
 	settings: AssistantSettingsSchema.nullable(),
 	updatedAt: DateTimeSchema.nullable(),
 	/** Padrão das envs do assistente; null se ele não respondeu. */
-	defaults: AssistantSettingsSchema.nullable(),
+	defaults: DefaultsSchema.nullable(),
 	/** Allowlist com rótulos (do assistente, em cache); [] se ele nunca respondeu. */
 	options: z.array(ModelOptionSchema),
 });

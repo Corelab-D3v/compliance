@@ -7,7 +7,7 @@ Projeto do desafio 7 do Hacklab Glina 2026, **Compliance que fala português**: 
 | Workspace | Caminho | Stack |
 |---|---|---|
 | `@compliance/web` | `apps/web` | Next.js 16 (App Router, Cache Components) + React 19 + Tailwind 4 + zod |
-| `@compliance/assistant` | `apps/assistant` | Assistente RAG: Fastify + Zod, modelos abertos da NVIDIA (Nemotron) e Qdrant. Ver `apps/assistant/README.md` |
+| `@compliance/assistant` | `apps/assistant` | Assistente RAG: Fastify + Zod, modelos abertos da NVIDIA (Nemotron), Qdrant e um grafo do corpus (GraphRAG, Apache AGE ou em memória). Ver `apps/assistant/README.md` |
 | `@compliance/api` | `apps/api` | Fastify 5 + Drizzle + Zod (do `api-boilerplate`): registro das respostas (`/interaction`) e fila do humano (`/handoff`). Rotas em `apps/api/CLAUDE.md` |
 
 ## Comandos (na raiz)
@@ -74,6 +74,7 @@ Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfi
 
 - **Fluxo:** tudo vai primeiro para `dev`. Produção (`main`) só depois de validado em development e combinado com o time.
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
+- GraphRAG do assistente: Postgres **separado** só para o grafo, imagem `apache/age:release_PG17_1.7.0`, ligado pela env `GRAPH_DATABASE_URL` do assistente (sem ela, o grafo fica em memória no processo). Nunca use o banco da API para isso. `GRAPH_RAG=off` desliga. Detalhes e SQL de conferência em `apps/assistant/README.md` (seção Grafo).
 - Login opcional (Firebase Auth): leitura e chat seguem sem login (edital 9.2-A). As ações da equipe exigem ID token com a custom claim `admin` (resolver encaminhamento, anexar, mudar incidente, escrever no corpus); `/me/*` exige login. Contrato do front em `docs/login.md`. As escritas internas continuam exigindo `x-internal-key` (`INTERNAL_API_KEY`): `POST /interaction` (só o assistente grava) e a escrita do corpus oficial (`POST /document`, `PATCH /document/:id`, chave + admin).
 - Login na API: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (conta de serviço; sem as três, ações da equipe respondem 503) e `FIREBASE_ADMIN_CLAIM` (padrão `admin`). Marcar admin: `npm run set-admin -w @compliance/api -- <email|uid> [--remove]`.
 - Documentos oficiais: a API é a dona (R2 + Postgres, `POST /document` e `PATCH /document/:id`, ambos com `x-internal-key`); o assistente lê `GET /document/corpus` e reindexa quando a API chama `POST /reindex` (com `x-internal-key`). A API precisa de `ASSISTANT_URL`; o assistente, de `API_URL`.

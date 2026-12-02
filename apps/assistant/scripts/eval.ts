@@ -5,6 +5,8 @@
 //   NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 //
 // Com API_URL e INTERNAL_API_KEY no ambiente, também envia o resultado para POST /evaluation.
+// GRAPH_RAG=off roda só a busca vetorial; on (padrão) soma o grafo em memória. Mesmo gabarito,
+// prompt e modelo: o modo vai no relatório e no nome da rodada (`compliance-v5+grafo`).
 //
 // Mede separado: recuperação (o item esperado está entre os k trechos?) e resposta
 // (ação certa, citação certa, fatos obrigatórios presentes, termos proibidos ausentes).
@@ -15,8 +17,9 @@ import { withoutDocuments } from "../src/evaluation/bases.js";
 import { historyOf, rewriteOk } from "../src/evaluation/history.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
-import { isoToInt, loadCorpus } from "../src/infra/corpus/parse.js";
+import { loadCorpus } from "../src/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
+import { MemoryGraphRepository } from "../src/modules/questions/repositories/graph.memory-repository.js";
 import { PROMPT_VERSION } from "../src/modules/questions/services/prompt.js";
 import { QuestionsService } from "../src/modules/questions/services/questions.service.js";
 import { silentLog } from "../src/testing/fakes.js";
@@ -42,6 +45,10 @@ const ai = { apiKey: env.NVIDIA_API_KEY, baseUrl: env.AI_BASE_URL, timeoutS: env
 const embedder = nvidiaEmbedder({ ...ai, model: env.AI_EMBED_MODEL });
 const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 
+const graphRag = env.GRAPH_RAG === "on";
+const retrievalMode = graphRag ? "vetor+grafo" : "vetor";
+const runName = graphRag ? `${PROMPT_VERSION}+grafo` : PROMPT_VERSION;
+
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
 const conflito = await loadCorpus(path.resolve("eval/corpus-conflito"));
@@ -53,12 +60,14 @@ const setup = async (corpus: typeof official) => {
 		embedder,
 		chat,
 		chunksRepository: repo,
+		// Grafo novo por base: a base sem um documento (sem_documentos) tem o mesmo hash da completa
+		graphRepository: graphRag ? new MemoryGraphRepository() : null,
 		topK: env.RETRIEVAL_TOP_K,
 		collectionBase: "eval",
 		logger: silentLog,
 	});
 	await service.reindex(corpus);
-	return { repo, service };
+	return { service };
 };
 const corpora: Record<string, typeof official> = { oficial: official, adversarial, conflito, futuro };
 // Cada base é montada na primeira pergunta que a usa: corpus da base menos sem_documentos
@@ -77,19 +86,22 @@ const rows = [];
 for (const q of questions as Q[]) {
 	if (rows.length > 0 && pauseMs > 0)
 		await new Promise((r) => setTimeout(r, pauseMs));
-	const { repo, service } = await baseOf(q);
+	const { service } = await baseOf(q);
 
-	const res = await service.ask({
-		question: q.pergunta,
-		referenceDate: q.data_referencia,
-		history: historyOf(q),
-	});
-
-	// Recuperação medida com a pergunta que o assistente usou (a reescrita, numa continuação)
-	const [vector] = await embedder.embed([res.standaloneQuestion ?? q.pergunta], "query");
-	const hits = await repo.search(vector, isoToInt(q.data_referencia), env.RETRIEVAL_TOP_K);
+	// Recuperação medida nos trechos que de fato foram ao modelo (evento retrieval), com ou sem grafo
+	let hits: { document: string; item: string }[] = [];
+	const res = await service.ask(
+		{
+			question: q.pergunta,
+			referenceDate: q.data_referencia,
+			history: historyOf(q),
+		},
+		(step) => {
+			if (step.event === "retrieval") hits = step.data.hits;
+		},
+	);
 	const retrieval = q.fonte
-		? hits.some((h) => h.chunk.document === q.fonte && h.chunk.item === q.item)
+		? hits.some((h) => h.document === q.fonte && h.item === q.item)
 		: null;
 	const text = res.answer.toLowerCase();
 	const actionOk = (q.aceita ?? [q.acao]).includes(res.action);
@@ -130,7 +142,7 @@ const generatedAt = new Date().toISOString();
 const lines = [
 	"# Resultado da avaliação",
 	"",
-	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · chat \`${chat.model}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
+	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · recuperação \`${retrievalMode}\` · chat \`${chat.model}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
 	"",
 	"| Conjunto | Recuperação (item esperado no top-k) | Ação certa | Citação certa | Acerto completo |",
 	"|---|---|---|---|---|",
@@ -167,7 +179,8 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 		apiUrl: env.API_URL,
 		internalKey: env.INTERNAL_API_KEY,
 		payload: {
-			promptVersion: PROMPT_VERSION,
+			// Nome da rodada no dashboard: o prompt é o mesmo nos dois modos
+			promptVersion: runName,
 			chatModel: chat.model,
 			embedModel: embedder.model,
 			topK: env.RETRIEVAL_TOP_K,
@@ -175,6 +188,8 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 			summary,
 			report: {
 				generatedAt,
+				retrievalMode,
+				promptVersion: PROMPT_VERSION,
 				rows: rows.map((r) => ({
 					id: r.q.id,
 					question: r.q.pergunta,

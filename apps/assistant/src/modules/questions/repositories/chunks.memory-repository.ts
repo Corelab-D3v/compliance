@@ -59,12 +59,14 @@ export class MemoryChunksRepository implements IChunksRepository {
 		vector: number[],
 		referenceDate: number,
 		k: number,
+		ids?: string[],
 	): Promise<Hit[]> {
 		return (this.store.get(this.active ?? "") ?? [])
 			.filter(
 				(p) =>
 					p.chunk.validFrom <= referenceDate &&
-					p.chunk.validTo >= referenceDate,
+					p.chunk.validTo >= referenceDate &&
+					(!ids || ids.includes(p.chunk.id)),
 			)
 			.map((p) => ({ chunk: p.chunk, score: cosine(vector, p.vector) }))
 			.toSorted((a, b) => b.score - a.score)

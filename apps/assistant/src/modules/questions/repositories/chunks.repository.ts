@@ -60,6 +60,7 @@ export class ChunksRepository implements IChunksRepository {
 		vector: number[],
 		referenceDate: number,
 		k: number,
+		ids?: string[],
 	): Promise<Hit[]> {
 		if (!this.active) return [];
 		const { points } = await this.qdrant.query(this.active, {
@@ -70,6 +71,7 @@ export class ChunksRepository implements IChunksRepository {
 				must: [
 					{ key: "validFrom", range: { lte: referenceDate } },
 					{ key: "validTo", range: { gte: referenceDate } },
+					...(ids ? [{ has_id: ids }] : []),
 				],
 			},
 		});

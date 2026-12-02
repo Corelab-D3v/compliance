@@ -415,6 +415,22 @@ describe("QuestionsService.ask com ensemble", () => {
 		expect(s.model).toBe("ensemble:a+b+c");
 	});
 
+	it("conjuntos de citação diferentes que se sobrepõem formam maioria (caso real da Q01)", async () => {
+		const res = await ask(
+			ensemble(
+				member("a", { ...REPLY, citacoes: ["S1", "S2", "S3"] }),
+				member("b", { ...REPLY, citacoes: ["S1", "S2"] }),
+				member("c", { ...REPLY, citacoes: ["S1", "S2", "S3"] }),
+			),
+		);
+		expect(res).toMatchObject({
+			action: "responder",
+			reason: "answered",
+			consensus: { agreed: 3, total: 3 },
+		});
+		expect(res.sources).toHaveLength(3);
+	});
+
 	it("citação fora do recuperado é descartada: o membro não vota", async () => {
 		const res = await ask(
 			ensemble(

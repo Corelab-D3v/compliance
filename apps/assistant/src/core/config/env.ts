@@ -28,6 +28,13 @@ const envSchema = z.object({
 	// memória no próprio processo. off = só a busca vetorial (para comparar no npm run eval).
 	GRAPH_DATABASE_URL: z.string().optional(),
 	GRAPH_RAG: z.enum(["on", "off"]).default("on"),
+	// Ensemble: os mesmos trechos vão a vários assistentes e uma votação determinística escolhe.
+	// Membros: nvidia:<modelo>[@temperatura],gemini:<modelo>[@temperatura]. Padrão: o Nemotron
+	// de AI_CHAT_MODEL, o Gemini de AI_GEMINI_MODEL e o Nemotron de novo com temperatura 0.7.
+	ENSEMBLE: z.enum(["on", "off"]).default("off"),
+	ENSEMBLE_MEMBERS: z.string().optional(),
+	GEMINI_API_KEY: z.string().optional(),
+	AI_GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
 	// Cada pergunta gasta cota da NVIDIA: limite por IP só nesta rota
 	ASK_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
 	// Cada leitura em voz alta também gasta cota: limite próprio por IP

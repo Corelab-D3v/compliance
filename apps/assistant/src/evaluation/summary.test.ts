@@ -75,6 +75,19 @@ describe("buildSummary", () => {
 	it("lista os ids que falharam", () => {
 		expect(buildSummary(rows).failures).toEqual(["C01", "T05"]);
 	});
+
+	it("latency só aparece com tempo medido (formato que a API aceita)", () => {
+		expect(buildSummary(rows)).not.toHaveProperty("latency");
+		const timed = rows.map((row, i) => ({
+			...row,
+			latencyMs: [900, 300, 1500][i],
+		}));
+		expect(buildSummary(timed).latency).toEqual({
+			medianMs: 900,
+			p90Ms: 1500,
+			meanMs: 900,
+		});
+	});
 });
 
 describe("categoryOf", () => {

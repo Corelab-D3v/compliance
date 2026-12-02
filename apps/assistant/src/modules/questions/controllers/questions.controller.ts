@@ -107,6 +107,7 @@ export class QuestionsController {
 			standaloneQuestion,
 			cached,
 			consensus,
+			config,
 			...answer
 		} = await this.service.ask(
 			{
@@ -132,7 +133,10 @@ export class QuestionsController {
 			{
 				event: "answer",
 				prompt: PROMPT_VERSION,
-				model: this.service.model,
+				// Configuração que respondeu (painel ou envs): modelo/ensemble e grafo
+				model: config.model,
+				ensemble: config.ensemble,
+				graphRag: config.graphRag,
 				referenceDate,
 				conversationId,
 				turns: history.length,
@@ -159,7 +163,7 @@ export class QuestionsController {
 				reason,
 				promptVersion: PROMPT_VERSION,
 				// A API aceita até 120 caracteres (o nome do ensemble junta os membros)
-				model: this.service.model?.slice(0, 120) ?? null,
+				model: config.model?.slice(0, 120) ?? null,
 				latencyMs,
 				clientIp: ip,
 				conversationId,
@@ -170,6 +174,7 @@ export class QuestionsController {
 		return {
 			...answer,
 			...(consensus && { consensus }),
+			config,
 			conversationId,
 			interactionId,
 			rewrittenQuestion: standaloneQuestion,

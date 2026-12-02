@@ -7,6 +7,7 @@ import { handoffsRoutes } from "./handoffs/routes/index.js";
 import { incidentsRoutes } from "./incidents/routes/index.js";
 import { interactionsRoutes } from "./interactions/routes/index.js";
 import { meRoutes } from "./me/routes/index.js";
+import { settingsRoutes } from "./settings/routes/index.js";
 
 /**
  * Este plugin centraliza o registro de todos os módulos da aplicação.
@@ -20,6 +21,7 @@ export async function appModules(fastify: FastifyInstance) {
 	await fastify.register(incidentsRoutes, { prefix: "/incident" });
 	await fastify.register(conversationsRoutes, { prefix: "/conversation" });
 	await fastify.register(meRoutes, { prefix: "/me" });
+	await fastify.register(settingsRoutes, { prefix: "/settings" });
 	// Caminhos completos (/handoff/:id/attachment, /attachment/:id/download)
 	await fastify.register(attachmentsRoutes);
 }

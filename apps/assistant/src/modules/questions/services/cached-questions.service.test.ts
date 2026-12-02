@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ActiveModels } from "@/infra/ai/model-settings.js";
+import type { ChatModel } from "@/infra/ai/nvidia.js";
 import type {
 	AskInput,
 	AskResult,
@@ -36,13 +38,23 @@ const result = (reason: string, over: Partial<AskResult> = {}): AskResult => ({
 	reason,
 	referenceDate: "2026-10-28",
 	standaloneQuestion: null,
+	config: { ensemble: false, graphRag: true, model: "chat-a" },
 	...over,
+});
+
+const chatNamed = (model: string) =>
+	({ model, completeJson: vi.fn() }) as unknown as ChatModel;
+const single = (model: string, graphRag = true): ActiveModels => ({
+	chat: chatNamed(model),
+	ensemble: null,
+	graphRag,
 });
 
 /** Service interno falso: conta as chamadas e emite o retrieval como o real. */
 function inner(reason = "answered", over: Partial<AskResult> = {}) {
 	const fake = {
-		model: "chat-a" as string | null,
+		models: single("chat-a"),
+		activeModels: () => fake.models,
 		collection: "corpus_aaa" as string | null,
 		isIngested: () => true,
 		reindex: vi.fn(),
@@ -78,6 +90,7 @@ describe("chave do cache", () => {
 			collection: "corpus_aaa",
 			promptVersion: "v1",
 			model: "chat-a",
+			graphRag: true,
 		};
 		const key = cacheKey(base);
 		expect(cacheKey({ ...base, question: " qual a TAXA" })).toBe(key);
@@ -86,6 +99,7 @@ describe("chave do cache", () => {
 			{ collection: "corpus_bbb" },
 			{ promptVersion: "v2" },
 			{ model: "chat-b" },
+			{ graphRag: false },
 		])
 			expect(cacheKey({ ...base, ...change })).not.toBe(key);
 	});
@@ -134,9 +148,45 @@ describe("CachedQuestionsService", () => {
 		await service.ask(ASK);
 		fake.collection = "corpus_bbb";
 		await service.ask(ASK);
-		fake.model = "chat-b";
+		fake.models = single("chat-b");
 		await service.ask(ASK);
 		expect(fake.ask).toHaveBeenCalledTimes(3);
+	});
+
+	it("troca de configuração no painel não serve resposta de outro modo", async () => {
+		const fake = inner();
+		const service = cached(fake);
+		const ensemble = (...names: string[]): ActiveModels => ({
+			chat: chatNamed("chat-a"),
+			ensemble: names.map(chatNamed),
+			graphRag: true,
+		});
+		const modes = [
+			single("chat-a"),
+			single("chat-a", false), // mesmo modelo, grafo desligado
+			ensemble("chat-a", "gemini@0"),
+			ensemble("chat-a@0.7", "gemini@0"), // só a temperatura muda
+			ensemble("chat-a", "gemini@0", "chat-a@0.7"),
+		];
+		for (const m of modes) {
+			fake.models = m;
+			await service.ask(ASK);
+		}
+		expect(fake.ask).toHaveBeenCalledTimes(modes.length);
+		// Voltar a um modo já usado acerta o cache dele
+		fake.models = modes[1];
+		expect((await service.ask(ASK)).cached).toBe(true);
+		expect(fake.ask).toHaveBeenCalledTimes(modes.length);
+	});
+
+	it("repassa ao service o mesmo retrato de modelos usado na chave", async () => {
+		const fake = inner();
+		const snapshot = single("chat-a", false);
+		fake.models = snapshot;
+		const pending = cached(fake).ask(ASK);
+		fake.models = single("chat-b"); // painel trocou no meio do pedido
+		await pending;
+		expect(fake.ask.mock.calls[0][0].models).toBe(snapshot);
 	});
 
 	it("a chave usa o PROMPT_VERSION atual", async () => {
@@ -149,6 +199,7 @@ describe("CachedQuestionsService", () => {
 				collection: "corpus_aaa",
 				promptVersion: PROMPT_VERSION,
 				model: "chat-a",
+				graphRag: true,
 			}),
 		);
 	});
@@ -218,12 +269,17 @@ describe("CachedQuestionsService", () => {
 describe("CachedQuestionsService: modos", () => {
 	it("ensemble ligado e desligado não dividem entrada (o nome do modelo muda a chave)", async () => {
 		const shared = new TtlLru<never>();
-		const single = inner();
-		const ensemble = { ...inner(), model: "ensemble:a+b+c" };
+		const one = inner();
+		const ensemble = inner();
+		ensemble.models = {
+			chat: chatNamed("a"),
+			ensemble: ["a", "b", "c"].map(chatNamed),
+			graphRag: true,
+		};
 		const input = { question: "Qual a taxa?", referenceDate: "2026-10-28" };
-		await cached(single, shared).ask(input);
+		await cached(one, shared).ask(input);
 		await cached(ensemble, shared).ask(input);
-		expect(single.ask).toHaveBeenCalledTimes(1);
+		expect(one.ask).toHaveBeenCalledTimes(1);
 		expect(ensemble.ask).toHaveBeenCalledTimes(1);
 		// Na segunda vez, cada modo acerta o próprio cache
 		await cached(ensemble, shared).ask(input);

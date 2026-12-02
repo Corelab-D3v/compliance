@@ -3,7 +3,12 @@ import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import type { FastifyBaseLogger } from "fastify";
 import pg from "pg";
 import { env } from "@/core/config/env.js";
-import { ensembleFromEnv } from "@/infra/ai/members.js";
+import { chatFor, modelOptions, parseMembers } from "@/infra/ai/members.js";
+import {
+	apiSettingsLoader,
+	ModelSettings,
+	settingsFromEnv,
+} from "@/infra/ai/model-settings.js";
 import { nvidiaChat, nvidiaEmbedder, nvidiaSpeech } from "@/infra/ai/nvidia.js";
 import {
 	apiConversationContext,
@@ -26,6 +31,7 @@ import { AgeGraphRepository } from "@/modules/questions/repositories/graph.age-r
 import { MemoryGraphRepository } from "@/modules/questions/repositories/graph.memory-repository.js";
 import { CachedQuestionsService } from "@/modules/questions/services/cached-questions.service.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
+import { SettingsController } from "@/modules/settings/controllers/settings.controller.js";
 import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 
 export const container = createContainer({
@@ -42,16 +48,21 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 			}
 		: null;
 
-	const ensemble = env.ENSEMBLE === "on" ? ensembleFromEnv(env, ai) : null;
-	if (ensemble?.skipped.length)
-		logger.error(
-			{ skipped: ensemble.skipped },
-			"ensemble: membro sem chave ficou de fora",
-		);
-	if (env.ENSEMBLE === "on" && !ensemble?.members)
-		logger.error(
-			"ensemble: menos de 2 membros com chave, segue com um modelo só",
-		);
+	// Modelo único x ensemble e grafo on/off: escolhidos no painel (API), padrão nas envs
+	const options = modelOptions(env);
+	const defaults = settingsFromEnv(env);
+	const keys = {
+		timeoutS: env.AI_TIMEOUT_S,
+		nvidia: ai,
+		geminiApiKey: env.GEMINI_API_KEY,
+	};
+	const modelSettings = new ModelSettings({
+		options,
+		defaults,
+		chatFor: (id) => chatFor(parseMembers(id)[0], keys),
+		load: env.API_URL ? apiSettingsLoader({ apiUrl: env.API_URL }) : undefined,
+		logger,
+	});
 
 	// Postgres só do grafo (Apache AGE), separado do banco da API. Cada conexão carrega a extensão.
 	const graphPool = env.GRAPH_DATABASE_URL
@@ -72,7 +83,9 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 			ai ? nvidiaEmbedder({ ...ai, model: env.AI_EMBED_MODEL }) : null,
 		),
 		chat: asValue(ai ? nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL }) : null),
-		ensemble: asValue(ensemble?.members ?? null),
+		modelSettings: asValue(modelSettings),
+		modelOptions: asValue(options),
+		settingsDefaults: asValue(defaults),
 		speech: asValue(
 			ai
 				? nvidiaSpeech({ ...ai, url: env.AI_TTS_URL, voice: env.AI_TTS_VOICE })
@@ -111,12 +124,11 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),
 		graphPool: asValue(graphPool),
+		// Sempre construído: o painel liga e desliga o GraphRAG sem reiniciar (GRAPH_RAG é só o padrão)
 		graphRepository: asValue(
-			env.GRAPH_RAG === "off"
-				? null
-				: graphPool
-					? new AgeGraphRepository({ graphPool })
-					: new MemoryGraphRepository(),
+			graphPool
+				? new AgeGraphRepository({ graphPool })
+				: new MemoryGraphRepository(),
 		),
 
 		// Services
@@ -129,6 +141,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		questionsController: asClass(QuestionsController).singleton(),
 		corpusController: asClass(CorpusController).singleton(),
 		speechController: asClass(SpeechController).singleton(),
+		settingsController: asClass(SettingsController).singleton(),
 		incidentSummariesController: asClass(
 			IncidentSummariesController,
 		).singleton(),

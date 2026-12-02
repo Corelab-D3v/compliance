@@ -1,3 +1,4 @@
+import type { ActiveModels } from "@/infra/ai/model-settings.js";
 import type { Chunk } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
 import type {
@@ -17,6 +18,16 @@ export type AskInput = {
 	referenceDate?: string;
 	/** Últimas trocas da conversa (da API). Vazio: a pergunta é tratada sozinha. */
 	history?: Turn[];
+	/** Modelos deste pedido (o cache tira o retrato antes de montar a chave); padrão: os ativos agora. */
+	models?: ActiveModels;
+};
+
+/** Configuração que respondeu (log, gravação e resposta). */
+export type AskConfig = {
+	ensemble: boolean;
+	graphRag: boolean;
+	/** Modelo único ou `ensemble:<membros>`; null sem IA. */
+	model: string | null;
 };
 
 export type AskResult = AnswerWithReason & {
@@ -24,6 +35,7 @@ export type AskResult = AnswerWithReason & {
 	standaloneQuestion: string | null;
 	/** Veio do cache de respostas validadas (só log; não vai para a pessoa nem para a API). */
 	cached?: true;
+	config: AskConfig;
 };
 
 export interface IQuestionsService {
@@ -42,6 +54,8 @@ export interface IQuestionsService {
 		origin: CorpusSnapshot["origin"];
 	}>;
 	isIngested(): boolean;
+	/** Modelos que um pedido que começa agora usaria (configuração do painel ou envs). */
+	activeModels(): ActiveModels;
 	readonly model: string | null;
 	/** Coleção ativa (versionada pelo hash do corpus e do modelo de embedding); null antes de indexar. */
 	readonly collection: string | null;

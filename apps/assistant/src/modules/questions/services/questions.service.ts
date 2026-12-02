@@ -8,7 +8,6 @@ import {
 import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
 import { buildGraph, graphName } from "@/infra/graph/build.js";
-import { extractMentions } from "@/infra/graph/extract.js";
 import { documentKey } from "@/infra/graph/vocabulary.js";
 import type {
 	Hit,
@@ -25,7 +24,7 @@ import {
 	type OnStep,
 	type StepEvent,
 } from "@/modules/questions/schemas/index.js";
-import { fuse, graphRank } from "./graph-retrieval.js";
+import { hybridRetrieve } from "./graph-retrieval.js";
 import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
 
@@ -182,40 +181,25 @@ export class QuestionsService implements IQuestionsService {
 		}
 	}
 
-	/**
-	 * Busca híbrida: a busca vetorial de sempre e, com o grafo, uma segunda busca no banco vetorial
-	 * restrita aos itens ligados às menções da pergunta, fundidas por RRF no mesmo top-k. Os trechos
-	 * sempre vêm do banco vetorial (com o filtro de vigência); do grafo só saem ids. Sem menção
-	 * reconhecida, ou com o grafo fora, o resultado é o da busca vetorial.
-	 */
+	/** Busca híbrida (`hybridRetrieve`): o que vai ao modelo. */
 	private async retrieve(question: string, vector: number[], date: number) {
-		const hits = await this.repo.search(vector, date, this.topK);
-		if (!this.graph || this.graphDocuments.length === 0) return hits;
-		try {
-			const ranked = await graphRank(
-				this.graph,
-				extractMentions(question, this.graphDocuments),
-				date,
-				this.topK,
-			);
-			if (ranked.length === 0) return hits;
-			const found = new Map(
-				(
-					await this.repo.search(
-						vector,
-						date,
-						ranked.length,
-						ranked.map((r) => r.id),
-					)
-				).map((h) => [h.chunk.id, h]),
-			);
-			// Na ordem do grafo, não do cosseno
-			const linked = ranked.flatMap((r) => found.get(r.id) ?? []);
-			return fuse(hits, linked, this.topK);
-		} catch (error) {
-			this.log.warn({ err: error }, "assistant: graph query failed");
-			return hits;
-		}
+		return (await this.traceRetrieval(question, vector, date)).fused;
+	}
+
+	/** Cada etapa da busca, com o estado em uso (grafo, documentos, top-k): `POST /retrieval/trace`. */
+	traceRetrieval(question: string, vector: number[], date: number) {
+		return hybridRetrieve(
+			{
+				repo: this.repo,
+				graph: this.graph,
+				documents: this.graphDocuments,
+				topK: this.topK,
+				log: this.log,
+			},
+			question,
+			vector,
+			date,
+		);
 	}
 
 	/**

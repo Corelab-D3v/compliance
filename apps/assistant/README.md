@@ -29,6 +29,7 @@ src/
 ├── modules/questions/
 │   ├── schemas/       interfaces/   repositories/ (Qdrant e memória)
 │   └── services/ (resposta, ingestão, prompt)   controllers/   routes/
+├── modules/insights/  # tela "Como a Lina busca": grafo, mapa dos vetores e trace (só leitura)
 └── shared/schemas/
 ```
 
@@ -41,6 +42,17 @@ src/
 `POST /incident-summary` (uso interno, `x-internal-key`; sem ela, 401) `{ rule, ip, eventCount, windowStart, windowEnd, sample: [{ createdAt, type, method, path, status }] }` (até 50 eventos) → `{ summary, whereToLook, immediateAction }` (até 600 caracteres cada). A API chama quando abre um incidente de segurança. Os eventos vão ao modelo como JSON num único bloco `<eventos>`, declarado como dado no prompt (`INCIDENT_PROMPT_VERSION`), porque o atacante controla o path. Sem IA, erro do modelo ou resposta fora do formato → 503 `AI_UNAVAILABLE`, e a API mantém o texto padrão.
 
 `POST /speech` (uso interno, `x-internal-key`; sem ela, 401 antes de validar o corpo) `{ text }` (1 a 1000 caracteres depois do trim, senão 400) → `audio/wav` (PCM s16le mono 22050 Hz). Lê a resposta da Lina com a voz `AI_TTS_VOICE` (padrão `Magpie-Multilingual.PT-BR.Isabela`; não use a Louise, que engole números) no Magpie TTS hospedado da NVIDIA (`AI_TTS_URL`, multipart, sem streaming, 1 a 2,5 s). Mesmo adaptador do chat: timeout `AI_TIMEOUT_S`, até 2 novas tentativas em 429, erro sem corpo nem chave no log. Limite próprio de `SPEECH_RATE_LIMIT_MAX` por minuto por visitante (o `x-client-ip` assinado). Sem `NVIDIA_API_KEY` ou com falha da NVIDIA → 503 `SPEECH_UNAVAILABLE`. **Só o servidor do web chama**, com o texto de uma interação já gravada na API (`GET /api/speech` do web): a rota não decide o que pode ser lido, por isso exige a chave.
+
+### Tela "Como a Lina busca" (só leitura, `modules/insights`)
+
+Nada aqui chama o modelo de chat nem grava interação. `documento`, `versao` e `item` são os mesmos de `sources[]` do `POST /question` (`documento` = arquivo da versão, `"regulamento-v2.md"`). Antes da primeira indexação, as quatro rotas dão 503 `NOT_INDEXED`.
+
+- `GET /graph?date=AAAA-MM-DD` (padrão: hoje em São Paulo) → `{ collection, date, nodes, edges }`. Nó: `{ id, tipo: "documento"|"versao"|"item"|"conceito", rotulo, documento?, versao?, item?, vigente, validFrom?, validTo? }` (`validTo` ausente = sem fim; documento é vigente se alguma versão for; conceito, sempre). Ids: documento e conceito pela chave normalizada (`"regulamento"`, `"resgate"`), versão pelo arquivo, item pelo id do trecho (o mesmo do Qdrant). Aresta: `{ de, para, tipo }` com os tipos do grafo abaixo. Sem o texto dos itens (~55 KB para os 74 trechos, a maior parte é `TRATA_DE`).
+- `GET /graph/item/:id?date=` → o nó do item + `texto` (corpo completo), `cita` e `citadoPor` (nós; `cita` pode ter um documento inteiro). Id desconhecido: 404. ~2 KB.
+- `GET /vectors/map` → `{ collection, points: [{ id, x, y, documento, versao, item, titulo }] }`, um ponto por trecho, x e y em [-1, 1]. ~12 KB.
+- `POST /retrieval/trace` (uso interno, `x-internal-key`; sem ela, 401 antes de validar) `{ question, referenceDate?, conversationId? }` → `{ question, referenceDate, mentions: { concepts, documents, items: [{ numero, documento? }], dates }, graph: [{ id, score, documento, versao, item, titulo }], vector: [...mesmo formato], fused: [{ ..., via: "vetor"|"grafo", rank }], mode: { graphRag: "on"|"off" } }`. Roda exatamente a busca do `POST /question` (`hybridRetrieve` em `graph-retrieval.ts`, a mesma função que o service usa): `fused` é a lista que iria ao modelo, `rank` 1 = `[S1]`. `graph[].score` são pontos do ranking do grafo, não cosseno. `mentions.documents` vem pela chave do documento e `dates` em ISO. `mode.graphRag` é `off` com `GRAPH_RAG=off`, com o grafo não construído ou se a consulta falhar. Gasta 1 embedding; limite próprio de `ASK_RATE_LIMIT_MAX` por minuto por visitante. `conversationId` é aceito e ignorado: reescrever a continuação chamaria o chat, então mande como `question` a `rewrittenQuestion` que o `/question` devolveu. ~2 KB.
+
+`/graph` e `/vectors/map` são públicos (base fictícia, sem custo de IA) e ficam no limite global por IP; com `x-internal-key` e `x-client-ip`, contam por visitante, como o resto. Os dois saem de `IChunksRepository.all()` (no Qdrant, `scroll` com os vetores) e são calculados **uma vez por coleção**: a reindexação troca a coleção e a próxima leitura recalcula. O grafo é refeito dos trechos com o mesmo `buildGraph` da indexação (determinístico, então é o mesmo gravado no AGE), sem consulta nova no AGE. A projeção é PCA à mão (`services/projection.ts`, iteração de potência com partida fixa e sinal normalizado): mesma coleção, mesmas coordenadas, sem dependência; com dezenas de pontos, UMAP precisaria de semente e não ganharia nada.
 
 ## Corpus
 

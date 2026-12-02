@@ -16,6 +16,8 @@ import { loadCorpusSource } from "@/infra/corpus/source.js";
 import { getQdrant } from "@/infra/vector/qdrant.js";
 import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
 import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
+import { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
+import { InsightsService } from "@/modules/insights/services/insights.service.js";
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { ChunksRepository } from "@/modules/questions/repositories/chunks.repository.js";
@@ -117,6 +119,12 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		incidentSummariesController: asClass(
 			IncidentSummariesController,
 		).singleton(),
+	});
+
+	// Tela "Como a Lina busca" (só leitura): usa o service real, não o decorator de cache
+	container.register({
+		insightsService: asClass(InsightsService).singleton(),
+		insightsController: asClass(InsightsController).singleton(),
 	});
 
 	return container;

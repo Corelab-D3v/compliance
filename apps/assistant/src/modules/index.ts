@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { incidentSummariesRoutes } from "./incidents/routes/index.js";
+import { insightsRoutes } from "./insights/routes/index.js";
 import { corpusRoutes } from "./questions/routes/corpus.js";
 import { questionsRoutes } from "./questions/routes/index.js";
 import { speechRoutes } from "./speech/routes/index.js";
@@ -10,4 +11,5 @@ export async function appModules(fastify: FastifyInstance) {
 	await fastify.register(corpusRoutes);
 	await fastify.register(incidentSummariesRoutes);
 	await fastify.register(speechRoutes);
+	await fastify.register(insightsRoutes);
 }

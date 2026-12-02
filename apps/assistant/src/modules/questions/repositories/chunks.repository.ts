@@ -81,6 +81,32 @@ export class ChunksRepository implements IChunksRepository {
 		}));
 	}
 
+	async all() {
+		const collection = this.active;
+		if (!collection) return [];
+		const points: { chunk: Chunk; vector: number[] }[] = [];
+		// scroll pagina: segue o next_page_offset até o fim
+		let offset: string | number | undefined;
+		do {
+			const page = await this.qdrant.scroll(collection, {
+				limit: 256,
+				with_payload: true,
+				with_vector: true,
+				...(offset !== undefined && { offset }),
+			});
+			for (const p of page.points)
+				points.push({
+					chunk: p.payload as unknown as Chunk,
+					vector: p.vector as number[],
+				});
+			offset = (page.next_page_offset ?? undefined) as
+				| string
+				| number
+				| undefined;
+		} while (offset !== undefined);
+		return points.toSorted((a, b) => a.chunk.id.localeCompare(b.chunk.id));
+	}
+
 	async ping() {
 		try {
 			await this.qdrant.getCollections();

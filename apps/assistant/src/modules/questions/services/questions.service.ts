@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
+import type {
+	ActiveModels,
+	IModelSettings,
+} from "@/infra/ai/model-settings.js";
 import {
 	AIBusyError,
 	type ChatModel,
@@ -92,6 +96,8 @@ export class QuestionsService implements IQuestionsService {
 	private log: FastifyBaseLogger;
 	/** null: GRAPH_RAG=off, só a busca vetorial. */
 	private graph: IGraphRepository | null;
+	/** Configuração do painel (tempo de execução). Sem ela (eval, testes): `chat`, `ensemble` e o grafo do construtor. */
+	private settings: IModelSettings | null;
 	/** Documentos do grafo em uso (para achar os nomes citados na pergunta); vazio = grafo fora. */
 	private graphDocuments: string[] = [];
 	private ingested = false;
@@ -106,6 +112,7 @@ export class QuestionsService implements IQuestionsService {
 		ensemble = null,
 		chunksRepository,
 		graphRepository = null,
+		modelSettings = null,
 		topK,
 		collectionBase,
 		logger,
@@ -115,6 +122,7 @@ export class QuestionsService implements IQuestionsService {
 		ensemble?: ChatModel[] | null;
 		chunksRepository: IChunksRepository;
 		graphRepository?: IGraphRepository | null;
+		modelSettings?: IModelSettings | null;
 		topK: number;
 		collectionBase: string;
 		logger: FastifyBaseLogger;
@@ -124,16 +132,26 @@ export class QuestionsService implements IQuestionsService {
 		this.ensemble = ensemble;
 		this.repo = chunksRepository;
 		this.graph = graphRepository;
+		this.settings = modelSettings;
 		this.topK = topK;
 		this.base = collectionBase;
 		this.log = logger;
 	}
 
+	/** Modelos que um pedido que começa agora usaria. */
+	activeModels(): ActiveModels {
+		return (
+			this.settings?.current() ?? {
+				chat: this.chat,
+				ensemble: this.ensemble,
+				graphRag: true,
+			}
+		);
+	}
+
 	/** No ensemble, o nome dos membros: muda a chave do cache e aparece no registro. */
 	get model() {
-		if (this.ensemble && this.chat)
-			return `ensemble:${this.ensemble.map((m) => m.model).join("+")}`;
-		return this.chat?.model ?? null;
+		return modeName(this.activeModels());
 	}
 
 	isIngested() {
@@ -221,16 +239,29 @@ export class QuestionsService implements IQuestionsService {
 	}
 
 	/** Busca híbrida (`hybridRetrieve`): o que vai ao modelo. */
-	private async retrieve(question: string, vector: number[], date: number) {
-		return (await this.traceRetrieval(question, vector, date)).fused;
+	private async retrieve(
+		question: string,
+		vector: number[],
+		date: number,
+		graphRag: boolean,
+	) {
+		return (await this.traceRetrieval(question, vector, date, graphRag)).fused;
 	}
 
-	/** Cada etapa da busca, com o estado em uso (grafo, documentos, top-k): `POST /retrieval/trace`. */
-	traceRetrieval(question: string, vector: number[], date: number) {
+	/**
+	 * Cada etapa da busca, com o estado em uso (grafo ligado pelo painel, documentos, top-k):
+	 * `POST /retrieval/trace`. `graphRag` padrão: a configuração ativa agora.
+	 */
+	traceRetrieval(
+		question: string,
+		vector: number[],
+		date: number,
+		graphRag = this.activeModels().graphRag,
+	) {
 		return hybridRetrieve(
 			{
 				repo: this.repo,
-				graph: this.graph,
+				graph: graphRag ? this.graph : null,
 				documents: this.graphDocuments,
 				topK: this.topK,
 				log: this.log,
@@ -246,9 +277,22 @@ export class QuestionsService implements IQuestionsService {
 	 * nunca texto do modelo. Sem ele, o resultado é o mesmo.
 	 */
 	async ask(
-		{ question, referenceDate = todayInSaoPaulo(), history = [] }: AskInput,
+		{
+			question,
+			referenceDate = todayInSaoPaulo(),
+			history = [],
+			models = this.activeModels(),
+		}: AskInput,
 		onStep?: OnStep,
 	): Promise<AskResult> {
+		const chat = models.chat;
+		const graphRag = models.graphRag && this.graph !== null;
+		// Configuração que respondeu: vai no log, na gravação e na resposta
+		const config = {
+			ensemble: Boolean(models.ensemble && chat),
+			graphRag,
+			model: modeName(models),
+		};
 		// Quem ouve (a conexão SSE) não pode mudar a resposta: erro no callback é ignorado
 		const emit = (step: StepEvent) => {
 			try {
@@ -263,15 +307,21 @@ export class QuestionsService implements IQuestionsService {
 			reason,
 			referenceDate,
 			standaloneQuestion,
+			config,
 		});
 
-		if (!this.embedder || !this.chat) return abstain("ai_disabled");
+		if (!this.embedder || !chat) return abstain("ai_disabled");
 
 		// Continuação: o histórico só serve para completar a pergunta; o prompt de resposta nunca o vê
 		if (history.length > 0)
-			standaloneQuestion = await rewriteQuestion(this.chat, question, history, {
-				logger: this.log,
-			});
+			standaloneQuestion = await rewriteQuestion(
+				this.chat ?? chat,
+				question,
+				history,
+				{
+					logger: this.log,
+				},
+			);
 		if (standaloneQuestion)
 			emit({
 				event: "rewrite",
@@ -284,6 +334,7 @@ export class QuestionsService implements IQuestionsService {
 			...(consensus && { consensus }),
 			referenceDate,
 			standaloneQuestion,
+			config,
 		});
 		const busy = () => {
 			this.log.warn("assistant: AI quota exhausted");
@@ -295,7 +346,12 @@ export class QuestionsService implements IQuestionsService {
 		let outcomes: MemberOutcome[] | null = null;
 		try {
 			const [vector] = await this.embedder.embed([asked], "query");
-			hits = await this.retrieve(asked, vector, isoToInt(referenceDate));
+			hits = await this.retrieve(
+				asked,
+				vector,
+				isoToInt(referenceDate),
+				graphRag,
+			);
 			if (hits.length === 0) return abstain("no_retrieval");
 			emit({
 				event: "retrieval",
@@ -309,8 +365,8 @@ export class QuestionsService implements IQuestionsService {
 				},
 			});
 			const message = renderUserMessage(asked, referenceDate, hits, question);
-			if (this.ensemble) {
-				const members = this.ensemble;
+			if (config.ensemble && models.ensemble) {
+				const members = models.ensemble;
 				// Mesmos trechos para todos; allSettled: membro que falha só não vota
 				const settled = await Promise.allSettled(
 					members.map((m) => m.completeJson(SYSTEM_PROMPT, message)),
@@ -321,7 +377,7 @@ export class QuestionsService implements IQuestionsService {
 						? checkReply(s.value, hits)
 						: { failed: s.reason }),
 				}));
-			} else reply = await this.chat.completeJson(SYSTEM_PROMPT, message);
+			} else reply = await chat.completeJson(SYSTEM_PROMPT, message);
 		} catch (error) {
 			// Cota esgotada não é dúvida sem regra: o controller avisa "tente de novo" e não abre encaminhamento
 			if (error instanceof AIBusyError) return busy();
@@ -350,3 +406,9 @@ export class QuestionsService implements IQuestionsService {
 			: done(result.checked);
 	}
 }
+
+/** Nome do modo: o modelo único ou `ensemble:<membros>`. Separa o cache e aparece no registro. */
+export const modeName = (m: ActiveModels) =>
+	m.ensemble && m.chat
+		? `ensemble:${m.ensemble.map((c) => c.model).join("+")}`
+		: (m.chat?.model ?? null);

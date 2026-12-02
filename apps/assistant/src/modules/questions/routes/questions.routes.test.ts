@@ -9,6 +9,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { container } from "@/core/di/container.js";
+import { ModelSettings } from "@/infra/ai/model-settings.js";
 import { AIBusyError } from "@/infra/ai/nvidia.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
@@ -27,6 +28,7 @@ import {
 	QuestionsService,
 } from "@/modules/questions/services/questions.service.js";
 import { REWRITE_PROMPT } from "@/modules/questions/services/rewrite.js";
+import { SettingsController } from "@/modules/settings/controllers/settings.controller.js";
 import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import { appModules } from "../../index.js";
@@ -91,6 +93,12 @@ describe("POST /question", () => {
 		};
 	});
 
+	const SETTINGS = {
+		ensemble: false,
+		graphRag: true,
+		model: "nvidia:fake-chat",
+		members: [],
+	};
 	beforeAll(async () => {
 		const corpus = await loadCorpus(path.resolve("corpus"));
 		const chunksRepository = new MemoryChunksRepository();
@@ -134,6 +142,18 @@ describe("POST /question", () => {
 						embedder: fakeEmbedder,
 						logger: silentLog,
 					}),
+				}),
+			),
+			settingsController: asValue(
+				new SettingsController({
+					modelSettings: new ModelSettings({
+						options: [],
+						defaults: SETTINGS,
+						chatFor: () => chat,
+						logger: silentLog,
+					}),
+					modelOptions: [],
+					settingsDefaults: SETTINGS,
 				}),
 			),
 			incidentSummariesController: asValue(

@@ -43,18 +43,31 @@ export function buildEnsemble(o: {
 	const members: ChatModel[] = [];
 	const skipped: string[] = [];
 	for (const m of parseMembers(o.spec)) {
-		const common = {
-			model: m.model,
-			temperature: m.temperature,
-			timeoutS: o.timeoutS,
-		};
-		if (m.provider === "nvidia" && o.nvidia)
-			members.push(nvidiaChat({ ...o.nvidia, ...common }));
-		else if (m.provider === "gemini" && o.geminiApiKey)
-			members.push(geminiChat({ ...common, apiKey: o.geminiApiKey }));
+		const chat = chatFor(m, o);
+		if (chat) members.push(chat);
 		else skipped.push(`${m.provider}:${m.model}`);
 	}
 	return { members: members.length >= 2 ? members : null, skipped };
+}
+
+type Keys = {
+	timeoutS: number;
+	nvidia: { apiKey: string; baseUrl: string } | null;
+	geminiApiKey?: string;
+};
+
+/** Um ChatModel para a spec; null quando o provedor não tem chave. */
+export function chatFor(m: MemberSpec, o: Keys): ChatModel | null {
+	const common = {
+		model: m.model,
+		temperature: m.temperature,
+		timeoutS: o.timeoutS,
+	};
+	if (m.provider === "nvidia" && o.nvidia)
+		return nvidiaChat({ ...o.nvidia, ...common });
+	if (m.provider === "gemini" && o.geminiApiKey)
+		return geminiChat({ ...common, apiKey: o.geminiApiKey });
+	return null;
 }
 
 /** Montagem a partir do ambiente: a mesma no container e no `npm run eval`. */
@@ -78,3 +91,58 @@ export const ensembleFromEnv = (
 		nvidia,
 		geminiApiKey: env.GEMINI_API_KEY,
 	});
+
+/** Id canônico de uma spec (o mesmo formato de ENSEMBLE_MEMBERS): `gemini:gemini-2.5-flash@0`. */
+export const specId = (m: MemberSpec) =>
+	`${m.provider}:${m.model}${m.temperature === undefined ? "" : `@${m.temperature}`}`;
+
+const NAMES: Record<string, string> = {
+	"nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra (NVIDIA)",
+	"gemini-2.5-flash": "Gemini 2.5 Flash (Google)",
+	"gemini-2.5-flash-lite": "Gemini 2.5 Flash-Lite (Google)",
+};
+
+const labelOf = (m: MemberSpec) =>
+	`${NAMES[m.model] ?? m.model}${m.temperature ? `, temperatura ${String(m.temperature).replace(".", ",")}` : ""}`;
+
+export type ModelOption = { id: string; label: string; available: boolean };
+
+/**
+ * Allowlist do que o admin pode escolher no painel (modelo único e membros do ensemble).
+ * Só daqui: a API valida contra esta lista e o assistente confere de novo o que lê.
+ * Inclui os modelos das envs (o padrão sempre está na lista); `available` = provedor com chave.
+ */
+export function modelOptions(
+	env: Pick<
+		Env,
+		| "AI_CHAT_MODEL"
+		| "AI_GEMINI_MODEL"
+		| "ENSEMBLE_MEMBERS"
+		| "NVIDIA_API_KEY"
+		| "GEMINI_API_KEY"
+	>,
+): ModelOption[] {
+	const specs = parseMembers(
+		[
+			`nvidia:${env.AI_CHAT_MODEL}`,
+			`nvidia:${env.AI_CHAT_MODEL}@0.7`,
+			`gemini:${env.AI_GEMINI_MODEL}@0`,
+			"gemini:gemini-2.5-flash@0",
+			"gemini:gemini-2.5-flash-lite@0",
+			env.ENSEMBLE_MEMBERS ?? "",
+		].join(","),
+	);
+	const seen = new Map<string, ModelOption>();
+	for (const m of specs) {
+		const id = specId(m);
+		if (!seen.has(id))
+			seen.set(id, {
+				id,
+				label: labelOf(m),
+				available: Boolean(
+					m.provider === "nvidia" ? env.NVIDIA_API_KEY : env.GEMINI_API_KEY,
+				),
+			});
+	}
+	return [...seen.values()];
+}

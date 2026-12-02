@@ -150,7 +150,8 @@ const mount = async (
 		const res = await service.ask({ question, referenceDate }, (s) => {
 			if (s.event === "retrieval") hits = s.data.hits;
 		});
-		return { res, hits };
+		// O `config` diz se o grafo estava ligado: difere entre os modos de propósito
+		return { res: { ...res, config: undefined }, hits };
 	};
 };
 

@@ -47,6 +47,14 @@ export const AnswerSchema = z.object({
 });
 
 export const AskResponseSchema = AnswerSchema.extend({
+	/** Configuração que respondeu (painel do admin ou envs). Opcional para o front. */
+	config: z
+		.object({
+			ensemble: z.boolean(),
+			graphRag: z.boolean(),
+			model: z.string().nullable(),
+		})
+		.optional(),
 	/** O recebido ou um novo: o front manda de volta na próxima pergunta. */
 	conversationId: z.uuid(),
 	/** Id com que a resposta é gravada na API (GET /interaction/:id): o web lê em voz alta por ele. */

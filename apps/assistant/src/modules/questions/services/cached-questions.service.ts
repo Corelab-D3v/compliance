@@ -6,6 +6,7 @@ import type {
 } from "@/modules/questions/interfaces/questions.service.interface.js";
 import type { OnStep, StepEvent } from "@/modules/questions/schemas/index.js";
 import { PROMPT_VERSION } from "./prompt.js";
+import { modeName } from "./questions.service.js";
 
 const MAX_ENTRIES = 500;
 const TTL_MS = 6 * 60 * 60 * 1000;
@@ -48,13 +49,17 @@ export const normalizeQuestion = (question: string) =>
 		.replace(/\s+/g, " ")
 		.replace(/[\s?!.…]+$/u, "");
 
-/** Reindexação (outra coleção), troca de prompt ou de modelo mudam a chave: o cache antigo some sozinho. */
+/**
+ * Reindexação (outra coleção), troca de prompt, de modelo/ensemble ou do grafo mudam a chave:
+ * o cache antigo some sozinho e um modo nunca serve a resposta de outro.
+ */
 export const cacheKey = (k: {
 	question: string;
 	referenceDate: string;
 	collection: string;
 	promptVersion: string;
 	model: string | null;
+	graphRag: boolean;
 }) =>
 	JSON.stringify([
 		normalizeQuestion(k.question),
@@ -62,6 +67,7 @@ export const cacheKey = (k: {
 		k.collection,
 		k.promptVersion,
 		k.model,
+		k.graphRag,
 	]);
 
 type Entry = { result: AskResult; retrieval?: StepEvent };
@@ -90,6 +96,10 @@ export class CachedQuestionsService implements IQuestionsService {
 		return this.inner.collection;
 	}
 
+	activeModels() {
+		return this.inner.activeModels();
+	}
+
 	isIngested() {
 		return this.inner.isIngested();
 	}
@@ -110,12 +120,15 @@ export class CachedQuestionsService implements IQuestionsService {
 
 		// A data padrão é decidida aqui e repassada: chave e resposta usam a mesma
 		const referenceDate = input.referenceDate ?? todayInSaoPaulo();
+		// Retrato dos modelos: a chave e a resposta usam o mesmo, mesmo se o painel trocar no meio
+		const models = input.models ?? this.inner.activeModels();
 		const key = cacheKey({
 			question: input.question,
 			referenceDate,
 			collection,
 			promptVersion: PROMPT_VERSION,
-			model: this.inner.model,
+			model: modeName(models),
+			graphRag: models.graphRag,
 		});
 
 		const hit = this.cache.get(key);
@@ -129,10 +142,13 @@ export class CachedQuestionsService implements IQuestionsService {
 		}
 
 		let retrieval: StepEvent | undefined;
-		const result = await this.inner.ask({ ...input, referenceDate }, (step) => {
-			if (step.event === "retrieval") retrieval = step;
-			onStep?.(step);
-		});
+		const result = await this.inner.ask(
+			{ ...input, referenceDate, models },
+			(step) => {
+				if (step.event === "retrieval") retrieval = step;
+				onStep?.(step);
+			},
+		);
 		if (CACHEABLE.has(result.reason) && result.standaloneQuestion === null)
 			this.cache.set(key, { result, retrieval });
 		return result;

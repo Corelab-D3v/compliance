@@ -9,6 +9,7 @@ import {
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { setupContainer } from "./core/di/container.js";
+import type { ModelSettings } from "./infra/ai/model-settings.js";
 import { ingestLoop } from "./infra/corpus/ingest-loop.js";
 import type { CorpusSnapshot } from "./infra/corpus/source.js";
 import { clientIp } from "./infra/http/client-ip.js";
@@ -45,6 +46,13 @@ async function bootstrap() {
 
 	await fastify.ready();
 	await fastify.listen({ port: env.PORT, host: "0.0.0.0" });
+
+	// Configuração do painel: lida depois do listen (a API pode chamar GET /models de volta),
+	// quando a API avisa (POST /settings/refresh) e a cada 60 s, caso o aviso se perca
+	const settings = container.resolve<ModelSettings>("modelSettings");
+	void settings.refresh();
+	// unref: não segura o processo no shutdown (depois do listen não dá para pôr hook de onClose)
+	setInterval(() => void settings.refresh(), 60_000).unref();
 
 	// Ingestão depois do listen e sem derrubar o processo: se a NVIDIA ou o Qdrant falharem,
 	// o serviço continua de pé, as perguntas vão para um humano e tenta de novo.

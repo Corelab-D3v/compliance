@@ -39,19 +39,18 @@ const examples: {
 export function TryExamples({
   onPick,
   disabled,
+  single,
 }: {
   onPick: (question: string) => void;
   disabled?: boolean;
+  single?: boolean;
 }) {
   return (
     <section aria-labelledby="try-examples-title">
-      <h2
-        id="try-examples-title"
-        className="font-medium text-[13px] text-ink-soft"
-      >
-        Teste uma pegadinha
+      <h2 id="try-examples-title" className="eyebrow text-ink-faint">
+        Tente me pegar
       </h2>
-      <ul className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+      <ul className={`mt-2.5 grid gap-2.5 ${single ? "" : "sm:grid-cols-2"}`}>
         {examples.map((example) => (
           <li key={example.id}>
             <button

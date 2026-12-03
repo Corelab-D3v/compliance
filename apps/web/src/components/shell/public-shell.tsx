@@ -1,0 +1,93 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { type ReactNode, Suspense } from "react";
+import { Wordmark } from "@/components/ui/brand";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
+import { cn } from "@/lib/cn";
+
+const LINKS: {
+  href: string;
+  label: string;
+  icon: IconName;
+  match: string[];
+}[] = [
+  { href: "/chat", label: "Perguntar", icon: "chat", match: ["/chat"] },
+  {
+    href: "/documentos",
+    label: "Documentos",
+    icon: "docs",
+    match: ["/documentos"],
+  },
+  {
+    href: "/avaliacoes",
+    label: "Transparência",
+    icon: "trend",
+    match: ["/avaliacoes", "/conformidade"],
+  },
+];
+
+function Links({ pathname }: { pathname: string }) {
+  return (
+    <>
+      {LINKS.map((l) => {
+        const on = l.match.some((m) => pathname.startsWith(m));
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] transition-colors",
+              on
+                ? "bg-teal-soft font-medium text-teal"
+                : "text-ink-soft hover:bg-surface-3 hover:text-ink",
+            )}
+          >
+            <Icon name={l.icon} size={16} className="sm:hidden" />
+            <span className="max-sm:sr-only">{l.label}</span>
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+function ActiveLinks() {
+  return <Links pathname={usePathname()} />;
+}
+
+export function PublicShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="public-header sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
+        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-8 lg:h-[60px]">
+          <Link
+            href="/"
+            aria-label="Lina, início"
+            className="rounded-[6px] outline-offset-4"
+          >
+            <Wordmark />
+          </Link>
+          <nav aria-label="Principal" className="flex items-center gap-1">
+            <Suspense fallback={<Links pathname="" />}>
+              <ActiveLinks />
+            </Suspense>
+            <Link
+              href="/equipe"
+              className="ml-1 inline-flex h-9 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2"
+            >
+              <Icon name="users" size={16} />
+              <span className="max-sm:sr-only">Área da equipe</span>
+            </Link>
+          </nav>
+        </div>
+      </header>
+      <main className="min-w-0 flex-1">
+        <LinaChatProvider>{children}</LinaChatProvider>
+      </main>
+    </div>
+  );
+}

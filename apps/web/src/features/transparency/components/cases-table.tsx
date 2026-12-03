@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { Pill, type PillTone } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { docKind } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
@@ -16,10 +15,10 @@ const ACTION_LABEL: Record<string, string> = {
   manter_fontes: "manter as regras",
 };
 
-const CAT_TONE: Record<string, PillTone> = {
-  respondível: "green",
-  abstenção: "orange",
-  manipulação: "purple",
+const CAT: Record<string, { label: string; dot: string }> = {
+  respondível: { label: "Com regra", dot: "bg-success" },
+  abstenção: { label: "Sem regra", dot: "bg-orange" },
+  manipulação: { label: "Manipulação", dot: "bg-danger" },
 };
 const FILTERS = [
   "todas",
@@ -82,7 +81,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className="h-9 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink transition-colors hover:border-border-strong aria-pressed:border-teal-strong aria-pressed:bg-teal-strong aria-pressed:text-on-accent"
+              className="h-8 rounded-full border border-border bg-surface px-3 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-accent"
             >
               {FILTER_LABEL[f]}{" "}
               <span className="ml-0.5 opacity-60">{count}</span>
@@ -91,34 +90,38 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
         })}
       </fieldset>
 
-      <ol className="card mt-4 divide-y divide-border overflow-hidden">
+      <ol className="mt-4 divide-y divide-border border-border border-y">
         {visible.map((r) => {
           const isOpen = open === r.id;
-          const tone = CAT_TONE[r.category.normalize("NFC")] ?? "gray";
+          const cat = CAT[r.category.normalize("NFC")];
           return (
             <li key={r.id} id={`caso-${r.id}`} className="scroll-mt-24">
               <button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : r.id)}
                 aria-expanded={isOpen}
-                className="grid w-full grid-cols-[44px_1fr_auto] items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2/60 sm:grid-cols-[52px_1fr_130px_110px_20px]"
+                className="grid w-full grid-cols-[44px_1fr_auto] items-center gap-3 px-2 py-3.5 text-left transition-colors hover:bg-surface-2/60 sm:grid-cols-[52px_1fr_120px_90px_20px]"
               >
-                <span className="font-medium text-[12.5px] text-ink-soft tabular-nums">
+                <span className="text-[12.5px] text-ink-faint tabular-nums">
                   {r.id}
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[14px]">
+                  <span className="block truncate text-[14.5px] text-ink">
                     {r.question}
                   </span>
-                  <span className="mt-0.5 block text-[12px] text-ink-soft">
+                  <span className="mt-0.5 block text-[12px] text-ink-faint">
                     regras de {dmy(r.referenceDate)}
                     {r.holdout ? " · guardada" : ""}
                   </span>
                 </span>
-                <span className="hidden sm:block">
-                  <Pill tone={tone} className="h-6 text-[11.5px] capitalize">
-                    {r.category}
-                  </Pill>
+                <span className="hidden items-center gap-1.5 text-[13px] text-ink-soft sm:flex">
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      cat?.dot ?? "bg-ink-faint",
+                    )}
+                  />
+                  {cat?.label ?? r.category}
                 </span>
                 <span
                   className={cn(
@@ -145,9 +148,9 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
                 )}
               >
                 <div className="min-h-0 overflow-hidden">
-                  <div className="grid gap-5 bg-surface-2/60 px-5 py-4 sm:grid-cols-[1fr_230px] sm:pl-[72px]">
+                  <div className="grid gap-6 px-2 pt-1 pb-5 sm:grid-cols-[1fr_220px] sm:pl-[64px]">
                     <div>
-                      <p className="text-[12px] text-ink-soft">
+                      <p className="text-[12.5px] text-ink-faint">
                         A Lina decidiu {ACTION_LABEL[r.action] ?? r.action}; o
                         esperado era{" "}
                         {r.expected
@@ -155,7 +158,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
                           .join(" ou ")}
                         .
                       </p>
-                      <p className="mt-1.5 text-[14px] leading-relaxed">
+                      <p className="mt-1.5 text-[15px] text-ink leading-[1.7]">
                         {r.answer}
                       </p>
                       {r.sources.length > 0 ? (
@@ -163,21 +166,19 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
                           {r.sources.map((s) => (
                             <li
                               key={`${s.document}${s.item}`}
-                              className="inline-flex h-7 items-center gap-1.5 rounded-[8px] border border-border bg-surface px-2.5 text-[12px]"
+                              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
                             >
-                              <Icon
-                                name="docs"
-                                size={13}
-                                className="text-file-md"
-                              />
-                              {docKind(s.document).label} v{s.version} · §
-                              {s.item}
+                              <Icon name="docs" size={13} />
+                              {docKind(s.document).label}
+                              <span className="opacity-70">
+                                v{s.version} · item {s.item}
+                              </span>
                             </li>
                           ))}
                         </ul>
                       ) : null}
                     </div>
-                    <div className="space-y-1.5 text-[12.5px]">
+                    <div className="space-y-2 text-[13px]">
                       {(
                         [
                           ["Achou o trecho certo", r.retrieval],
@@ -205,7 +206,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
                       ))}
                       <Link
                         href={`/chat?q=${encodeURIComponent(r.question)}&data=${r.referenceDate}`}
-                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-orange px-4 text-[13px] text-on-accent transition-transform active:scale-[0.97]"
+                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,transform] hover:bg-teal-strong active:scale-[0.97]"
                       >
                         Refazer no chat <Icon name="arrowRight" size={14} />
                       </Link>

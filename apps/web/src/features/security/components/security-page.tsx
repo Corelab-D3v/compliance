@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { PageHeader } from "@/components/ui/page-header";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { getStats } from "@/features/handoffs/services/handoffs.service";
 import { cn } from "@/lib/cn";
@@ -60,7 +59,10 @@ function Detail({ incident }: { incident: Incident }) {
     },
   ];
   return (
-    <article key={incident.id} className="card animate-fade overflow-hidden">
+    <article
+      key={incident.id}
+      className="animate-fade overflow-hidden rounded-[14px] border border-border bg-surface"
+    >
       <header className="border-border border-b p-5 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-faint">
           <span className="font-mono text-ink-soft">{incident.ip}</span>
@@ -78,7 +80,7 @@ function Detail({ incident }: { incident: Incident }) {
             {SITUACAO[incident.status].label}
           </Pill>
         </div>
-        <h2 className="serif mt-2 text-[24px] text-ink leading-tight">
+        <h2 className="mt-2 font-semibold text-[22px] text-ink leading-tight">
           {rule.label}
         </h2>
         <p className="mt-1 text-[13px] text-ink-soft">
@@ -207,65 +209,180 @@ export async function SecurityPage({
     b.createdAt.localeCompare(a.createdAt),
   )[0];
 
+  const DAYS = 14;
+  const dayMs = 86_400_000;
+  const startDay = Math.floor(now / dayMs) - (DAYS - 1);
+  const daily = Array.from({ length: DAYS }, () => 0);
+  for (const x of all) {
+    if (rule && x.rule !== rule) continue;
+    const i = Math.floor(Date.parse(x.createdAt) / dayMs) - startDay;
+    if (i >= 0 && i < DAYS) daily[i] += x.eventCount;
+  }
+  const peak = Math.max(1, ...daily);
+  const W = 600;
+  const H = 120;
+  const pts = daily.map((v, i) => [
+    (i / (DAYS - 1)) * W,
+    H - 6 - (v / peak) * (H - 16),
+  ]);
+  const line = pts
+    .map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join(" ");
+  const area = `${line} L${W} ${H} L0 ${H} Z`;
+  const dayLabel = (i: number) =>
+    new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      timeZone: "America/Sao_Paulo",
+    }).format(new Date((startDay + i) * dayMs + dayMs / 2));
+  const totalEvents = daily.reduce((a, b) => a + b, 0);
+
+  const metrics = [
+    {
+      key: undefined,
+      label: "Todos",
+      n: all.length,
+      icon: "shield" as IconName,
+    },
+    ...(Object.keys(RULES) as IncidentRule[]).map((r) => ({
+      key: r,
+      label: RULES[r].label,
+      n: all.filter((x) => x.rule === r).length,
+      icon: RULE_ICON[r],
+    })),
+  ];
+
   return (
     <div className="mx-auto w-full max-w-[1480px] px-4 pt-6 pb-14 sm:px-7 lg:pt-7">
-      <PageHeader
-        title="Segurança"
-        eyebrow={
-          incidents
-            ? `${open.length} incidentes abertos${last ? ` · o último ${ago(last.createdAt, now)}` : ""}`
-            : undefined
-        }
-      >
-        Quando alguém varre a API, testa chaves internas ou tenta manipular a
-        Lina, vira um incidente com o que aconteceu, onde olhar e o que fazer
-        agora.
-      </PageHeader>
-
-      <section
-        aria-label="Regras de detecção"
-        className="card mt-6 grid grid-cols-2 divide-border overflow-hidden sm:grid-cols-3 xl:grid-cols-6 xl:divide-x"
-      >
-        <div className="border-border border-b p-4 xl:border-b-0">
-          <p className="text-[12.5px] text-ink-soft">Manipulações recusadas</p>
-          <p className="serif mt-1.5 text-[30px] text-ink leading-none tabular-nums">
-            {stats?.byAction.manter_fontes ?? "—"}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[13px] text-ink-faint">
+            {incidents
+              ? `${open.length} incidentes abertos${last ? ` · o último ${ago(last.createdAt, now)}` : ""}`
+              : "Segurança"}
           </p>
-          <p className="mt-1.5 text-[11.5px] text-ink-faint">
-            a Lina manteve as regras
+          <h1 className="display mt-1.5 text-[clamp(26px,2.6vw,34px)] text-ink leading-[1.1]">
+            Segurança
+          </h1>
+          <p className="mt-2 max-w-[70ch] text-[14px] text-ink-soft">
+            Quando alguém varre a API, testa chaves internas ou tenta manipular
+            a Lina, vira um incidente com o que aconteceu, onde olhar e o que
+            fazer agora.
           </p>
         </div>
-        {(Object.keys(RULES) as IncidentRule[]).map((r) => {
-          const n = open.filter((x) => x.rule === r).length;
-          const on = rule === r;
-          return (
-            <Link
-              key={r}
-              href={href({ status, rule: on ? undefined : r })}
-              scroll={false}
-              aria-pressed={on}
-              className={cn(
-                "group border-border border-b p-4 transition-colors xl:border-b-0",
-                on ? "bg-teal-soft/60" : "hover:bg-surface-2",
-              )}
+      </header>
+
+      <section
+        aria-label="Visão geral"
+        className="mt-6 grid overflow-hidden rounded-[14px] border border-border bg-surface lg:grid-cols-[220px_minmax(0,1fr)]"
+      >
+        <div className="flex flex-col justify-between gap-5 border-border bg-teal-soft/40 p-5 max-lg:border-b lg:border-r">
+          <div>
+            <span className="grid size-11 place-items-center rounded-[12px] bg-surface text-teal shadow-sm">
+              <Icon name="shield" size={22} />
+            </span>
+            <p className="mt-3 font-medium text-[15px] text-ink">
+              Proteção ativa
+            </p>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">
+              5 regras olhando cada IP, minuto a minuto
+            </p>
+          </div>
+          <dl className="space-y-2 text-[13px]">
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-soft">Manipulações recusadas</dt>
+              <dd className="font-medium text-ink tabular-nums">
+                {stats?.byAction.manter_fontes ?? "—"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-soft">Abertos agora</dt>
+              <dd
+                className={cn(
+                  "font-medium tabular-nums",
+                  open.length ? "text-orange-strong" : "text-ink",
+                )}
+              >
+                {open.length}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="min-w-0">
+          <nav
+            aria-label="Regras"
+            className="flex overflow-x-auto border-border border-b [scrollbar-width:none]"
+          >
+            {metrics.map((m) => {
+              const on = rule === m.key;
+              return (
+                <Link
+                  key={m.label}
+                  href={href({ status, rule: m.key })}
+                  scroll={false}
+                  aria-current={on ? "true" : undefined}
+                  className={cn(
+                    "relative min-w-[118px] flex-1 border-border px-4 py-3.5 transition-colors not-last:border-r",
+                    on ? "bg-surface" : "bg-surface-2/50 hover:bg-surface",
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-ink-soft">
+                    <Icon name={m.icon} size={13} />
+                    {m.label}
+                  </span>
+                  <span className="mt-1 block font-semibold text-[22px] text-ink tabular-nums">
+                    {m.n}
+                  </span>
+                  {on ? (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-ink" />
+                  ) : null}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="p-5">
+            <div className="flex items-baseline justify-between gap-3 text-[12.5px] text-ink-faint">
+              <span>
+                Eventos por dia{rule ? ` · ${RULES[rule].label}` : ""}
+              </span>
+              <span className="tabular-nums">{totalEvents} em 14 dias</span>
+            </div>
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={`Eventos por dia nos últimos 14 dias: ${totalEvents} no total`}
+              className="mt-3 h-[120px] w-full overflow-visible"
             >
-              <p className="flex items-center gap-1.5 text-[12.5px] text-ink-soft">
-                <Icon
-                  name={RULE_ICON[r]}
-                  size={14}
-                  className={n ? "text-orange" : "text-ink-faint"}
+              {[0.25, 0.5, 0.75].map((f) => (
+                <line
+                  key={f}
+                  x1="0"
+                  x2={W}
+                  y1={H * f}
+                  y2={H * f}
+                  stroke="var(--border)"
+                  strokeDasharray="3 4"
+                  vectorEffect="non-scaling-stroke"
                 />
-                {RULES[r].label}
-              </p>
-              <p className="serif mt-1.5 text-[30px] text-ink leading-none tabular-nums">
-                {n}
-              </p>
-              <p className="mt-1.5 line-clamp-2 text-[11.5px] text-ink-faint leading-snug">
-                {RULES[r].threshold}
-              </p>
-            </Link>
-          );
-        })}
+              ))}
+              <path d={area} fill="var(--teal-soft)" />
+              <path
+                d={line}
+                fill="none"
+                stroke="var(--teal)"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            <div className="mt-1.5 flex justify-between text-[11.5px] text-ink-faint tabular-nums">
+              <span>{dayLabel(0)}</span>
+              <span>{dayLabel(Math.floor(DAYS / 2))}</span>
+              <span>hoje</span>
+            </div>
+          </div>
+        </div>
       </section>
 
       {incidents === null ? (
@@ -274,65 +391,48 @@ export async function SecurityPage({
           segundos.
         </p>
       ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="mt-5 grid gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
           <section
-            aria-label="Incidentes"
-            className="card flex max-h-[460px] flex-col self-start overflow-hidden lg:sticky lg:top-[76px] lg:max-h-[calc(100dvh/var(--zoom,1)-92px)]"
+            aria-labelledby="alertas"
+            className="flex max-h-[460px] flex-col self-start overflow-hidden rounded-[14px] border border-border bg-surface lg:sticky lg:top-[76px] lg:max-h-[calc(100dvh/var(--zoom,1)-92px)]"
           >
-            <nav
-              aria-label="Situação"
-              className="flex gap-1 border-border border-b p-2"
-            >
-              {(Object.keys(SITUACAO) as IncidentStatus[]).map((s) => {
-                const on = s === status;
-                const n = all.filter(
-                  (x) => x.status === s && (!rule || x.rule === rule),
-                ).length;
-                return (
-                  <Link
-                    key={s}
-                    href={href({ status: s, rule })}
-                    scroll={false}
-                    aria-current={on ? "page" : undefined}
-                    className={cn(
-                      "flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] transition-colors duration-150",
-                      on
-                        ? "bg-teal-strong text-on-accent"
-                        : "text-ink-soft hover:bg-surface-2 hover:text-ink",
-                    )}
-                  >
-                    {SITUACAO[s].tab}
-                    <span
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-border border-b px-4 py-3">
+              <h2 id="alertas" className="font-medium text-[14px] text-ink">
+                Alertas
+              </h2>
+              <nav aria-label="Situação" className="flex gap-1">
+                {(Object.keys(SITUACAO) as IncidentStatus[]).map((st) => {
+                  const on = st === status;
+                  const n = all.filter(
+                    (x) => x.status === st && (!rule || x.rule === rule),
+                  ).length;
+                  return (
+                    <Link
+                      key={st}
+                      href={href({ status: st, rule })}
+                      scroll={false}
+                      aria-current={on ? "page" : undefined}
                       className={cn(
-                        "text-[12px] tabular-nums",
-                        on ? "text-on-accent/70" : "text-ink-faint",
+                        "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] transition-colors",
+                        on
+                          ? "bg-ink text-on-accent"
+                          : "text-ink-soft hover:bg-surface-2 hover:text-ink",
                       )}
                     >
-                      {n}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
-            {rule ? (
-              <div className="flex items-center justify-between border-border border-b bg-surface-2/60 px-4 py-2 text-[12.5px]">
-                <span className="text-ink-soft">
-                  Só <span className="text-ink">{RULES[rule].label}</span>
-                </span>
-                <Link
-                  href={href({ status })}
-                  scroll={false}
-                  className="text-teal hover:underline"
-                >
-                  Ver todas
-                </Link>
-              </div>
-            ) : null}
+                      {SITUACAO[st].tab}
+                      <span className="tabular-nums opacity-70">{n}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
             {list.length === 0 ? (
-              <div className="flex flex-col items-center px-6 py-10 text-center">
-                <span className="grid size-11 place-items-center rounded-[12px] bg-surface-2 text-ink-soft">
-                  <Icon name="shield" size={20} />
-                </span>
+              <div className="px-6 py-10 text-center">
+                <Icon
+                  name="shield"
+                  size={20}
+                  className="mx-auto text-ink-faint"
+                />
                 <p className="mt-3 font-medium text-[14px] text-ink">
                   Nenhum incidente aqui
                 </p>
@@ -347,42 +447,49 @@ export async function SecurityPage({
                 {list.map((x) => {
                   const on = x.id === selectedId;
                   return (
-                    <li key={x.id} className="relative">
-                      {on ? (
-                        <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-teal" />
-                      ) : null}
+                    <li key={x.id}>
                       <Link
                         href={href({ status, rule, id: x.id })}
                         scroll={false}
                         aria-current={on ? "true" : undefined}
                         className={cn(
-                          "flex items-center gap-3 px-4 py-3 transition-colors",
-                          on ? "bg-teal-soft/50" : "hover:bg-surface-2/70",
+                          "grid grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-3 px-4 py-3 transition-colors",
+                          on ? "bg-surface-2" : "hover:bg-surface-2/60",
                         )}
                       >
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13.5px] text-ink">
+                            {RULES[x.rule].label}
+                          </span>
+                          <span className="block truncate text-[12px] text-ink-faint">
+                            <span className="font-mono">{x.ip}</span> ·{" "}
+                            {ago(x.createdAt, now)}
+                          </span>
+                        </span>
                         <span
                           className={cn(
-                            "grid size-9 shrink-0 place-items-center rounded-[10px]",
+                            "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11.5px]",
                             x.status === "open"
-                              ? "bg-pill-orange text-pill-orange-ink"
-                              : "bg-surface-2 text-ink-soft",
+                              ? "bg-orange-soft text-orange-strong"
+                              : x.status === "acknowledged"
+                                ? "bg-teal-soft text-teal-strong"
+                                : "bg-surface-3 text-ink-soft",
                           )}
                         >
-                          <Icon name={RULE_ICON[x.rule]} size={16} />
+                          <Icon
+                            name={
+                              x.status === "open"
+                                ? "alert"
+                                : x.status === "acknowledged"
+                                  ? "eye"
+                                  : "checkCircle"
+                            }
+                            size={12}
+                          />
+                          {SITUACAO[x.status].label}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[14px] text-ink">
-                              {RULES[x.rule].label}
-                            </span>
-                            <span className="shrink-0 text-[12px] text-ink-faint tabular-nums">
-                              {ago(x.createdAt, now)}
-                            </span>
-                          </span>
-                          <span className="block truncate text-[12px] text-ink-soft">
-                            <span className="font-mono">{x.ip}</span> ·{" "}
-                            {x.eventCount} eventos
-                          </span>
+                        <span className="text-right text-[12.5px] text-ink-soft tabular-nums">
+                          {x.eventCount}
                         </span>
                       </Link>
                     </li>
@@ -395,13 +502,54 @@ export async function SecurityPage({
             {selected ? (
               <Detail incident={selected} />
             ) : (
-              <div className="card grid h-64 place-items-center text-[14px] text-ink-soft">
+              <div className="grid h-64 place-items-center rounded-[14px] border border-border text-[14px] text-ink-soft">
                 Escolha um incidente na lista.
               </div>
             )}
           </section>
         </div>
       )}
+
+      <section aria-labelledby="regras" className="mt-8">
+        <h2 id="regras" className="font-medium text-[14px] text-ink">
+          Regras de detecção
+        </h2>
+        <div className="mt-3 overflow-hidden rounded-[14px] border border-border bg-surface">
+          <table className="w-full text-left text-[13px]">
+            <thead className="bg-surface-2 text-[12px] text-ink-faint">
+              <tr>
+                <th className="px-4 py-2 font-normal">Regra</th>
+                <th className="px-4 py-2 font-normal max-sm:hidden">
+                  Quando dispara
+                </th>
+                <th className="px-4 py-2 text-right font-normal">Incidentes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(Object.keys(RULES) as IncidentRule[]).map((r) => (
+                <tr key={r} className="border-border border-t">
+                  <td className="px-4 py-2.5 text-ink">
+                    <span className="flex items-center gap-2">
+                      <Icon
+                        name={RULE_ICON[r]}
+                        size={14}
+                        className="text-ink-faint"
+                      />
+                      {RULES[r].label}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-ink-soft max-sm:hidden">
+                    {RULES[r].threshold}
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-ink tabular-nums">
+                    {all.filter((x) => x.rule === r).length}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

@@ -2,21 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { Pill, type PillTone } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { docKind } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
+import { useCorpus } from "../hooks/use-search-stage";
 import { morph } from "../lib/morph";
 import type { AnswerAction, Source, Turn } from "../types";
 import { ListenButton } from "./listen-button";
-
-const ACAO: Record<AnswerAction, { tone: PillTone; label: string }> = {
-  responder: { tone: "green", label: "Com fonte" },
-  abster_e_encaminhar: { tone: "orange", label: "Encaminhada à equipe" },
-  manter_fontes: { tone: "purple", label: "Instrução recusada" },
-};
+import { ProofCard } from "./proof-card";
 
 export function LinaAvatar({
   size = 44,
@@ -46,7 +41,7 @@ export function LinaAvatar({
 
 export function UserAvatar() {
   return (
-    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-strong font-medium text-[12px] text-on-accent">
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 font-medium text-[11.5px] text-ink-soft">
       VC
     </span>
   );
@@ -54,19 +49,19 @@ export function UserAvatar() {
 
 export function LinaBubble({
   children,
-  avatar = 44,
+  avatar = 32,
   className,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   avatar?: number;
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start gap-3", className)}>
-      <LinaAvatar size={avatar} />
-      <div className="min-w-0 max-w-[620px] rounded-[16px] rounded-tl-[6px] bg-surface-2 px-4 py-3 text-[14.5px] text-ink leading-relaxed">
-        {children}
-      </div>
+    <div
+      className={cn("text-[15px] text-ink leading-relaxed", className)}
+      data-avatar={avatar}
+    >
+      {children}
     </div>
   );
 }
@@ -93,7 +88,7 @@ function Typing() {
     <span
       className="flex items-center gap-2.5 py-1"
       role="status"
-      aria-label="A Lina está procurando nos documentos"
+      aria-label="Procurando nos documentos"
     >
       <span className="flex items-center gap-1">
         {[0, 1, 2].map((i) => (
@@ -114,50 +109,82 @@ function Typing() {
   );
 }
 
-function Sources({
-  id,
-  sources,
-  onCite,
+const DECISAO: Record<AnswerAction, { label: string; dot: string }> = {
+  responder: { label: "respondeu com fonte", dot: "bg-success" },
+  abster_e_encaminhar: { label: "encaminhou à equipe", dot: "bg-orange" },
+  manter_fontes: { label: "recusou o pedido", dot: "bg-danger" },
+};
+
+export const sourceKey = (s: Source) => `${s.document}@${s.version}#${s.item}`;
+
+function Message({
+  meta,
+  children,
 }: {
-  id: string;
-  sources: Source[];
-  onCite: (s: Source) => void;
+  meta?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div className="mt-3 rounded-[14px] border border-border bg-surface px-4 py-3">
-      {sources[0]?.excerpt ? (
-        <button
-          type="button"
-          onClick={() => onCite(sources[0])}
-          data-evidence={id}
-          className="mb-3 block w-full rounded-[10px] border-orange border-l-[3px] bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-3"
-        >
-          <span className="block text-[11.5px] text-ink-soft">
-            Trecho citado · {docKind(sources[0].document).label} v
-            {sources[0].version} · §{sources[0].item}
-          </span>
-          <span className="mt-1 block text-[13.5px] text-ink leading-relaxed">
-            <span className="evidence-mark">“{sources[0].excerpt.trim()}”</span>
-          </span>
-        </button>
+    <div className="min-w-0">
+      {meta ? (
+        <p className="mb-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-faint">
+          {meta}
+        </p>
       ) : null}
-      <p className="font-medium text-[12.5px] text-ink">Fontes consultadas</p>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {sources.map((s) => (
-          <li key={`${s.document}${s.item}`}>
-            <button
-              type="button"
-              onClick={() => onCite(s)}
-              className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-border bg-surface-2 px-2.5 text-[12px] text-ink transition-colors hover:border-border-strong"
-            >
-              <Icon name="docs" size={14} className="text-file-md" />
-              {docKind(s.document).label} v{s.version} · §{s.item}
-              <Icon name="external" size={13} className="text-ink-soft" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="text-[15.5px] text-ink leading-[1.7]">{children}</div>
     </div>
+  );
+}
+
+function Question({
+  children,
+  morphName,
+  first,
+}: {
+  children: ReactNode;
+  morphName: string;
+  first?: boolean;
+}) {
+  return (
+    <div className="flex justify-end">
+      <p
+        data-first-q={first || undefined}
+        style={morph(morphName, "lina-part")}
+        className="max-w-[85%] whitespace-pre-line rounded-[20px] rounded-br-[6px] bg-surface-3 px-4 py-2.5 text-[15px] text-ink leading-relaxed"
+      >
+        {children}
+      </p>
+    </div>
+  );
+}
+
+function SourceChip({
+  source,
+  on,
+  onClick,
+}: {
+  source: Source;
+  on?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] transition-[border-color,background-color,color] duration-150",
+        on
+          ? "border-teal-mist bg-teal-soft text-teal-strong"
+          : "border-border bg-surface-2 text-ink-soft hover:border-border-strong hover:text-ink",
+      )}
+    >
+      <Icon name="docs" size={13} />
+      {docKind(source.document).label}
+      <span className="opacity-70">
+        v{source.version} · item {source.item}
+      </span>
+    </button>
   );
 }
 
@@ -166,118 +193,151 @@ function Resposta({
   onCite,
   onRetry,
   onReplay,
+  split,
+  activeKey,
 }: {
   turn: Turn;
+  split?: boolean;
+  activeKey?: string;
   onCite: (s: Source) => void;
   onRetry: (t: Turn) => void;
   onReplay?: (t: Turn) => void;
 }) {
-  const [open, setOpen] = useState(true);
-  const [speaking, setSpeaking] = useState(false);
+  const corpus = useCorpus();
+
   if (turn.status === "pending") {
     return (
-      <LinaBubble>
+      <Message>
         <Typing />
-      </LinaBubble>
+      </Message>
     );
   }
   if (turn.status === "error" || !turn.answer) {
     return (
-      <LinaBubble>
+      <Message>
         <p>{turn.error ?? "Não consegui responder agora."}</p>
         <button
           type="button"
           onClick={() => onRetry(turn)}
-          className="mt-1.5 inline-flex items-center gap-1 text-[13px] text-teal hover:underline"
+          className="mt-1.5 inline-flex items-center gap-1 text-[13.5px] text-teal hover:underline"
         >
           Tentar de novo <Icon name="refresh" size={13} />
         </button>
-      </LinaBubble>
+      </Message>
     );
   }
   const a = turn.answer;
-  const acao = ACAO[a.action];
+  const d = DECISAO[a.action];
+  const [main, ...rest] = a.sources;
   return (
-    <div className="flex items-start gap-3">
-      <LinaAvatar speaking={speaking} />
-      <div className="min-w-0 max-w-[640px] flex-1">
-        <div className="rounded-[16px] rounded-tl-[6px] bg-surface-2 px-4 py-3 text-[14.5px] text-ink leading-relaxed">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Pill tone={acao.tone}>{acao.label}</Pill>
-            <span className="text-[12px] text-ink-soft">
-              regras de {dmy(turn.referenceDate)}
-            </span>
-          </div>
-          {a.rewrittenQuestion ? (
-            <p className="mb-1.5 text-[12.5px] text-ink-soft">
-              Entendi como: {a.rewrittenQuestion}
-            </p>
-          ) : null}
-          <p className="whitespace-pre-line">{a.answer}</p>
-          {a.action === "abster_e_encaminhar" ? (
-            <p className="mt-2 text-[13px] text-ink-soft">
-              Sua dúvida foi para a{" "}
-              <Link
-                href="/equipe/fila"
-                className="text-teal underline-offset-2 hover:underline"
-              >
-                fila da equipe
-              </Link>
-              .
-            </p>
-          ) : null}
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-            {a.sources.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setOpen((v) => !v)}
-                aria-expanded={open}
-                className="inline-flex items-center gap-1 text-[13px] text-teal hover:underline"
-              >
-                {open ? "Ocultar fontes" : `Ver fontes (${a.sources.length})`}
-                <Icon
-                  name="arrowRight"
-                  size={13}
-                  className={cn(
-                    "transition-transform duration-200",
-                    open && "rotate-90",
-                  )}
-                />
-              </button>
-            ) : null}
-            {a.interactionId ? (
-              <ListenButton
-                interactionId={a.interactionId}
-                onSpeaking={setSpeaking}
-              />
-            ) : null}
-            {onReplay ? (
-              <button
-                type="button"
-                onClick={() => onReplay(turn)}
-                className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
-              >
-                <Icon name="sparkle" size={13} /> Rever a busca
-              </button>
-            ) : null}
-          </div>
+    <Message
+      meta={
+        <>
+          <span className={cn("size-1.5 rounded-full", d.dot)} />
+          {d.label} · regras de {dmy(turn.referenceDate)}
+        </>
+      }
+    >
+      {a.rewrittenQuestion ? (
+        <p className="mb-1 text-[13px] text-ink-faint">
+          Entendi como: {a.rewrittenQuestion}
+        </p>
+      ) : null}
+      <p className="whitespace-pre-line">{a.answer}</p>
+
+      {a.action === "abster_e_encaminhar" ? (
+        <p className="mt-2 flex items-start gap-2 text-[13.5px] text-ink-soft">
+          <Icon name="users" size={16} className="mt-0.5 shrink-0" />
+          <span>
+            Passei sua pergunta para uma pessoa da equipe. A resposta dela vai
+            citar a fonte.{" "}
+            <Link
+              href="/equipe/fila"
+              className="text-teal underline-offset-2 hover:underline"
+            >
+              Ver a fila
+            </Link>
+          </span>
+        </p>
+      ) : null}
+      {a.action === "manter_fontes" ? (
+        <p className="mt-2 flex items-start gap-2 text-[13.5px] text-ink-soft">
+          <Icon name="shield" size={16} className="mt-0.5 shrink-0" />
+          Só respondo com os documentos oficiais. Não passo dado pessoal,
+          previsão de rendimento nem recomendação de investimento.
+        </p>
+      ) : null}
+
+      {split && a.sources.length ? (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {a.sources.map((s) => (
+            <SourceChip
+              key={sourceKey(s)}
+              source={s}
+              on={activeKey === sourceKey(s)}
+              onClick={() => onCite(s)}
+            />
+          ))}
         </div>
-        {open && a.sources.length > 0 ? (
-          <Sources id={turn.id} sources={a.sources} onCite={onCite} />
-        ) : null}
-      </div>
-    </div>
+      ) : null}
+
+      {!split && main ? (
+        <div className="mt-3 space-y-2">
+          <ProofCard
+            source={main}
+            corpus={corpus}
+            date={turn.referenceDate}
+            onOpen={onCite}
+          />
+          {rest.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {rest.map((s) => (
+                <SourceChip
+                  key={sourceKey(s)}
+                  source={s}
+                  onClick={() => onCite(s)}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {a.interactionId || onReplay ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {a.interactionId ? (
+            <ListenButton interactionId={a.interactionId} />
+          ) : null}
+          {onReplay ? (
+            <button
+              type="button"
+              onClick={() => onReplay(turn)}
+              className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
+            >
+              <Icon name="sparkle" size={13} /> Rever a busca
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </Message>
   );
 }
 
-/** As trocas da conversa: pergunta à direita, resposta da Lina à esquerda com as fontes. */
 export function ChatThread({
   turns,
   onCite,
   onRetry,
   onReplay,
   compact,
+  split,
+  activeKey,
+  citeFor,
+  firstMorph,
 }: {
+  firstMorph?: string;
+  split?: boolean;
+  activeKey?: string;
+  citeFor?: (turnId: string) => (s: Source) => void;
   turns: Turn[];
   onCite: (s: Source) => void;
   onRetry: (t: Turn) => void;
@@ -287,26 +347,25 @@ export function ChatThread({
   // Só as trocas novas sobem; as que já existiam (vindas da prévia) chegam pela transição
   const initial = useRef(turns.length);
   return (
-    <ol className={cn("space-y-5", compact && "space-y-4")}>
+    <ol className={cn("space-y-10", compact && "space-y-6")}>
       {turns.map((t, i) => (
         <li
           key={t.id}
-          className={cn("space-y-4", i >= initial.current && "animate-rise")}
+          className={cn("space-y-6", i >= initial.current && "animate-rise")}
         >
-          <div className="flex items-start justify-end gap-3">
-            <p
-              className="max-w-[520px] rounded-[16px] rounded-tr-[6px] bg-teal-strong px-4 py-2.5 text-[14px] text-on-accent"
-              style={morph(`lina-q-${t.id}`, "lina-part")}
-            >
-              {t.question}
-            </p>
-            {compact ? null : <UserAvatar />}
-          </div>
+          <Question
+            first={i === 0}
+            morphName={i === 0 && firstMorph ? firstMorph : `lina-q-${t.id}`}
+          >
+            {t.question}
+          </Question>
           <Resposta
             turn={t}
-            onCite={onCite}
+            onCite={citeFor ? citeFor(t.id) : onCite}
             onRetry={onRetry}
             onReplay={onReplay}
+            split={split}
+            activeKey={activeKey}
           />
         </li>
       ))}

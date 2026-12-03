@@ -1,27 +1,34 @@
+const pulse = "animate-pulse rounded-[6px] bg-surface-3";
+
 export function HomeSkeleton() {
   return (
     <div
-      className="mx-auto w-full max-w-[1560px] px-4 pt-2 pb-10 sm:px-7"
+      className="grid min-h-[calc(100dvh-60px)] lg:grid-cols-[minmax(0,1fr)_340px]"
       aria-busy="true"
     >
-      <div className="mt-1 grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="space-y-5 pt-4">
-          <div className="pt-3">
-            <div className="h-4 w-44 animate-pulse rounded bg-surface-2" />
-            <div className="mt-2 h-9 w-80 max-w-full animate-pulse rounded-[10px] bg-surface-3" />
-            <div className="mt-2.5 h-4 w-[420px] max-w-full animate-pulse rounded bg-surface-2" />
-          </div>
-          <div className="card h-[132px] animate-pulse" />
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <div className="card h-80 animate-pulse" />
-            <div className="card h-80 animate-pulse" />
-          </div>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <div className="card h-64 animate-pulse" />
-            <div className="card h-64 animate-pulse" />
+      <div className="px-4 pt-6 pb-14 sm:px-8 sm:pt-8">
+        <div className="mx-auto max-w-[820px]">
+          <div className={`h-3.5 w-40 ${pulse} bg-surface-2`} />
+          <div className={`mt-3 h-8 w-[420px] max-w-full ${pulse}`} />
+          <div className="mt-10 space-y-2.5">
+            {["a", "b", "c", "d", "e"].map((k) => (
+              <div
+                key={k}
+                className="h-[84px] animate-pulse rounded-[12px] border border-border bg-surface-2/60"
+              />
+            ))}
           </div>
         </div>
-        <div className="card mt-4 hidden h-[calc(100dvh/var(--zoom,1)-104px)] animate-pulse xl:block" />
+      </div>
+      <div className="space-y-6 border-border px-5 py-5 max-lg:hidden lg:border-l">
+        {["a", "b", "c"].map((k) => (
+          <div key={k} className="space-y-3">
+            <div className={`h-4 w-28 ${pulse}`} />
+            <div className={`h-3.5 w-full ${pulse} bg-surface-2`} />
+            <div className={`h-3.5 w-4/5 ${pulse} bg-surface-2`} />
+            <div className={`h-3.5 w-3/5 ${pulse} bg-surface-2`} />
+          </div>
+        ))}
       </div>
     </div>
   );

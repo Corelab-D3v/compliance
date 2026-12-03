@@ -22,14 +22,27 @@ export function vigenciaOf(d: VersionRef, date: string): Vigencia {
 export const inForce = <T extends VersionRef>(docs: T[], date: string) =>
   docs.filter((d) => vigenciaOf(d, date) === "vigente");
 
+/** "2.10" vem depois de "2.9": compara número a número. */
+export function compareVersion(a: string, b: string) {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+export const byVigencia = (a: VersionRef, b: VersionRef) =>
+  a.validFrom.localeCompare(b.validFrom) ||
+  compareVersion(a.version, b.version);
+
 /** Agrupa por título, versões em ordem de vigência. */
 export function byTitle<T extends VersionRef>(docs: T[]) {
   const groups = new Map<string, T[]>();
   for (const d of docs)
     groups.set(d.title, [...(groups.get(d.title) ?? []), d]);
-  return [...groups.values()].map((v) =>
-    v.toSorted((a, b) => a.validFrom.localeCompare(b.validFrom)),
-  );
+  return [...groups.values()].map((v) => v.toSorted(byVigencia));
 }
 
 /** "2026-09-15" → "15/09/2026", como sai no carimbo e na bobina. */

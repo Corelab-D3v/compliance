@@ -1,18 +1,19 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
-import { PageHeader } from "@/components/ui/page-header";
-import { Pill, type PillTone } from "@/components/ui/pill";
+import { LinaFace } from "@/components/ui/lina";
+import { VigenciaRuler } from "@/components/ui/vigencia-ruler";
 import {
   getDocument,
   listDocuments,
 } from "@/features/documents/services/documents.service";
+import type { OfficialDocument } from "@/features/documents/types";
 import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { docKind, parseDoc, protocolOf } from "@/lib/documents";
 import { ago, dateBR, timeBR } from "@/lib/format";
-import { dmy } from "@/lib/vigencia";
+import { byTitle, dmy, vigenciaOf } from "@/lib/vigencia";
 import {
   getHandoff,
   getStats,
@@ -28,27 +29,19 @@ import {
 import { AttachmentUpload } from "./attachment-upload";
 import { ResolvePanel } from "./resolve-panel";
 
-const TABS: {
-  status: HandoffStatus;
-  label: string;
-  one: string;
-  pill: PillTone;
-}[] = [
-  { status: "pending", label: "Pendentes", one: "pendente", pill: "orange" },
-  {
-    status: "in_progress",
-    label: "Em andamento",
-    one: "em andamento",
-    pill: "blue",
-  },
-  { status: "resolved", label: "Resolvidos", one: "resolvido", pill: "green" },
+const SLA_HOURS = 24;
+
+const TABS: { status: HandoffStatus; label: string; one: string }[] = [
+  { status: "pending", label: "Pendentes", one: "pendente" },
+  { status: "in_progress", label: "Em andamento", one: "em andamento" },
+  { status: "resolved", label: "Resolvidos", one: "resolvido" },
 ];
 
 const cleanQuestion = (q: string) => q.replace(/\s*\(\d{6,}\)\s*$/, "");
+const waited = (iso: string, now: number) => ago(iso, now).replace("há ", "");
 
-async function faqInfo() {
+async function faqInfo(docs: OfficialDocument[]) {
   try {
-    const docs = await listDocuments({ active: true });
     const faq = docs.find((d) => docKind(d.filename).clay === "faq");
     if (!faq) return { next: "4.1", version: "1.0" };
     const parsed = parseDoc((await getDocument(faq.id)).text);
@@ -65,75 +58,115 @@ const fileSize = (b: number) =>
     ? `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`
     : `${Math.max(1, Math.round(b / 1024))} KB`;
 
-function FileList({
+function Wait({
+  at,
+  now,
+  status,
+}: {
+  at: string;
+  now: number;
+  status: HandoffStatus;
+}) {
+  const hours = (now - Date.parse(at)) / 3_600_000;
+  const late = status === "pending" && hours > SLA_HOURS;
+  if (status === "resolved")
+    return (
+      <span className="shrink-0 text-[12px] text-ink-faint tabular-nums">
+        {dateBR(at)}
+      </span>
+    );
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center gap-1.5 text-[12px] tabular-nums",
+        late ? "text-danger" : "text-ink-faint",
+      )}
+    >
+      <span
+        className={cn(
+          "size-1.5 rounded-full",
+          late ? "bg-danger" : "bg-orange",
+        )}
+      />
+      {waited(at, now)}
+    </span>
+  );
+}
+
+function Panel({
   title,
   hint,
-  empty,
-  files,
   children,
+  className,
 }: {
-  title: string;
+  title: ReactNode;
   hint?: string;
-  empty?: string;
-  files: Attachment[];
-  children?: ReactNode;
+  children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="card p-5">
-      <p className="font-medium text-[14px] text-ink">
-        {title}{" "}
-        <span className="text-ink-faint tabular-nums">{files.length}</span>
-      </p>
+    <section
+      className={cn(
+        "rounded-[14px] border border-border bg-surface p-5",
+        className,
+      )}
+    >
+      <h3 className="text-[13px] text-ink-soft">{title}</h3>
       {hint ? (
-        <p className="mt-0.5 text-[12.5px] text-ink-soft">{hint}</p>
+        <p className="mt-0.5 text-[12px] text-ink-faint">{hint}</p>
       ) : null}
-      {files.length > 0 ? (
-        <ul className="mt-3 space-y-1.5">
-          {files.map((a) => {
-            const pdf = a.mime === "application/pdf";
-            return (
-              <li key={a.id}>
-                <a
-                  href={`/api/anexo/${a.id}`}
-                  target="_blank"
-                  rel="noopener"
-                  className="group flex items-center gap-3 rounded-[12px] border border-border bg-surface px-3 py-2.5 text-[13px] transition-colors hover:bg-surface-2"
-                >
-                  <span
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-[8px] font-semibold text-[9.5px] tracking-wide",
-                      pdf
-                        ? "bg-pill-orange text-pill-orange-ink"
-                        : "bg-pill-blue text-pill-blue-ink",
-                    )}
-                    aria-hidden="true"
-                  >
-                    {pdf ? "PDF" : "IMG"}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-ink">
-                      {a.filename}
-                    </span>
-                    <span className="block text-[11.5px] text-ink-faint">
-                      {fileSize(a.sizeBytes)} · {dateBR(a.createdAt)}{" "}
-                      {timeBR(a.createdAt)}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1 text-[12.5px] text-teal group-hover:underline">
-                    Abrir <Icon name="external" size={13} />
-                  </span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      ) : empty ? (
-        <p className="mt-3 rounded-[12px] bg-surface-2 px-3 py-2.5 text-[13px] text-ink-soft">
-          {empty}
-        </p>
-      ) : null}
-      {children ? <div className="mt-3">{children}</div> : null}
-    </div>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function FileList({ files, empty }: { files: Attachment[]; empty?: string }) {
+  if (files.length === 0)
+    return empty ? (
+      <p className="rounded-[8px] border border-border border-dashed px-3 py-2.5 text-[13px] text-ink-soft">
+        {empty}
+      </p>
+    ) : null;
+  return (
+    <ul className="space-y-1.5">
+      {files.map((a) => {
+        const pdf = a.mime === "application/pdf";
+        return (
+          <li key={a.id}>
+            <a
+              href={`/api/anexo/${a.id}`}
+              target="_blank"
+              rel="noopener"
+              className="group flex items-center gap-3 rounded-[8px] border border-border bg-surface px-3 py-2.5 text-[13px] transition-colors hover:bg-surface-2"
+            >
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-[8px] font-semibold text-[9.5px]",
+                  pdf
+                    ? "bg-amber-soft text-amber-ink"
+                    : "bg-teal-soft text-teal",
+                )}
+                aria-hidden="true"
+              >
+                {pdf ? "PDF" : "IMG"}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-ink">{a.filename}</span>
+                <span className="block text-[11.5px] text-ink-faint tabular-nums">
+                  {fileSize(a.sizeBytes)} · {dateBR(a.createdAt)}{" "}
+                  {timeBR(a.createdAt)}
+                </span>
+              </span>
+              <Icon
+                name="external"
+                size={14}
+                className="text-ink-faint group-hover:text-teal"
+              />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -141,82 +174,136 @@ function Detail({
   handoff,
   attachments,
   faq,
+  docs,
   now,
 }: {
   handoff: Handoff;
   attachments: Attachment[];
   faq: { next: string; version: string };
+  docs: OfficialDocument[];
   now: number;
 }) {
   const it = handoff.interaction;
   const question = cleanQuestion(it.question);
-  const tab = TABS.find((t) => t.status === handoff.status) ?? TABS[0];
+  const date = it.referenceDate.slice(0, 10);
+  const groups = byTitle(docs).toSorted((a, b) => b.length - a.length);
+  const main = groups.find((g) => /regulamento/i.test(g[0].title)) ?? groups[0];
+  const inForce = docs.filter((d) => vigenciaOf(d, date) === "vigente");
+  const hours = (now - Date.parse(handoff.createdAt)) / 3_600_000;
+  const late = handoff.status === "pending" && hours > SLA_HOURS;
+
   return (
     <div
       key={handoff.id}
-      className="grid animate-fade items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]"
+      className="grid animate-fade items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_320px]"
     >
       <div className="min-w-0 space-y-5">
-        <article className="card overflow-hidden">
-          <header className="border-border border-b p-5 sm:px-6">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-faint">
-              <span className="font-medium text-ink-soft tabular-nums">
+        <article className="overflow-hidden rounded-[14px] border border-border bg-surface">
+          <header className="px-5 pt-5 pb-5 sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-faint">
+              <span className="text-ink-soft tabular-nums">
                 {protocolOf(handoff.id)}
               </span>
               <span aria-hidden="true">·</span>
-              <span>
-                recebido em {dateBR(handoff.createdAt)} às{" "}
-                {timeBR(handoff.createdAt)}
-              </span>
-              <Pill tone={tab.pill} className="ml-auto h-6 px-2.5 text-[12px]">
+              <span>{REASON_LABEL[it.reason] ?? it.reason}</span>
+              <span
+                className={cn(
+                  "ml-auto inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px]",
+                  handoff.status === "resolved"
+                    ? "bg-teal-soft text-teal"
+                    : late
+                      ? "bg-danger/10 text-danger"
+                      : "bg-surface-3 text-ink-soft",
+                )}
+              >
                 <span className="size-1.5 rounded-full bg-current" />
                 {handoff.status === "pending"
-                  ? `aguardando ${ago(handoff.createdAt, now).replace("há ", "")}`
-                  : tab.one}
-              </Pill>
+                  ? `espera ${waited(handoff.createdAt, now)}${late ? " · passou de 24 h" : ""}`
+                  : (TABS.find((t) => t.status === handoff.status)?.one ?? "")}
+              </span>
             </div>
-            <h2 className="serif mt-2 text-[24px] text-ink leading-tight">
+            <h2 className="display mt-4 text-[clamp(22px,2vw,28px)] text-ink leading-[1.12]">
               {question}
             </h2>
             {it.rewrittenQuestion ? (
-              <p className="mt-1.5 text-[13px] text-ink-soft">
+              <p className="mt-2 text-[13px] text-ink-soft">
                 A Lina entendeu como: {it.rewrittenQuestion}
               </p>
             ) : null}
           </header>
 
-          <div className="space-y-4 bg-surface-2/50 p-5 sm:px-6">
-            <div className="flex justify-end">
-              <div className="max-w-[80%] rounded-[16px] rounded-tr-[6px] bg-teal-strong px-4 py-2.5 text-[14px] text-on-accent leading-relaxed">
-                <p className="mb-0.5 text-[11.5px] text-on-accent/70">
-                  Cliente
+          <div className="border-border border-t bg-surface-2/60 px-5 py-5 sm:px-6">
+            <p className="text-[13px] text-ink-soft">O que a Lina juntou</p>
+            <div className="mt-3 grid gap-5 md:grid-cols-2">
+              <div>
+                <p className="text-[13px] text-ink-soft">
+                  Regras de{" "}
+                  <span className="text-ink tabular-nums">{dmy(date)}</span>
                 </p>
-                {question}
+                {main ? (
+                  <VigenciaRuler
+                    versions={main.map((d) => ({
+                      id: d.id,
+                      version: d.version,
+                      validFrom: d.validFrom,
+                      validTo: d.validTo,
+                    }))}
+                    date={date}
+                    today={date}
+                    size="sm"
+                    className="mt-2"
+                  />
+                ) : null}
+                <p className="mt-3 text-[13px] text-ink-soft">
+                  Em vigor nessa data:
+                </p>
+                <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                  {inForce.map((d) => (
+                    <li key={d.id}>
+                      <Link
+                        href={`/documentos/${d.id}`}
+                        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12px] text-ink transition-colors hover:border-border-strong"
+                      >
+                        {docKind(d.filename).label}
+                        <span className="text-[11.5px] text-ink-faint">
+                          v{d.version}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex gap-3">
+                <span className="shrink-0">
+                  <LinaFace size={30} />
+                </span>
+                <div className="min-w-0">
+                  <DecisionChip action={it.action} />
+                  <p className="mt-2 text-[14px] text-ink leading-relaxed">
+                    {it.answer}
+                  </p>
+                  {it.sources.length ? (
+                    <p className="mt-2 text-[12px] text-ink-faint">
+                      consultou{" "}
+                      {it.sources
+                        .map(
+                          (s) =>
+                            `${docKind(s.document).label} v${s.version} · ${s.item}`,
+                        )
+                        .join(", ")}
+                    </p>
+                  ) : null}
+                  {it.conversationId ? (
+                    <Link
+                      href={`/chat?c=${it.conversationId}`}
+                      className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-teal hover:underline"
+                    >
+                      <Icon name="history" size={15} /> Ver a conversa inteira
+                    </Link>
+                  ) : null}
+                </div>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <Image
-                src="/lina/rosto.webp"
-                alt=""
-                width={36}
-                height={36}
-                className="size-9 shrink-0 rounded-full bg-peach object-cover object-top"
-              />
-              <div className="max-w-[85%] rounded-[16px] rounded-tl-[6px] border border-border bg-surface px-4 py-3 text-[14px] leading-relaxed">
-                <p className="mb-1 text-[11.5px] text-ink-faint">
-                  Lina · encaminhou para a equipe
-                </p>
-                {it.answer}
-              </div>
-            </div>
-            {it.conversationId ? (
-              <Link
-                href={`/chat?c=${it.conversationId}`}
-                className="inline-flex items-center gap-1.5 pl-12 text-[13px] text-teal hover:underline"
-              >
-                <Icon name="history" size={15} /> Ver a conversa inteira
-              </Link>
-            ) : null}
           </div>
         </article>
 
@@ -231,49 +318,55 @@ function Detail({
         />
       </div>
 
-      <aside className="grid gap-5 md:grid-cols-2 xl:sticky xl:top-[76px] xl:grid-cols-1">
-        <div className="card p-5 md:col-span-2 xl:col-span-1">
-          <p className="font-medium text-[14px] text-ink">Detalhes</p>
-          <dl className="mt-2 text-[13px]">
+      <aside className="grid gap-5 md:grid-cols-2 2xl:sticky 2xl:top-[76px] 2xl:grid-cols-1">
+        <Panel title="Detalhes" className="md:col-span-2 2xl:col-span-1">
+          <dl className="-my-1.5 text-[13px]">
             {[
               ["Protocolo", protocolOf(handoff.id)],
               [
                 "Recebido",
                 `${dateBR(handoff.createdAt)} ${timeBR(handoff.createdAt)}`,
               ],
-              ["Motivo", REASON_LABEL[it.reason] ?? it.reason],
-              ["Regras de", dmy(it.referenceDate)],
+              ["Regras de", dmy(date)],
               ["Prompt", it.promptVersion],
+              [
+                "Tempo da Lina",
+                `${(it.latencyMs / 1000).toFixed(1).replace(".", ",")} s`,
+              ],
             ].map(([k, v]) => (
               <div
                 key={k}
                 className="flex justify-between gap-4 border-border border-b py-2 last:border-b-0"
               >
                 <dt className="shrink-0 text-ink-faint">{k}</dt>
-                <dd className="text-right text-ink">{v}</dd>
+                <dd className="text-right text-ink tabular-nums">{v}</dd>
               </div>
             ))}
           </dl>
-        </div>
-        <FileList
+        </Panel>
+        <Panel
           title="Arquivos do cliente"
           hint="Enviados no chat. A Lina não lê estes arquivos: a conferência é sua."
-          empty="O cliente não anexou arquivos nesta conversa."
-          files={attachments.filter((a) => a.conversationId)}
-        />
-        <FileList
+        >
+          <FileList
+            files={attachments.filter((a) => a.conversationId)}
+            empty="O cliente não anexou arquivos nesta conversa."
+          />
+        </Panel>
+        <Panel
           title="Anexos da equipe"
           hint="Prints e documentos que apoiam a resposta."
-          files={attachments.filter((a) => !a.conversationId)}
         >
-          <AttachmentUpload id={handoff.id} />
-        </FileList>
+          <FileList files={attachments.filter((a) => !a.conversationId)} />
+          <div className="mt-3">
+            <AttachmentUpload id={handoff.id} />
+          </div>
+        </Panel>
       </aside>
     </div>
   );
 }
 
-/** Encaminhamentos: tudo que a Lina não teve certeza para responder vai para a equipe. */
 export async function QueuePage({
   searchParams,
 }: {
@@ -281,8 +374,12 @@ export async function QueuePage({
 }) {
   const sp = await searchParams;
   const status = TABS.find((t) => t.status === sp.status)?.status ?? "pending";
-  const [list, stats] = await Promise.all([listHandoffs(status), getStats()]);
-  const items = list.data;
+  const [list, stats, docs] = await Promise.all([
+    listHandoffs(status),
+    getStats(),
+    listDocuments({ active: true }).catch(() => []),
+  ]);
+  const items = list?.data ?? [];
   const selectedId = typeof sp.id === "string" ? sp.id : items[0]?.id;
   const [selected, attachments, faq] = await Promise.all([
     selectedId ? getHandoff(selectedId).catch(nullIfNotFound) : null,
@@ -291,7 +388,7 @@ export async function QueuePage({
           .then((r) => r.data)
           .catch((e) => nullIfNotFound(e) ?? [])
       : [],
-    faqInfo(),
+    faqInfo(docs),
   ]);
   const now = Date.now();
   const counts = stats?.handoffs;
@@ -299,66 +396,185 @@ export async function QueuePage({
     status === "pending"
       ? items.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
       : undefined;
+  const late = items.filter(
+    (h) =>
+      status === "pending" &&
+      (now - Date.parse(h.createdAt)) / 3_600_000 > SLA_HOURS,
+  ).length;
+
+  const DAYS = 14;
+  const dayMs = 86_400_000;
+  const startDay = Math.floor(now / dayMs) - (DAYS - 1);
+  const arrivals = Array.from({ length: DAYS }, () => 0);
+  for (const h of items) {
+    const i = Math.floor(Date.parse(h.createdAt) / dayMs) - startDay;
+    if (i >= 0 && i < DAYS) arrivals[i]++;
+  }
+  const peak = Math.max(1, ...arrivals);
+  const reasons = Object.entries(
+    Object.groupBy(
+      items,
+      (h) => REASON_LABEL[h.interaction.reason] ?? h.interaction.reason,
+    ),
+  )
+    .map(([label, list]) => ({ label, n: list?.length ?? 0 }))
+    .toSorted((a, b) => b.n - a.n);
+  const tab = TABS.find((t) => t.status === status) ?? TABS[0];
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] px-4 pt-6 pb-14 sm:px-7 lg:pt-7">
-      <PageHeader
-        title="Encaminhamentos"
-        eyebrow={
-          counts
-            ? `${counts.pending} pendentes · ${counts.in_progress} em andamento · ${counts.resolved} resolvidos${oldest ? ` · o mais antigo espera ${ago(oldest.createdAt, now).replace("há ", "")}` : ""}`
-            : undefined
-        }
-      >
-        Tudo que a Lina não teve certeza para responder. Cada resposta sua fica
-        no protocolo e pode virar um item do FAQ.
-      </PageHeader>
-
-      <div className="mt-6 grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <section
-          aria-label="Lista de encaminhamentos"
-          className="card flex max-h-[460px] flex-col self-start overflow-hidden lg:sticky lg:top-[76px] lg:max-h-[calc(100dvh/var(--zoom,1)-92px)]"
-        >
-          <nav
-            aria-label="Situação"
-            className="flex gap-1 border-border border-b p-2"
-          >
-            {TABS.map((t) => {
-              const on = t.status === status;
-              return (
-                <Link
-                  key={t.status}
-                  href={`/equipe/fila?status=${t.status}`}
-                  aria-current={on ? "page" : undefined}
+    <div className="mx-auto w-full max-w-[1480px] px-4 pt-6 pb-14 sm:px-8 sm:pt-8">
+      <header>
+        <p className="text-[13px] text-ink-faint">Fila da equipe</p>
+        <h1 className="display mt-1.5 text-[clamp(26px,2.6vw,34px)] text-ink leading-[1.1]">
+          {status === "pending" && items.length
+            ? `${items.length} ${items.length === 1 ? "pergunta espera" : "perguntas esperam"} você`
+            : "Tudo que a Lina não teve certeza"}
+        </h1>
+        <nav aria-label="Situação" className="mt-4 flex flex-wrap gap-2">
+          {TABS.map((t) => {
+            const on = t.status === status;
+            return (
+              <Link
+                key={t.status}
+                href={`/equipe/fila?status=${t.status}`}
+                aria-current={on ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors",
+                  on
+                    ? "bg-teal text-on-accent"
+                    : "border border-border bg-surface text-ink-soft hover:border-border-strong hover:text-ink",
+                )}
+              >
+                {t.label}
+                <span
                   className={cn(
-                    "flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] transition-colors duration-150",
-                    on
-                      ? "bg-teal-strong text-on-accent"
-                      : "text-ink-soft hover:bg-surface-2 hover:text-ink",
+                    "tabular-nums",
+                    on ? "opacity-80" : "text-ink-faint",
                   )}
                 >
-                  {t.label}
-                  <span
-                    className={cn(
-                      "text-[12px] tabular-nums",
-                      on ? "text-on-accent/70" : "text-ink-faint",
-                    )}
-                  >
-                    {counts?.[t.status] ?? "—"}
+                  {counts?.[t.status] ?? "—"}
+                </span>
+              </Link>
+            );
+          })}
+          <Link
+            href="/chat"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
+          >
+            <Icon name="chat" size={14} /> Testar a Lina
+          </Link>
+        </nav>
+      </header>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <section
+          aria-label="Resumo"
+          className="rounded-[14px] border border-border bg-surface p-5"
+        >
+          <p className="flex items-center gap-1.5 text-[13px] text-ink-soft">
+            {status === "pending"
+              ? "Esperando a equipe"
+              : `Total ${tab.one === "resolvido" ? "resolvido" : tab.one}`}
+          </p>
+          <p className="display mt-1 text-[44px] text-ink leading-none tabular-nums">
+            {items.length}
+          </p>
+          <p className="mt-1.5 text-[13px] text-ink-faint">
+            {oldest
+              ? `A mais antiga espera ${waited(oldest.createdAt, now)}${late ? ` · ${late} ${late === 1 ? "passou" : "passaram"} de 24 h` : ""}`
+              : "Cada resposta fica no protocolo e pode virar item do FAQ."}
+          </p>
+          <div aria-hidden="true" className="mt-5 flex h-20 items-end gap-1.5">
+            {arrivals.map((n, i) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: um dia por posição
+                key={i}
+                className={cn(
+                  "flex-1 rounded-t-[3px]",
+                  n
+                    ? i === DAYS - 1
+                      ? "bg-teal"
+                      : "bg-teal/45"
+                    : "bg-surface-3",
+                )}
+                style={{ height: `${n ? Math.max(8, (n / peak) * 100) : 4}%` }}
+                title={`${n} no dia`}
+              />
+            ))}
+          </div>
+          <p className="mt-2 flex justify-between text-[12px] text-ink-faint">
+            <span>chegadas nos últimos 14 dias</span>
+            <span>hoje</span>
+          </p>
+        </section>
+
+        <section
+          aria-label="Por motivo"
+          className="rounded-[14px] border border-border bg-surface p-5"
+        >
+          <p className="text-[13px] text-ink-soft">
+            Por que a Lina não respondeu
+          </p>
+          {reasons.length ? (
+            <ul className="mt-3 divide-y divide-border">
+              {reasons.map((r) => (
+                <li
+                  key={r.label}
+                  className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]"
+                >
+                  <span className="truncate text-ink">{r.label}</span>
+                  <span className="shrink-0 font-medium text-ink tabular-nums">
+                    {r.n}
                   </span>
-                </Link>
-              );
-            })}
-          </nav>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-[13.5px] text-ink-faint">
+              Nada nesta situação.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          ["Mais antiga", oldest ? waited(oldest.createdAt, now) : "—", ""],
+          ["Passaram de 24 h", late, late ? "text-danger" : ""],
+          ["Em andamento", counts?.in_progress ?? 0, ""],
+          ["Resolvidas", counts?.resolved ?? 0, "text-success"],
+        ].map(([label, n, tone]) => (
+          <div
+            key={String(label)}
+            className="rounded-[14px] border border-border bg-surface px-5 py-4"
+          >
+            <p className="text-[12.5px] text-ink-soft">{label}</p>
+            <p
+              className={cn(
+                "mt-1 font-semibold text-[22px] text-ink tabular-nums",
+                String(tone),
+              )}
+            >
+              {n}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8 grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <section
+          aria-label="Lista de encaminhamentos"
+          className="flex max-h-[460px] flex-col self-start overflow-hidden rounded-[14px] border border-border bg-surface lg:sticky lg:top-[76px] lg:max-h-[calc(100dvh-92px)]"
+        >
           {items.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-10 text-center">
-              <span className="grid size-11 place-items-center rounded-[12px] bg-surface-2 text-ink-soft">
+              <span className="grid size-12 place-items-center rounded-[12px] bg-surface-2 text-ink-soft">
                 <Icon
                   name={status === "resolved" ? "checkCircle" : "inbox"}
-                  size={20}
+                  size={22}
                 />
               </span>
-              <p className="mt-3 font-medium text-[14px] text-ink">
+              <p className="mt-4 font-medium text-[14.5px] text-ink">
                 {status === "resolved" ? "Nada resolvido ainda" : "Fila em dia"}
               </p>
               <p className="mt-1 text-[13px] text-ink-soft">
@@ -371,40 +587,30 @@ export async function QueuePage({
             <ol className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
               {items.map((h) => {
                 const on = h.id === selectedId;
-                const late =
-                  status === "pending" &&
-                  now - new Date(h.createdAt).getTime() > 24 * 3600 * 1000;
                 return (
                   <li key={h.id} className="relative">
-                    {on ? (
-                      <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-teal" />
-                    ) : null}
                     <Link
                       href={`/equipe/fila?status=${status}&id=${h.id}`}
                       scroll={false}
                       aria-current={on ? "true" : undefined}
                       className={cn(
-                        "block px-4 py-3 transition-colors",
-                        on ? "bg-teal-soft/50" : "hover:bg-surface-2/70",
+                        "block px-4 py-3.5 transition-colors",
+                        on ? "bg-surface-2" : "hover:bg-surface-2/60",
                       )}
                     >
-                      <span className="flex items-center justify-between gap-2 text-[12px]">
-                        <span className="text-ink-faint tabular-nums">
-                          {protocolOf(h.id)}
-                        </span>
+                      <span className="flex items-start justify-between gap-3">
                         <span
                           className={cn(
-                            "tabular-nums",
-                            late ? "text-orange-strong" : "text-ink-faint",
+                            "line-clamp-2 text-[14px] leading-snug",
+                            on ? "font-medium text-ink" : "text-ink",
                           )}
                         >
-                          {ago(h.createdAt, now)}
+                          {cleanQuestion(h.interaction.question)}
                         </span>
+                        <Wait at={h.createdAt} now={now} status={status} />
                       </span>
-                      <span className="mt-0.5 line-clamp-2 block text-[14px] text-ink leading-snug">
-                        {cleanQuestion(h.interaction.question)}
-                      </span>
-                      <span className="mt-1 block truncate text-[12px] text-ink-soft">
+                      <span className="mt-1 block truncate text-[12px] text-ink-faint">
+                        {protocolOf(h.id)} ·{" "}
                         {REASON_LABEL[h.interaction.reason] ??
                           h.interaction.reason}
                       </span>
@@ -422,10 +628,11 @@ export async function QueuePage({
               handoff={selected}
               attachments={attachments}
               faq={faq}
+              docs={docs}
               now={now}
             />
           ) : (
-            <div className="card grid h-64 place-items-center text-[14px] text-ink-soft">
+            <div className="grid h-64 place-items-center rounded-[14px] border border-border bg-surface text-[14px] text-ink-soft">
               Escolha um encaminhamento na lista.
             </div>
           )}

@@ -1,72 +1,68 @@
 @import "tailwindcss";
 
-@custom-variant rail (
-  &:where(
-    :root[data-sidebar="collapsed"] [data-rail] *,
-    :root[data-sidebar="collapsed"] [data-rail]
-  )
-);
-
 /*
-  Lina: painel de compliance em creme, verde-petróleo e laranja.
+  Lina: branco, cinzas quentes e um azul de destaque (referências: Notion, Mercury, Perplexity).
   Componentes usam só estes tokens (nada de cor crua do Tailwind).
+  Os nomes "teal" e "amber" ficaram por compatibilidade: hoje os dois são o azul de destaque.
 */
 :root {
   color-scheme: light;
-  --sidebar-w: 248px;
   --ease-morph: cubic-bezier(0.45, 0, 0.12, 1);
-  --bg: #f4f3ef;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f6f5f1;
-  --surface-3: #eceae4;
-  --border: #e7e5df;
-  --border-strong: #d6d3cb;
-  --ink: #18211f;
-  --ink-soft: #5b6461;
-  --ink-faint: #8d9390;
+  --surface-2: #f7f7f5;
+  --surface-3: #efefed;
+  --border: #e9e9e7;
+  --border-strong: #d9d9d6;
+  --ink: #1f1f1e;
+  --ink-soft: #5f5e5b;
+  --ink-faint: #73726e;
 
-  --sidebar: #17443e;
-  --sidebar-2: #1d524b;
-  --sidebar-ink: #eef4f1;
-  --sidebar-ink-soft: #b6cbc5;
+  --sidebar: #f7f7f5;
+  --sidebar-2: #efefed;
+  --sidebar-ink: #1f1f1e;
+  --sidebar-ink-soft: #6b6a66;
 
-  --teal: #23655c;
-  --teal-strong: #17443e;
-  --teal-soft: #dbeae4;
-  --teal-mist: #c9ded7;
-  --orange: #e7692c;
-  --orange-strong: #cf5a20;
-  --orange-soft: #fbe3d2;
-  --peach: #f7d9bd;
-  --callout: #f3efe6;
+  --teal: #1f6fd1;
+  --teal-strong: #1858a8;
+  --teal-soft: #e8f0fc;
+  --teal-mist: #c5daf7;
+  --orange: #c2570c;
+  --orange-strong: #9a4409;
+  --orange-soft: #fdf0e6;
+  --amber: #1f6fd1;
+  --amber-soft: #e8f0fc;
+  --amber-ink: #1858a8;
+  --peach: #f6dcc0;
+  --callout: #f7f7f5;
   --on-accent: #ffffff;
+  --hatch: #ececea;
 
-  --pill-green: #dcefe3;
-  --pill-green-ink: #2b7650;
-  --pill-orange: #fde4d3;
-  --pill-orange-ink: #c35a22;
-  --pill-blue: #e1ebf7;
-  --pill-blue-ink: #2f669f;
-  --pill-gray: #efeeea;
-  --pill-gray-ink: #6b6660;
-  --pill-purple: #ece5f8;
-  --pill-purple-ink: #7351b8;
+  --pill-green: #e6f4ea;
+  --pill-green-ink: #1e7b45;
+  --pill-orange: #fdf0e6;
+  --pill-orange-ink: #9a4409;
+  --pill-blue: #e8f0fc;
+  --pill-blue-ink: #1858a8;
+  --pill-gray: #efefed;
+  --pill-gray-ink: #5f5e5b;
+  --pill-purple: #fbe9e7;
+  --pill-purple-ink: #b3261e;
 
-  --file-pdf: #8c63d6;
-  --file-md: #2f79c4;
-  --file-xls: #ec6f2f;
-  --file-doc: #2b8a5e;
+  --file-pdf: #c4321c;
+  --file-md: #1f6fd1;
+  --file-xls: #1e7b45;
+  --file-doc: #1858a8;
 
-  --series-1: #00806b;
-  --series-2: #e2621f;
-  --series-3: #8657cc;
-  --series-4: #2e9bc2;
+  --series-1: #1f6fd1;
+  --series-2: #8fb6ec;
+  --series-3: #a3a29e;
+  --series-4: #c2570c;
 
-  --danger: #c4452f;
-  --success: #2b7650;
+  --danger: #c4321c;
+  --success: #1e7b45;
 
-  --shadow-card:
-    0 1px 2px rgb(20 30 28 / 0.04), 0 6px 20px -14px rgb(20 30 28 / 0.14);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.03);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -74,7 +70,8 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -96,6 +93,10 @@
   --color-orange: var(--orange);
   --color-orange-strong: var(--orange-strong);
   --color-orange-soft: var(--orange-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-ink: var(--amber-ink);
+  --color-hatch: var(--hatch);
   --color-peach: var(--peach);
   --color-callout: var(--callout);
   --color-on-accent: var(--on-accent);
@@ -121,10 +122,6 @@
   --color-success: var(--success);
 }
 
-:root[data-sidebar="collapsed"] {
-  --sidebar-w: 76px;
-}
-
 html {
   background: var(--bg);
 }
@@ -137,27 +134,38 @@ body {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 10px;
   box-shadow: var(--shadow-card);
 }
 
-.serif {
+.serif,
+.display {
   font-family: var(--font-serif);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.eyebrow {
+  font-size: 13px;
   font-weight: 500;
-  font-variation-settings:
-    "SOFT" 30,
-    "opsz" 72;
-  letter-spacing: -0.015em;
+}
+
+.hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--hatch) 0 1px,
+    transparent 1px 6px
+  );
 }
 
 ::selection {
-  background: var(--orange-soft);
+  background: var(--amber-soft);
 }
 
 /* Em @layer base para que utilitários como outline-none possam sobrescrever */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--orange);
+    outline: 2px solid var(--amber);
     outline-offset: 2px;
   }
 }
@@ -235,27 +243,6 @@ body {
 
 .animate-fade {
   animation: fade 320ms ease both;
-}
-
-/* Escala do painel: a referência foi desenhada para ~1600 px; em telas menores
-   a interface inteira encolhe na mesma proporção em vez de ficar apertada. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  html {
-    --zoom: 0.74;
-    zoom: 0.74;
-  }
-}
-@media (min-width: 1280px) and (max-width: 1439px) {
-  html {
-    --zoom: 0.8;
-    zoom: 0.8;
-  }
-}
-@media (min-width: 1440px) and (max-width: 1679px) {
-  html {
-    --zoom: 0.88;
-    zoom: 0.88;
-  }
 }
 
 /* Prévia do chat → chat em tela cheia: o cartão cresce e as peças deslizam para o lugar novo */
@@ -1124,6 +1111,7 @@ body {
 }
 
 /* Evidência dentro da resposta do chat */
+/* biome-ignore lint/style/noDescendingSpecificity: ordem de cascata intencional */
 .evidence-mark {
   background-image: linear-gradient(var(--orange-soft), var(--orange-soft));
   background-repeat: no-repeat;
@@ -1244,6 +1232,7 @@ body {
   gap: 5px;
   margin-right: 6px;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: ordem de cascata intencional */
 .demo-dots span {
   width: 6px;
   height: 6px;
@@ -1323,3 +1312,171 @@ body {
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: fim do bloco */
+
+html[data-home] .public-header {
+  position: absolute;
+  inset-inline: 0;
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  color: var(--on-accent);
+}
+html[data-home] .public-header a {
+  color: rgb(255 255 255 / 0.92);
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.35);
+}
+html[data-home] .public-header a:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+html[data-home] .public-header .brand-mark {
+  background: var(--on-accent);
+  color: var(--teal);
+}
+
+html.hero-leaving [data-hero] .hero-photo {
+  opacity: 0;
+  transform: scale(1.06);
+  transition:
+    opacity 260ms cubic-bezier(0.4, 0, 1, 1),
+    transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+html.hero-leaving [data-hero] .hero-copy {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity 180ms ease-in,
+    transform 220ms ease-in;
+}
+html.hero-leaving .public-header,
+html.hero-leaving main > :not([data-hero]) {
+  opacity: 0;
+  transition: opacity 180ms ease-in;
+}
+html.hero-leaving [data-hero] form {
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 12px 32px -18px rgb(0 0 0 / 0.18);
+  transition: box-shadow 260ms ease-out;
+}
+
+html.vt-hero .chat-side {
+  view-transition-name: chat-side;
+}
+html.vt-hero #lina-chat-page {
+  /* biome-ignore lint/complexity/noImportantStyles: precisa vencer o nome dado inline pelo React */
+  view-transition-name: none !important;
+}
+html.vt-hero .chat-doc {
+  view-transition-name: chat-doc;
+}
+html.vt-hero::view-transition {
+  background: var(--bg);
+}
+html.vt-hero::view-transition-old(root) {
+  animation: 160ms ease-out both vt-fade-out;
+}
+html.vt-hero::view-transition-new(root) {
+  animation: 280ms ease-out 200ms both vt-fade-in;
+}
+html.vt-hero::view-transition-group(.lina-part) {
+  animation-duration: 540ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 4;
+}
+html.vt-hero::view-transition-image-pair(.lina-part) {
+  animation: none;
+}
+/* Mesmo tempo e curva nas duas imagens: com o plus-lighter a soma fica opaca, sem "fantasma" no meio do voo */
+html.vt-hero::view-transition-old(.lina-part),
+html.vt-hero::view-transition-new(.lina-part) {
+  animation-duration: 320ms;
+  animation-delay: 60ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+html.vt-hero::view-transition-old(.lina-part) {
+  animation-name: vt-fade-out;
+}
+html.vt-hero::view-transition-old(lina-composer),
+html.vt-hero::view-transition-new(lina-composer) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+html.vt-hero::view-transition-old(lina-q-first),
+html.vt-hero::view-transition-new(lina-q-first) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: center;
+}
+html.vt-hero::view-transition-new(.lina-part) {
+  animation-name: vt-fade-in;
+}
+html.vt-hero::view-transition-new(chat-side) {
+  animation: 380ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both vt-from-left;
+}
+html.vt-hero::view-transition-new(chat-doc) {
+  animation: 440ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both vt-from-right;
+}
+html.vt-hero::view-transition-old(chat-side),
+html.vt-hero::view-transition-old(chat-doc) {
+  display: none;
+}
+@keyframes vt-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes vt-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+.doc-in {
+  animation: doc-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes doc-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+.hl-mark {
+  color: var(--ink);
+  border-radius: 2px;
+  padding-inline: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background-color: transparent;
+  background-image: linear-gradient(var(--teal-mist), var(--teal-mist));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: hl-sweep 650ms cubic-bezier(0.65, 0, 0.35, 1) 260ms both;
+}
+@keyframes hl-sweep {
+  from {
+    background-size: 0% 100%;
+  }
+}
+.doc-skeleton {
+  animation: doc-skeleton 1.4s ease-in-out infinite;
+}
+@keyframes doc-skeleton {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doc-in,
+  .hl-mark,
+  .doc-skeleton {
+    animation: none;
+  }
+}
+
+

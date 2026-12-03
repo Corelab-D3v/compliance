@@ -109,6 +109,40 @@ Outros comandos úteis: `npm test` (testes da API), `npm run lint`, `npm run typ
 
 Tudo é fictício: a estrutura de investimento, o regulamento e suas versões, a FAQ, a tabela de taxas, as políticas e os clientes. Os documentos de [`apps/assistant/corpus`](apps/assistant/corpus) partem do kit do desafio e foram ampliados (regulamento 2.1, política de perfil do investidor, termo de ciência de riscos, política de comunicações). As personas de [`demo/personas`](demo/personas/README.md) trazem em cada arquivo a faixa "FICTÍCIO". Nenhuma regra aqui representa a Glina ou um produto de investimento real.
 
-## Uso de IA e licenças
+## Licenças
 
-`<!-- TODO: declaração de uso de IA e lista de licenças das dependências (em preparação; ficarão nesta seção ou em arquivos linkados daqui) -->`
+O edital só aceita dependências com licença permissiva (nada de GPL ou AGPL). Licenças conferidas no `package-lock.json`.
+
+**Dependências diretas de produção**
+
+| App | Pacotes | Licença |
+|---|---|---|
+| `apps/web` | next, react, react-dom, server-only, zod | MIT |
+| `apps/assistant` | fastify, fastify-plugin, @fastify/cors, @fastify/helmet, @fastify/rate-limit, @fastify/swagger, @scalar/fastify-api-reference, fastify-type-provider-zod, awilix, pg, zod | MIT |
+| | @qdrant/js-client-rest | Apache-2.0 |
+| | dotenv | BSD-2-Clause |
+| `apps/api` | fastify, fastify-plugin, @fastify/cors, @fastify/helmet, @fastify/multipart, @fastify/rate-limit, @fastify/swagger, @scalar/fastify-api-reference, fastify-type-provider-zod, awilix, pg, ioredis, jimp, @jimp/wasm-webp, file-type, unpdf, @sentry/node, zod | MIT |
+| | drizzle-orm, firebase-admin, @aws-sdk/client-s3, @aws-sdk/s3-request-presigner | Apache-2.0 |
+| | dotenv | BSD-2-Clause |
+
+**Árvore completa (inclui dependências transitivas e de desenvolvimento):** MIT, Apache-2.0, BSD, ISC, 0BSD, BlueOak-1.0.0, Zlib e CC0/CC-BY-4.0. Nenhum pacote GPL ou AGPL. Há dois casos de copyleft fraco, que não entram no código do projeto:
+
+- **MPL-2.0:** `lightningcss`, só no build do CSS (Tailwind), fora da imagem que roda.
+- **LGPL-3.0:** `libvips`, binário opcional do `sharp` que o Next usa para otimizar imagens. É carregado como biblioteca dinâmica, sem modificação.
+
+**Serviços e bancos**
+
+| Componente | Uso | Licença |
+|---|---|---|
+| PostgreSQL | banco da API | PostgreSQL License |
+| Apache AGE | grafo de conhecimento (extensão do PostgreSQL) | Apache-2.0 |
+| Qdrant | banco vetorial | Apache-2.0 |
+
+**Modelos de IA (usados por API, nenhum peso no repositório)**
+
+| Modelo | Uso | Licença / termos |
+|---|---|---|
+| NVIDIA Nemotron 3 Ultra | respostas | OpenMDW-1.1 (permissiva, Linux Foundation) |
+| NVIDIA Nemotron 3.5 Embed | embeddings da busca | termos da API da NVIDIA (ver model card) |
+| NVIDIA Magpie TTS Multilingual | leitura da resposta em voz | termos da API da NVIDIA (ver model card) |
+| Google Gemini 2.5 Flash | só no ensemble, desligado por padrão | termos da API do Google (proprietário) |

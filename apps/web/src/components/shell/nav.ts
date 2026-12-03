@@ -28,6 +28,11 @@ export const NAV: NavGroup[] = [
         icon: "alert",
         count: "incidents",
       },
+      {
+        href: "/equipe/configuracao",
+        label: "Configuração",
+        icon: "sparkle",
+      },
     ],
   },
 ];

@@ -11,6 +11,7 @@ import { CasesTable } from "./cases-table";
 import { HubBody, HubHeader, RunStrip, Section, totalOf } from "./hub";
 
 const model = (m: string) => m.split("/").at(-1) ?? m;
+const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
 
 function Dimension({ label, r }: { label: string; r?: Ratio }) {
   const v = r && r.total > 0 ? pct(r.ok, r.total) : null;
@@ -125,6 +126,23 @@ export async function AvaliacoesPage() {
                   label="Citou o documento e o item certos"
                   r={t?.citation}
                 />
+                {latest.summary.latency ? (
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 border-border border-t py-3">
+                    <span className="text-[14px] text-ink">
+                      Tempo para responder
+                      <span className="block text-[12.5px] text-ink-faint">
+                        9 em cada 10 respostas saíram em até{" "}
+                        {secs(latest.summary.latency.p90Ms)}
+                      </span>
+                    </span>
+                    <span className="font-medium text-[14px] text-ink tabular-nums">
+                      {secs(latest.summary.latency.medianMs)}
+                      <span className="ml-1 font-normal text-[12px] text-ink-faint">
+                        mediana
+                      </span>
+                    </span>
+                  </div>
+                ) : null}
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-border border-t py-3 text-[13px]">
                   <span className="text-ink-soft">Modelo que respondeu</span>
                   <span className="max-w-[260px] truncate text-ink-soft">
@@ -206,6 +224,9 @@ export async function AvaliacoesPage() {
                         <span className="block text-[12.5px] text-ink-faint">
                           {dateBR(e.createdAt)} às {timeBR(e.createdAt)} ·{" "}
                           {model(e.chatModel)}
+                          {e.summary.latency
+                            ? ` · ${secs(e.summary.latency.medianMs)} por resposta`
+                            : ""}
                         </span>
                       </span>
                       <span className="text-[13px] tabular-nums">

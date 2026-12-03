@@ -23,6 +23,9 @@ export const evaluationSchema = z.object({
     ),
     categories: z.array(z.object({ name: z.string(), pass: ratio })),
     failures: z.array(z.string()).default([]),
+    latency: z
+      .object({ medianMs: z.number(), p90Ms: z.number(), meanMs: z.number() })
+      .nullish(),
   }),
 });
 

@@ -14,6 +14,8 @@ type ResolvePanelProps = {
   question: string;
   faqNextItem: string;
   faqVersion: string;
+  canEdit: boolean;
+  login: React.ReactNode;
 };
 
 /** A resposta da equipe e, se a dúvida for comum, o rascunho do novo item do FAQ. */
@@ -24,6 +26,8 @@ export function ResolvePanel({
   question,
   faqNextItem,
   faqVersion,
+  canEdit,
+  login,
 }: ResolvePanelProps) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
     updateHandoff,
@@ -63,7 +67,7 @@ export function ResolvePanel({
           name="resolution"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          readOnly={resolved}
+          readOnly={resolved || !canEdit}
           rows={4}
           placeholder="Escreva em português simples. Se a regra não existe nos documentos, diga isso e o que a pessoa pode fazer."
           className="block min-h-[132px] w-full resize-y bg-surface px-5 py-4 text-[15px] text-ink leading-relaxed outline-none placeholder:text-ink-faint read-only:bg-surface-2"
@@ -81,7 +85,10 @@ export function ResolvePanel({
             {state.message}
           </p>
         ) : null}
-        {!resolved ? (
+        {!resolved && !canEdit ? (
+          <div className="border-border border-t px-5 py-3">{login}</div>
+        ) : null}
+        {!resolved && canEdit ? (
           <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-5 py-3">
             <p className="mr-auto text-[12px] text-ink-soft">
               Português simples. Cite o documento quando houver.
@@ -141,7 +148,7 @@ export function ResolvePanel({
               </p>
               <button
                 type="button"
-                disabled={!ready || faqDone}
+                disabled={!canEdit || !ready || faqDone}
                 onClick={() => setFaqDone(true)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,transform] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
               >

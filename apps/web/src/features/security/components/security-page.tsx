@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Pill, type PillTone } from "@/components/ui/pill";
+import { AdminOnly } from "@/features/auth/components/admin-only";
 import { getStats } from "@/features/handoffs/services/handoffs.service";
 import { cn } from "@/lib/cn";
 import { ago, dateBR, timeBR } from "@/lib/format";
@@ -170,11 +171,16 @@ function Detail({ incident }: { incident: Incident }) {
       </div>
 
       <footer className="border-border border-t bg-surface-2/50 px-5 py-4 sm:px-6">
-        <StatusButtons
-          key={`${incident.id}${incident.status}`}
-          id={incident.id}
-          status={incident.status}
-        />
+        <AdminOnly
+          action="mudar o status"
+          back={`/equipe/seguranca?id=${incident.id}`}
+        >
+          <StatusButtons
+            key={`${incident.id}${incident.status}`}
+            id={incident.id}
+            status={incident.status}
+          />
+        </AdminOnly>
       </footer>
     </article>
   );

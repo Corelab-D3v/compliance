@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
+import { AdminOnly } from "@/features/auth/components/admin-only";
 import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import {
@@ -297,11 +298,16 @@ export async function DocumentDetail({
 
           <div className="border-border border-t pt-4 max-lg:hidden">
             <p className="text-[12px] text-ink-faint">Para a equipe</p>
-            <DocumentStatus
-              key={String(doc.active)}
-              id={doc.id}
-              active={doc.active}
-            />
+            <AdminOnly
+              action="ativar ou desativar"
+              back={`/documentos/${doc.id}`}
+            >
+              <DocumentStatus
+                key={String(doc.active)}
+                id={doc.id}
+                active={doc.active}
+              />
+            </AdminOnly>
           </div>
         </aside>
 

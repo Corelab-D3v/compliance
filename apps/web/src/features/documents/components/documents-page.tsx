@@ -1,3 +1,4 @@
+import { AdminOnly } from "@/features/auth/components/admin-only";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { byTitle, vigenciaOf } from "@/lib/vigencia";
 import { listDocuments } from "../services/documents.service";
@@ -52,7 +53,9 @@ export async function DocumentsPage({
             pergunta.
           </p>
         </div>
-        <UploadButton />
+        <AdminOnly action="enviar uma versão nova" back="/documentos">
+          <UploadButton />
+        </AdminOnly>
       </div>
 
       <div className="mt-10">

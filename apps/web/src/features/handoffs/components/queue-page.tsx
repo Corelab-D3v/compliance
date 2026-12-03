@@ -4,6 +4,7 @@ import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
 import { LinaFace } from "@/components/ui/lina";
 import { VigenciaRuler } from "@/components/ui/vigencia-ruler";
+import { AdminOnly } from "@/features/auth/components/admin-only";
 import {
   getDocument,
   listDocuments,
@@ -13,6 +14,7 @@ import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { docKind, parseDoc, protocolOf } from "@/lib/documents";
 import { ago, dateBR, timeBR } from "@/lib/format";
+import { sessionUser } from "@/lib/session";
 import { byTitle, dmy, vigenciaOf } from "@/lib/vigencia";
 import {
   getHandoff,
@@ -176,7 +178,9 @@ function Detail({
   faq,
   docs,
   now,
+  canEdit,
 }: {
+  canEdit: boolean;
   handoff: Handoff;
   attachments: Attachment[];
   faq: { next: string; version: string };
@@ -315,6 +319,15 @@ function Detail({
           question={question}
           faqNextItem={faq.next}
           faqVersion={faq.version}
+          canEdit={canEdit}
+          login={
+            <AdminOnly
+              action="responder e resolver"
+              back={`/equipe/fila?id=${handoff.id}`}
+            >
+              {null}
+            </AdminOnly>
+          }
         />
       </div>
 
@@ -359,7 +372,12 @@ function Detail({
         >
           <FileList files={attachments.filter((a) => !a.conversationId)} />
           <div className="mt-3">
-            <AttachmentUpload id={handoff.id} />
+            <AdminOnly
+              action="anexar arquivos"
+              back={`/equipe/fila?id=${handoff.id}`}
+            >
+              <AttachmentUpload id={handoff.id} />
+            </AdminOnly>
           </div>
         </Panel>
       </aside>
@@ -374,6 +392,7 @@ export async function QueuePage({
 }) {
   const sp = await searchParams;
   const status = TABS.find((t) => t.status === sp.status)?.status ?? "pending";
+  const user = await sessionUser();
   const [list, stats, docs] = await Promise.all([
     listHandoffs(status),
     getStats(),
@@ -630,6 +649,7 @@ export async function QueuePage({
               faq={faq}
               docs={docs}
               now={now}
+              canEdit={user?.admin === true}
             />
           ) : (
             <div className="grid h-64 place-items-center rounded-[14px] border border-border bg-surface text-[14px] text-ink-soft">

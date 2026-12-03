@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { AuthSync } from "@/features/auth/components/auth-sync";
 import "./globals.css";
 
 const inter = Inter({
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={inter.variable} suppressHydrationWarning>
       <body className="min-h-dvh font-sans text-[14px] text-ink antialiased">
         {children}
+        <AuthSync />
       </body>
     </html>
   );

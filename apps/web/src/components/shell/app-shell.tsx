@@ -6,6 +6,7 @@ import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { Wordmark } from "@/components/ui/brand";
 import { Icon } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
+import { AccountMenu } from "@/features/auth/components/account-menu";
 import {
   getNavCounts,
   type NavCounts,
@@ -23,6 +24,7 @@ function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
           <Link
             key={item.href}
             href={item.href}
+            prefetch
             aria-current={on ? "page" : undefined}
             className={cn(
               "inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] transition-colors",
@@ -67,13 +69,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
-        <div className="flex h-14 w-full items-center justify-between gap-3 px-4 sm:px-8 lg:h-[60px]">
+        <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-8 lg:h-[60px]">
           <Link
             href="/equipe"
             aria-label="Lina, área da equipe"
             className="flex items-center gap-2.5 rounded-[6px] outline-offset-4"
           >
-            <Wordmark />
+            <Wordmark className="max-sm:[&>span:last-child]:hidden" />
             <span className="rounded-full border border-border px-2 py-0.5 text-[12px] text-ink-soft max-sm:hidden">
               Equipe
             </span>
@@ -89,6 +91,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Icon name="arrowLeft" size={16} />
               <span className="max-sm:sr-only">Voltar ao site</span>
             </Link>
+            <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
+            <Suspense>
+              <AccountMenu />
+            </Suspense>
           </nav>
         </div>
       </header>

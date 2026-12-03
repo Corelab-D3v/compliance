@@ -6,6 +6,7 @@ import { type ReactNode, Suspense } from "react";
 import { Wordmark } from "@/components/ui/brand";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
+import { AccountMenu } from "@/features/auth/components/account-menu";
 import { cn } from "@/lib/cn";
 
 const LINKS: {
@@ -25,7 +26,7 @@ const LINKS: {
     href: "/avaliacoes",
     label: "Transparência",
     icon: "trend",
-    match: ["/avaliacoes", "/conformidade"],
+    match: ["/avaliacoes", "/conformidade", "/busca"],
   },
 ];
 
@@ -38,6 +39,7 @@ function Links({ pathname }: { pathname: string }) {
           <Link
             key={l.href}
             href={l.href}
+            prefetch
             aria-current={on ? "page" : undefined}
             className={cn(
               "inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] transition-colors",
@@ -82,6 +84,10 @@ export function PublicShell({ children }: { children: ReactNode }) {
               <Icon name="users" size={16} />
               <span className="max-sm:sr-only">Área da equipe</span>
             </Link>
+            <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
+            <Suspense>
+              <AccountMenu team={false} />
+            </Suspense>
           </nav>
         </div>
       </header>

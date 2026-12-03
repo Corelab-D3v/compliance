@@ -63,3 +63,26 @@ export async function deleteSession() {
   (await cookies()).delete(SESSION_COOKIE);
   return new Response(null, { status: 204 });
 }
+
+const claimsSchema = z.object({
+  exp: z.number(),
+  admin: z.boolean().optional(),
+  email: z.string().optional(),
+  name: z.string().optional(),
+});
+
+export type SessionUser = { email?: string; name?: string; admin: boolean };
+
+export async function sessionUser(): Promise<SessionUser | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const c = claimsSchema.parse(
+      JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()),
+    );
+    if (c.exp * 1000 < Date.now()) return null;
+    return { email: c.email, name: c.name, admin: c.admin === true };
+  } catch {
+    return null;
+  }
+}

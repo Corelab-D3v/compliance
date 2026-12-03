@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "d3-force": "^3.0.1",
+    "firebase": "^13.4.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/d3-force": "^3.0.10",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",

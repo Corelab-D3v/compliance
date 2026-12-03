@@ -82,7 +82,8 @@ export function HubSkeleton() {
         <Bar className="h-3.5 w-24 bg-surface-2" />
         <Bar className="mt-4 h-12 w-[460px] max-w-full" />
         <Bar className="mt-4 h-4 w-[380px] max-w-full bg-surface-2" />
-        <div className="mt-10 grid w-full max-w-[560px] grid-cols-2 gap-6">
+        <div className="mt-10 grid w-full max-w-[760px] grid-cols-3 gap-6">
+          <Bar className="h-14 bg-surface-2" />
           <Bar className="h-14 bg-surface-2" />
           <Bar className="h-14 bg-surface-2" />
         </div>

@@ -17,26 +17,35 @@ const TABS = [
     label: "Conformidade",
     hint: "As regras em números",
   },
+  {
+    href: "/busca",
+    n: "03",
+    label: "Como ela busca",
+    hint: "O grafo e o caminho da pergunta",
+  },
 ] as const;
 
 export function HubHeader({
   active,
+  title = "Como a Lina é testada",
+  lead = "Toda mudança no jeito dela responder passa por uma prova com gabarito. Aqui ficam as notas, o histórico e o que cada regra exige.",
 }: {
   active: (typeof TABS)[number]["href"];
+  title?: string;
+  lead?: string;
 }) {
   return (
     <header className="mx-auto max-w-[760px] pt-12 text-center lg:pt-16">
       <p className="text-[13px] text-ink-faint">Transparência</p>
       <h1 className="display mt-3 text-[clamp(32px,4.2vw,52px)] text-ink leading-[1.05]">
-        Como a Lina é testada
+        {title}
       </h1>
       <p className="mx-auto mt-4 max-w-[54ch] text-[16px] text-ink-soft leading-relaxed">
-        Toda mudança no jeito dela responder passa por uma prova com gabarito.
-        Aqui ficam as notas, o histórico e o que cada regra exige.
+        {lead}
       </p>
       <nav
         aria-label="Seções da transparência"
-        className="mx-auto mt-10 grid max-w-[560px] grid-cols-2 gap-6 text-left"
+        className="mx-auto mt-10 grid max-w-[760px] grid-cols-3 gap-4 sm:gap-6 text-left"
       >
         {TABS.map((t) => {
           const on = t.href === active;
@@ -44,6 +53,7 @@ export function HubHeader({
             <Link
               key={t.href}
               href={t.href}
+              prefetch
               aria-current={on ? "page" : undefined}
               className={cn(
                 "group border-t-2 pt-3 transition-colors",
@@ -61,7 +71,9 @@ export function HubHeader({
               >
                 {t.label}
               </span>
-              <span className="block text-[13px] text-ink-faint">{t.hint}</span>
+              <span className="block text-[13px] text-ink-faint max-sm:hidden">
+                {t.hint}
+              </span>
             </Link>
           );
         })}

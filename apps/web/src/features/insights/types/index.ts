@@ -1,0 +1,97 @@
+import { z } from "zod";
+
+export const nodeKindSchema = z.enum([
+  "documento",
+  "versao",
+  "item",
+  "conceito",
+]);
+
+export const graphNodeSchema = z.object({
+  id: z.string(),
+  tipo: nodeKindSchema,
+  rotulo: z.string(),
+  documento: z.string().nullish(),
+  versao: z.string().nullish(),
+  item: z.string().nullish(),
+  vigente: z.boolean(),
+  validFrom: z.string().nullish(),
+  validTo: z.string().nullish(),
+});
+
+export const graphSchema = z.object({
+  collection: z.string(),
+  date: z.string(),
+  nodes: z.array(graphNodeSchema),
+  edges: z.array(
+    z.object({ de: z.string(), para: z.string(), tipo: z.string() }),
+  ),
+});
+
+export const itemDetailSchema = graphNodeSchema.extend({
+  texto: z.string(),
+  cita: z.array(graphNodeSchema),
+  citadoPor: z.array(graphNodeSchema),
+});
+
+const hitSchema = z.object({
+  id: z.string(),
+  score: z.number(),
+  documento: z.string(),
+  versao: z.string(),
+  item: z.string(),
+  titulo: z.string(),
+});
+
+export const traceSchema = z.object({
+  question: z.string(),
+  referenceDate: z.string(),
+  mentions: z.object({
+    concepts: z.array(z.string()),
+    documents: z.array(z.string()),
+    items: z.array(
+      z.object({ numero: z.string(), documento: z.string().nullish() }),
+    ),
+    dates: z.array(z.string()),
+  }),
+  graph: z.array(hitSchema),
+  vector: z.array(hitSchema),
+  fused: z.array(
+    hitSchema.extend({ via: z.enum(["vetor", "grafo"]), rank: z.number() }),
+  ),
+  mode: z.object({ graphRag: z.enum(["on", "off"]) }),
+});
+
+export type GraphNode = z.infer<typeof graphNodeSchema>;
+export type Graph = z.infer<typeof graphSchema>;
+export type ItemDetail = z.infer<typeof itemDetailSchema>;
+export type Trace = z.infer<typeof traceSchema>;
+export type Hit = z.infer<typeof hitSchema>;
+
+export type PlacedNode = {
+  id: string;
+  tipo: GraphNode["tipo"];
+  label: string;
+  title: string;
+  group: number;
+  x: number;
+  y: number;
+  r: number;
+  vigente: boolean;
+  doc?: string;
+  item?: string | null;
+  version?: string | null;
+  validFrom?: string | null;
+  validTo?: string | null;
+};
+
+export type PlacedEdge = { a: number; b: number; tipo: string };
+
+export type PlacedGraph = {
+  date: string;
+  width: number;
+  height: number;
+  nodes: PlacedNode[];
+  edges: PlacedEdge[];
+  docs: { id: string; label: string; group: number; items: number }[];
+};

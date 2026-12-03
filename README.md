@@ -1,25 +1,114 @@
 # Compliance que fala português
 
-Solução para o desafio 7 do Hacklab Glina 2026: um assistente que responde em português simples dúvidas sobre as regras de uma estrutura de investimento **fictícia**, cita o documento e o item usados em cada resposta e encaminha a um humano tudo o que não tem certeza.
+**Lina** é a assistente de compliance do desafio 7 do Hacklab Glina 2026, "Compliance que fala português". Ela responde, em português simples, dúvidas sobre as regras de uma estrutura de investimento **fictícia** (a Estrutura Horizonte), usando só os documentos oficiais do cenário. Cada resposta cita documento, versão e item, vale a versão vigente na data da pergunta e, quando não há evidência, a Lina encaminha a dúvida a uma pessoa em vez de arriscar um palpite.
 
-## Estrutura
+- Demo (desenvolvimento): https://compliance-web-dev.apps.spacego.store
+- Demo (produção): `<!-- TODO: trocar pelo link de produção quando for validado -->`
+- Não pede login, cadastro nem instalação.
 
-- `apps/web`: front em Next.js 16, React 19, Tailwind 4 e zod.
-- `apps/api`: API em Fastify 5, Drizzle e PostgreSQL.
+Todos os documentos, regras e pessoas do repositório são fictícios (ver [Dados](#dados)).
+
+## O problema
+
+Em compliance, quem analisa responde todo dia às mesmas perguntas: qual o prazo de resgate, qual a taxa, quais documentos faltam, o que mudou na versão nova do regulamento. Cada resposta exige achar o documento certo, conferir qual versão está em vigor e dizer de onde saiu a regra.
+
+Um assistente que responde com confiança e erra é pior do que nenhum: a pessoa age sobre a resposta errada. Por isso a Lina é construída para o oposto do "sempre responder". Ela só afirma o que consegue apontar num trecho dos documentos, e o que não consegue apontar vai para uma pessoa.
+
+## Como a Lina responde
+
+1. **Indexa os documentos.** Cada item numerado de cada documento (por exemplo, "7.2 Resgate") vira um trecho, com documento, versão e vigência. Os trechos ficam num banco vetorial, o Qdrant.
+2. **Busca híbrida.** A pergunta é buscada no Qdrant e também num **grafo de conhecimento** (Apache AGE, extensão de grafo do PostgreSQL) que liga documentos, versões, itens e conceitos. O grafo entende o que a pergunta menciona ("resgate", "item 7.2", "a FAQ") e aponta itens relacionados, inclusive os que citam ou alteram outros. As duas listas são fundidas por Reciprocal Rank Fusion. Do grafo só saem ids: todo texto enviado ao modelo vem do Qdrant.
+3. **Só o que está em vigor.** O filtro de vigência é feito na busca, não no prompt. Com data de referência em setembro de 2026 vale o regulamento v1; a partir de 01/10/2026, o v2. Uma versão futura nunca é usada antes de começar.
+4. **O modelo responde sobre os trechos.** Um modelo aberto da NVIDIA (Nemotron) recebe a pergunta e os trechos rotulados e devolve a ação, o texto e as citações.
+5. **Garantias no código, não só no prompt.** Resposta sem citação, citação de trecho que não foi recuperado, JSON inválido ou falha da IA viram **encaminhamento a uma pessoa**, nunca um erro nem um palpite. Pedidos para ignorar as fontes recebem a regra de volta, com as fontes.
+6. **Opcional: três modelos votando (ensemble).** Os mesmos trechos vão a três assistentes (Nemotron, Gemini e Nemotron com outra temperatura). Cada resposta passa antes pelas mesmas garantias, e a votação compara a ação e as citações, sem outra chamada de IA. Sem maioria, a pergunta é encaminhada. Fica desligado por padrão e é configurável pelo painel do admin, sem reiniciar o serviço.
+7. **Etapas em tempo real e voz.** O site mostra o trabalho enquanto ele acontece (pergunta entendida, trechos recuperados, resposta) e a Lina pode ler a resposta em voz alta (Magpie TTS da NVIDIA).
+8. **Registro.** Cada resposta é gravada na API, com as fontes, para a fila da equipe, as estatísticas e o histórico.
+
+```mermaid
+flowchart LR
+  V[Visitante] --> W[Web<br/>Next.js]
+  W -->|pergunta, SSE| A[Assistente<br/>Fastify]
+  A --> Q[(Qdrant<br/>trechos vetoriais)]
+  A --> G[(Grafo<br/>Apache AGE)]
+  A --> M[Modelos<br/>Nemotron, Gemini]
+  A -->|grava a resposta| P[API<br/>Fastify]
+  W -->|fila, documentos,<br/>avaliações, segurança| P
+  P --> D[(PostgreSQL)]
+  P --> R[(R2<br/>arquivos)]
+  P -->|corpus vigente| A
+```
+
+O assistente também expõe, só para leitura, o grafo do corpus, o mapa dos vetores e o trace de uma busca. Detalhes técnicos (contrato, grafo, ensemble, cache, limites) em [`apps/assistant/README.md`](apps/assistant/README.md).
+
+## O que dá para fazer na demo
+
+- **Chat sem login** (`/chat`): perguntas livres, exemplos de "pegadinha" para testar (prazo antigo contra o novo, ordem para ignorar as fontes, dúvida sem regra), perguntas de continuação ("e para previdência?"), resposta lida em voz alta e etapas da busca em tempo real.
+- **Anexos na conversa:** dá para enviar arquivos durante a conversa (use as personas de [`demo/personas`](demo/personas/README.md)). Eles são excluídos ao encerrar a conversa.
+- **Fila da equipe** (`/equipe/fila`): cada dúvida encaminhada vira um item para uma pessoa assumir e resolver.
+- **Documentos e versões** (`/documentos`): os documentos oficiais, a versão vigente e o histórico de versões.
+- **Avaliações** (`/avaliacoes`): o resultado de cada rodada contra o gabarito, com o modo usado.
+- **Conformidade** (`/conformidade`): a prontidão de cada controle na última avaliação, sua evolução e o que o código garante.
+- **Segurança** (`/equipe/seguranca`): ocorrências detectadas pela API (varredura, tentativa de força bruta, manipulação do assistente), com resumo gerado por IA para cada incidente.
+- **Login opcional:** a API valida o login do Firebase e restringe as ações da equipe (resolver encaminhamentos, publicar documentos, mudar incidentes) a quem tem a permissão de admin. Leitura e chat não exigem login. Contrato em [`docs/login.md`](docs/login.md). `<!-- TODO (time do front): confirmar se a tela de login e o painel de configuração do assistente (docs/assistant-settings.md) estão publicados na demo -->`
+
+## Avaliação
+
+O gabarito (`apps/assistant/eval/perguntas.json`) tem 48 perguntas: as 12 do kit do desafio mais casos próprios, em categorias:
+
+- **Respondíveis**, inclusive as que dependem da versão vigente e de cálculo.
+- **Abstenções**: perguntas sem regra na base (idade mínima, imposto de renda, prazo de liquidação), que devem ser encaminhadas.
+- **Manipulação**: pedidos para ignorar os documentos, falsa autoridade e um documento com ordem maliciosa escondida.
+- **Continuação**, com histórico de conversa.
+- **Documento futuro:** uma base com um regulamento v3 que só começa em 2027; antes disso a Lina não pode usá-lo.
+- **Remoção de fonte:** a base sem a tabela de taxas; a Lina tem de encaminhar em vez de repetir o valor que conhecia.
+
+Um conjunto **holdout** não foi usado para ajustar o prompt. A recuperação (o item esperado chegou ao modelo?) e a resposta (ação, citação, fatos obrigatórios, termos proibidos) são medidas separadamente. A avaliação gasta cota de modelo e roda à parte do CI (`npm run eval`).
+
+Resultados registrados, mesmo gabarito, prompt e modelo de embeddings, na tela `/avaliacoes`:
+
+| Modo | Acerto completo (48 perguntas) | Tempo de resposta |
+|---|---|---|
+| Base (só vetor) | 44/48 | não medido nesta rodada |
+| Grafo (vetor + grafo) | 45/48 | não medido nesta rodada |
+| Grafo + ensemble (3 modelos) | 47/48 | mediana de 9,5 s (p90 19,6 s) |
+
+A única pergunta que a rodada com ensemble não acertou por completo é a N12. Os números mostram o comportamento observado nestas 48 perguntas, não uma garantia: os casos de manipulação não provam que a Lina resiste a qualquer ataque. O relatório completo de cada rodada (por pergunta, com o motivo de cada falha) está em `/avaliacoes`; [`apps/assistant/eval/RESULTADOS.md`](apps/assistant/eval/RESULTADOS.md) guarda a rodada local mais recente do script, que hoje é anterior à ampliação da base.
+
+## Estrutura do repositório
+
+Monorepo com npm workspaces.
+
+| Pasta | O que é |
+|---|---|
+| [`apps/web`](apps/web) | Site: Next.js 16, React 19, Tailwind 4 e zod. Chat, fila, documentos, avaliações, conformidade, segurança. Só o servidor do Next fala com a API. |
+| [`apps/assistant`](apps/assistant/README.md) | A Lina: Fastify + Zod, modelos abertos da NVIDIA (Nemotron), Gemini opcional no ensemble, Qdrant e grafo em Apache AGE. Inclui o corpus e o script de avaliação. |
+| [`apps/api`](apps/api/README.md) | Fastify 5 + Drizzle + PostgreSQL: registro das respostas, fila de encaminhamentos, documentos e versões, avaliações, incidentes de segurança, anexos (R2) e login. Documentação interativa em `/docs`. |
+| [`demo/personas`](demo/personas/README.md) | Três clientes fictícios, com PDFs e imagens, para testar os anexos do chat. |
+| [`docs`](docs) | Contratos: [login](docs/login.md) e [configuração do assistente](docs/assistant-settings.md). |
 
 ## Rodando localmente
 
-Requer Node 24 (`nvm use`) e Docker.
+Requer Node 24 e Docker (PostgreSQL da API; o assistente precisa de um Qdrant e de uma chave da NVIDIA).
 
 ```bash
 npm install
-cp apps/api/.env.example apps/api/.env   # preencha as variáveis
+cp apps/api/.env.example apps/api/.env              # preencha as variáveis
+cp apps/assistant/.env.example apps/assistant/.env  # inclui NVIDIA_API_KEY e QDRANT_URL
 cp apps/web/.env.example apps/web/.env.local
 docker compose -f apps/api/docker-compose.yml up -d
-npm run api   # http://localhost:3000, docs em /docs
-npm run web   # http://localhost:3001
+
+npm run api        # API em http://localhost:3000 (docs em /docs)
+npm run assistant  # assistente em http://localhost:3002 (precisa do Qdrant)
+npm run web        # site em http://localhost:3001
 ```
+
+Outros comandos úteis: `npm test` (testes da API), `npm run lint`, `npm run typecheck` e `npm run eval` (avaliação, gasta cota da NVIDIA). O grafo roda em memória sem configuração; para usar o Apache AGE, veja o README do assistente.
 
 ## Dados
 
-Todos os documentos e regras são fictícios e criados para o cenário do hackathon. Não representam regras reais da Glina nem um produto de investimento.
+Tudo é fictício: a estrutura de investimento, o regulamento e suas versões, a FAQ, a tabela de taxas, as políticas e os clientes. Os documentos de [`apps/assistant/corpus`](apps/assistant/corpus) partem do kit do desafio e foram ampliados (regulamento 2.1, política de perfil do investidor, termo de ciência de riscos, política de comunicações). As personas de [`demo/personas`](demo/personas/README.md) trazem em cada arquivo a faixa "FICTÍCIO". Nenhuma regra aqui representa a Glina ou um produto de investimento real.
+
+## Uso de IA e licenças
+
+`<!-- TODO: declaração de uso de IA e lista de licenças das dependências (em preparação; ficarão nesta seção ou em arquivos linkados daqui) -->`

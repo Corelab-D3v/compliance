@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { env } from "@/core/config/env.js";
 import { container } from "@/core/di/container.js";
-import { clientIp } from "@/infra/http/client-ip.js";
+import { limit } from "@/infra/plugins/rate-limit.js";
 import type { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import {
 	AskBodySchema,
@@ -18,11 +18,7 @@ export async function questionsRoutes(app: FastifyInstance) {
 
 	// Cada pergunta gasta cota da NVIDIA: limite próprio, mais apertado que o global, e um contador
 	// só para as duas rotas (com `config.rateLimit` cada rota teria o seu e a cota dobraria)
-	const askLimit = fastify.rateLimit({
-		max: env.ASK_RATE_LIMIT_MAX,
-		timeWindow: "1 minute",
-		keyGenerator: clientIp,
-	});
+	const askLimit = fastify.rateLimit(limit(env.ASK_RATE_LIMIT_MAX, "ask"));
 	const config = { rateLimit: false as const };
 
 	fastify.post(

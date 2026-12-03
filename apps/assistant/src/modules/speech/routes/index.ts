@@ -3,7 +3,8 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { env } from "@/core/config/env.js";
 import { container } from "@/core/di/container.js";
 import { UnauthorizedError } from "@/core/errors/index.js";
-import { clientIp, hasInternalKey } from "@/infra/http/client-ip.js";
+import { hasInternalKey } from "@/infra/http/client-ip.js";
+import { limit } from "@/infra/plugins/rate-limit.js";
 import type { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
 import { SpeechBodySchema } from "@/modules/speech/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
@@ -12,12 +13,10 @@ export async function speechRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<SpeechController>("speechController");
 
-	// Cada leitura gasta cota da NVIDIA: limite por visitante (x-client-ip assinado pelo web)
-	const speechLimit = fastify.rateLimit({
-		max: env.SPEECH_RATE_LIMIT_MAX,
-		timeWindow: "1 minute",
-		keyGenerator: clientIp,
-	});
+	// Cada leitura gasta cota da NVIDIA: limite por usuário logado ou visitante (x-client-ip assinado pelo web)
+	const speechLimit = fastify.rateLimit(
+		limit(env.SPEECH_RATE_LIMIT_MAX, "speech"),
+	);
 
 	fastify.post(
 		"/speech",

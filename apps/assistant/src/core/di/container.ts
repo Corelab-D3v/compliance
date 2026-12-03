@@ -18,6 +18,7 @@ import {
 	apiInteractionsRecorder,
 	noopInteractionsRecorder,
 } from "@/infra/api/interactions-recorder.js";
+import { firebaseTokenVerifier } from "@/infra/auth/firebase.js";
 import { loadCorpusSource } from "@/infra/corpus/source.js";
 import { getQdrant } from "@/infra/vector/qdrant.js";
 import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
@@ -126,6 +127,12 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),
 		graphPool: asValue(graphPool),
+		// Login: null sem FIREBASE_PROJECT_ID (o limite conta só por IP)
+		tokenVerifier: asValue(
+			env.FIREBASE_PROJECT_ID
+				? firebaseTokenVerifier(env.FIREBASE_PROJECT_ID)
+				: null,
+		),
 		// Sempre construído: o painel liga e desliga o GraphRAG sem reiniciar (GRAPH_RAG é só o padrão)
 		graphRepository: asValue(
 			graphPool

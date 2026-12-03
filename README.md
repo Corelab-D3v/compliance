@@ -137,6 +137,7 @@ O edital só aceita dependências com licença permissiva (nada de GPL ou AGPL).
 | PostgreSQL | banco da API | PostgreSQL License |
 | Apache AGE | grafo de conhecimento (extensão do PostgreSQL) | Apache-2.0 |
 | Qdrant | banco vetorial | Apache-2.0 |
+| Valkey | cache opcional da API (compatível com Redis) | BSD-3-Clause |
 
 **Modelos de IA (usados por API, nenhum peso no repositório)**
 

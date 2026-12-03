@@ -13,6 +13,8 @@ export function getRedis(): Redis | null {
 	if (!redis) {
 		redis = new Redis(env.REDIS_URL, {
 			maxRetriesPerRequest: 3,
+			// Valkey fora não pode segurar a requisição: o comando falha rápido e quem chama segue sem ele
+			commandTimeout: 500,
 		});
 	}
 	return redis;

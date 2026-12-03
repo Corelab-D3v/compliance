@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IReindexNotifier } from "@/infra/assistant/reindex-notifier.js";
+import { CacheService } from "@/infra/cache/cache.service.js";
 import {
 	fileChecker,
 	noopMalwareScanner,
 } from "@/infra/security/file-checks.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IDocumentsRepository } from "@/modules/documents/interfaces/documents.repository.interface.js";
+import { fakeRedis } from "@/testing/fake-redis.js";
 import { minimalPdf } from "@/testing/pdf-fixtures.js";
 import { DocumentsService } from "./documents.service.js";
 
@@ -16,6 +18,7 @@ const V3 =
 
 const setup = (
 	over: Partial<Record<keyof IDocumentsRepository, unknown>> = {},
+	cache = new CacheService({ redis: null }),
 ) => {
 	const saved: unknown[] = [];
 	const repo = {
@@ -48,6 +51,7 @@ const setup = (
 		reindexNotifier: notifier as unknown as IReindexNotifier,
 		pdfText,
 		fileChecker: checker,
+		cache,
 	});
 	return { repo, storage, notifier, pdfText, service, saved };
 };
@@ -222,9 +226,33 @@ describe("DocumentsService.upload", () => {
 			reindexNotifier: { reindex: vi.fn() },
 			pdfText: vi.fn(),
 			fileChecker: checker,
+			cache: new CacheService({ redis: null }),
 		});
 		await expect(
 			s.upload({ filename: "a.md", buffer: md(V3), ip: null }),
 		).rejects.toMatchObject({ statusCode: 503 });
+	});
+
+	it("cacheia a lista por filtro/página; publicar ou desativar invalida", async () => {
+		const findAll = vi.fn().mockResolvedValue({ rows: [], total: 0 });
+		const setActive = vi.fn().mockResolvedValue({ id: "d1" });
+		const { service } = setup(
+			{ findAll, setActive },
+			new CacheService({ redis: fakeRedis() }),
+		);
+		const q = { active: true, page: 1, limit: 20 };
+		await service.list(q);
+		await service.list(q);
+		expect(findAll).toHaveBeenCalledTimes(1);
+		await service.list({ ...q, active: false });
+		expect(findAll).toHaveBeenCalledTimes(2);
+
+		await service.upload({ filename: "v3.md", buffer: md(V3), ip: null });
+		await service.list(q);
+		expect(findAll).toHaveBeenCalledTimes(3);
+
+		await service.setActive("d1", false, "admin-1");
+		await service.list(q);
+		expect(findAll).toHaveBeenCalledTimes(4);
 	});
 });

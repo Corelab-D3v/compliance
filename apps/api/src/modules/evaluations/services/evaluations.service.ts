@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import { AppError, NotFoundError } from "@/core/errors/index.js";
+import type { CacheService } from "@/infra/cache/cache.service.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IEvaluationsRepository } from "@/modules/evaluations/interfaces/evaluations.repository.interface.js";
 import type { IEvaluationsService } from "@/modules/evaluations/interfaces/evaluations.service.interface.js";
@@ -9,23 +10,31 @@ import type {
 	ListEvaluationsQuery,
 } from "@/modules/evaluations/schemas/index.js";
 
+// Painel lê a cada visita; só muda quando uma rodada de avaliação é gravada
+export const EVALUATIONS_CACHE = "cache:evaluations";
+const CACHE_TTL_SECONDS = 30;
+
 export class EvaluationsService implements IEvaluationsService {
 	private repo: IEvaluationsRepository;
 	private storage: IStorage | null;
 	private logger: FastifyBaseLogger;
+	private cache: CacheService;
 
 	constructor({
 		evaluationsRepository,
 		storage,
 		logger,
+		cache,
 	}: {
 		evaluationsRepository: IEvaluationsRepository;
 		storage: IStorage | null;
 		logger: FastifyBaseLogger;
+		cache: CacheService;
 	}) {
 		this.repo = evaluationsRepository;
 		this.storage = storage;
 		this.logger = logger;
+		this.cache = cache;
 	}
 
 	private requireStorage() {
@@ -48,7 +57,9 @@ export class EvaluationsService implements IEvaluationsService {
 			"application/json",
 		);
 		try {
-			return await this.repo.create({ ...meta, r2Key });
+			const row = await this.repo.create({ ...meta, r2Key });
+			await this.cache.del(EVALUATIONS_CACHE);
+			return row;
 		} catch (error) {
 			this.logger.error(
 				{ r2Key, err: error },
@@ -59,15 +70,27 @@ export class EvaluationsService implements IEvaluationsService {
 	}
 
 	async list({ page, limit }: ListEvaluationsQuery) {
-		const { rows, total } = await this.repo.findAll({ page, limit });
-		return {
-			data: rows,
-			meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
-		};
+		return this.cache.remember(
+			EVALUATIONS_CACHE,
+			`list:${page}:${limit}`,
+			CACHE_TTL_SECONDS,
+			async () => {
+				const { rows, total } = await this.repo.findAll({ page, limit });
+				return {
+					data: rows,
+					meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+				};
+			},
+		);
 	}
 
 	async latest() {
-		const row = await this.repo.findLatest();
+		const row = await this.cache.remember(
+			EVALUATIONS_CACHE,
+			"latest",
+			CACHE_TTL_SECONDS,
+			() => this.repo.findLatest(),
+		);
 		if (!row)
 			throw new AppError(
 				"Nenhuma avaliação registrada ainda. Rode `npm run eval` com API_URL e INTERNAL_API_KEY.",

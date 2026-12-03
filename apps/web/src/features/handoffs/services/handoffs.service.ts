@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { apiFetch } from "@/lib/api-client";
+import { apiGetCached } from "@/lib/api-client";
 import {
   attachmentListSchema,
   type HandoffStatus,
@@ -15,27 +15,40 @@ const interactionListSchema = z.object({ data: z.array(interactionSchema) });
 export function listHandoffs(status?: HandoffStatus) {
   const query = new URLSearchParams({ limit: "50" });
   if (status) query.set("status", status);
-  return apiFetch(`/handoff?${query}`, handoffListSchema);
+  return apiGetCached(`/handoff?${query}`, handoffListSchema, {
+    life: "live",
+    tags: ["handoffs"],
+  });
 }
 
 export function getHandoff(id: string) {
-  return apiFetch(`/handoff/${id}`, handoffSchema);
+  return apiGetCached(`/handoff/${id}`, handoffSchema, {
+    life: "live",
+    tags: ["handoffs"],
+  });
 }
 
 /** Com a chave interna (só no servidor), a lista traz também os arquivos que o visitante enviou na conversa. */
 export function listAttachments(id: string) {
-  return apiFetch(`/handoff/${id}/attachment`, attachmentListSchema);
+  return apiGetCached(`/handoff/${id}/attachment`, attachmentListSchema, {
+    life: "live",
+    tags: ["handoffs"],
+  });
 }
 
 export function getStats() {
-  return apiFetch("/interaction/stats", statsSchema);
+  return apiGetCached("/interaction/stats", statsSchema, {
+    life: "live",
+    tags: ["interactions"],
+  });
 }
 
 /** As perguntas mais recentes feitas à Lina (com ação, fontes e tempo de resposta). */
 export async function listInteractions(limit = 100) {
-  const { data } = await apiFetch(
+  const { data } = await apiGetCached(
     `/interaction?limit=${limit}`,
     interactionListSchema,
+    { life: "live", tags: ["interactions"] },
   );
   return data;
 }

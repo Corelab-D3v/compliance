@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { documentSchema } from "../types";
@@ -19,9 +19,8 @@ export async function setDocumentActive(
       method: "PATCH",
       body: JSON.stringify({ active }),
     });
-    revalidatePath("/documentos");
-    revalidatePath(`/documentos/${id}`);
-    revalidatePath("/");
+    updateTag("documents");
+    updateTag("graph");
     return { ok: true };
   } catch (error) {
     return {

@@ -1,16 +1,23 @@
 import "server-only";
-import { apiFetch } from "@/lib/api-client";
+import { apiGetCached } from "@/lib/api-client";
 import { documentListSchema, documentWithTextSchema } from "../types";
 
 export async function listDocuments(opts: { active?: boolean } = {}) {
   const query = new URLSearchParams({ limit: "100" });
   if (opts.active !== undefined) query.set("active", String(opts.active));
-  const { data } = await apiFetch(`/document?${query}`, documentListSchema);
+  const { data } = await apiGetCached(
+    `/document?${query}`,
+    documentListSchema,
+    { life: "minutes", tags: ["documents"] },
+  );
   return data;
 }
 
 export function getDocument(id: string) {
-  return apiFetch(`/document/${id}`, documentWithTextSchema);
+  return apiGetCached(`/document/${id}`, documentWithTextSchema, {
+    life: "minutes",
+    tags: ["documents"],
+  });
 }
 
 /** Acha a versão citada (arquivo + versão) entre os documentos ativos. */

@@ -1,8 +1,15 @@
 import "server-only";
-import { apiFetch } from "@/lib/api-client";
+import { apiGetCached } from "@/lib/api-client";
 import { incidentListSchema } from "../types";
 
 export async function listIncidents() {
-  const { data } = await apiFetch("/incident?limit=50", incidentListSchema);
+  const { data } = await apiGetCached(
+    "/incident?limit=50",
+    incidentListSchema,
+    {
+      life: "live",
+      tags: ["incidents"],
+    },
+  );
   return data;
 }

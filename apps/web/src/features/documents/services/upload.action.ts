@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { apiHeaders } from "@/lib/api-client";
 import { env } from "@/lib/env";
 
@@ -36,7 +36,8 @@ export async function uploadDocument(
         ? String(json.message)
         : res.statusText;
     if (!res.ok) return { status: "error", message };
-    revalidatePath("/documentos");
+    updateTag("documents");
+    updateTag("graph");
     return {
       status: "success",
       message:

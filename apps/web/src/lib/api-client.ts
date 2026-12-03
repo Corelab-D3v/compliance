@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { headers } from "next/headers";
 import type { z } from "zod";
 import { visitorIp } from "@/lib/client-ip";
@@ -66,4 +67,61 @@ export async function apiFetch<T extends z.ZodType>(
     throw new ApiError(res.status, message);
   }
   return schema.parse(body);
+}
+
+type Life = "minutes" | "hours" | "live";
+type Raw =
+  | { ok: true; body: unknown }
+  | { ok: false; status: number; message: string };
+
+const LIVE = { stale: 30, revalidate: 10, expire: 120 };
+
+async function cachedGet(
+  url: string,
+  life: Life,
+  tags: string[],
+): Promise<Raw> {
+  "use cache";
+  cacheTag(...tags);
+  let raw: Raw;
+  try {
+    const res = await fetch(url, {
+      headers: {
+        ...(env.INTERNAL_API_KEY && { "x-internal-key": env.INTERNAL_API_KEY }),
+      },
+    });
+    const body: unknown = await res.json().catch(() => null);
+    raw = res.ok
+      ? { ok: true, body }
+      : {
+          ok: false,
+          status: res.status,
+          message:
+            body && typeof body === "object" && "message" in body
+              ? String(body.message)
+              : res.statusText,
+        };
+  } catch {
+    raw = { ok: false, status: 503, message: "Serviço fora do ar." };
+  }
+  const keep = raw.ok || raw.status === 404 || raw.status === 400;
+  if (!keep) cacheLife("seconds");
+  else if (life === "live") cacheLife(LIVE);
+  else if (life === "hours") cacheLife("hours");
+  else cacheLife("minutes");
+  return raw;
+}
+
+export async function apiGetCached<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  opts: { life: Life; tags: string[]; baseUrl?: string },
+): Promise<z.infer<T>> {
+  const r = await cachedGet(
+    new URL(path, opts.baseUrl ?? env.API_URL).toString(),
+    opts.life,
+    opts.tags,
+  );
+  if (!r.ok) throw new ApiError(r.status, r.message);
+  return schema.parse(r.body);
 }

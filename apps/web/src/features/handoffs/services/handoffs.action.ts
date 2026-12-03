@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { z } from "zod";
 import { ApiError, apiFetch, apiHeaders } from "@/lib/api-client";
 import { env } from "@/lib/env";
@@ -42,7 +42,8 @@ export async function updateHandoff(
       method: "PATCH",
       body: JSON.stringify(body),
     });
-    revalidatePath("/equipe/fila");
+    updateTag("handoffs");
+    updateTag("interactions");
     return {
       status: "success",
       message:
@@ -87,7 +88,8 @@ export async function uploadAttachment(
             : "Arquivo recusado.",
       };
     }
-    revalidatePath("/equipe/fila");
+    updateTag("handoffs");
+    updateTag("interactions");
     return { status: "success", message: "Anexo verificado e guardado." };
   } catch {
     return { status: "error", message: "Não consegui enviar agora." };

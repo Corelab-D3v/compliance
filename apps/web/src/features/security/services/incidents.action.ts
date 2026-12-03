@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { incidentSchema, incidentStatusSchema } from "../types";
@@ -33,7 +33,7 @@ export async function updateIncident(
       method: "PATCH",
       body: JSON.stringify({ status }),
     });
-    revalidatePath("/equipe/seguranca");
+    updateTag("incidents");
     return { status: "success", message: MSG[status] };
   } catch (error) {
     return {

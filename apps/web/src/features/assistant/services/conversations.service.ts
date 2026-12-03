@@ -1,14 +1,18 @@
 import "server-only";
-import { apiFetch } from "@/lib/api-client";
+import { apiGetCached } from "@/lib/api-client";
 import { conversationListSchema, conversationSchema } from "../types";
 
 export function listConversations(page = 1, limit = 20) {
-  return apiFetch(
+  return apiGetCached(
     `/conversation?page=${page}&limit=${limit}`,
     conversationListSchema,
+    { life: "live", tags: ["interactions"] },
   );
 }
 
 export function getConversation(id: string) {
-  return apiFetch(`/conversation/${id}`, conversationSchema);
+  return apiGetCached(`/conversation/${id}`, conversationSchema, {
+    life: "live",
+    tags: ["interactions"],
+  });
 }

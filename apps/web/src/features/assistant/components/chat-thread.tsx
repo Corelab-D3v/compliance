@@ -303,10 +303,24 @@ function Resposta({
         </div>
       ) : null}
 
-      {a.interactionId || onReplay ? (
+      {a.interactionId || onReplay || main ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
           {a.interactionId ? (
             <ListenButton interactionId={a.interactionId} />
+          ) : null}
+          {main ? (
+            <Link
+              href={`/busca?data=${turn.referenceDate.slice(0, 10)}`}
+              onClick={() =>
+                sessionStorage.setItem(
+                  "lina:trace",
+                  a.rewrittenQuestion ?? turn.question,
+                )
+              }
+              className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
+            >
+              <Icon name="search" size={13} /> Ver como ela achou isso
+            </Link>
           ) : null}
           {onReplay ? (
             <button

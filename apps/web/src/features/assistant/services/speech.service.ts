@@ -2,6 +2,7 @@ import "server-only";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { visitorIp } from "@/lib/client-ip";
 import { env } from "@/lib/env";
+import { sessionAuthorization } from "@/lib/session";
 import { interactionSchema, speechQuerySchema } from "../types";
 
 // Mesmo teto do assistente (POST /speech): as respostas da Lina ficam bem abaixo
@@ -32,6 +33,9 @@ export async function speakInteraction(request: Request) {
   };
   const clientIp = visitorIp(request.headers);
   if (clientIp) headers["x-client-ip"] = clientIp;
+  // Logado: API e assistente contam o limite pelo uid (o dobro), não pelo IP
+  const authorization = await sessionAuthorization();
+  if (authorization) headers.authorization = authorization;
 
   let answer: string;
   try {

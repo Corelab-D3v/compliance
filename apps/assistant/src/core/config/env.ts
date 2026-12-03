@@ -35,11 +35,16 @@ const envSchema = z.object({
 	ENSEMBLE_MEMBERS: z.string().optional(),
 	GEMINI_API_KEY: z.string().optional(),
 	AI_GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
-	// Cada pergunta gasta cota da NVIDIA: limite por IP só nesta rota
+	// Cada pergunta gasta cota da NVIDIA: limite por visitante só nesta rota
 	ASK_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
-	// Cada leitura em voz alta também gasta cota: limite próprio por IP
+	// Cada leitura em voz alta também gasta cota: limite próprio por visitante
 	SPEECH_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
 	RATE_LIMIT_MAX: z.coerce.number().int().default(100),
+	// Contadores do limite no Valkey: sobrevivem a reinício e valem entre instâncias. Sem URL, memória.
+	REDIS_URL: z.string().optional(),
+	// Só o id do projeto: verifyIdToken confere a assinatura com as chaves públicas do Google, sem conta
+	// de serviço. Com ele, quem está logado conta pelo uid (limite 2x); sem ele, tudo conta pelo IP.
+	FIREBASE_PROJECT_ID: z.string().min(1).optional(),
 	// Chave compartilhada com o site e a API: valida x-client-ip e assina a gravação das interações
 	INTERNAL_API_KEY: z.string().min(32).optional(),
 	API_URL: z.url().optional(),

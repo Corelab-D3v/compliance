@@ -10,11 +10,14 @@ import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { setupContainer } from "./core/di/container.js";
 import type { ModelSettings } from "./infra/ai/model-settings.js";
+import type { TokenVerifier } from "./infra/auth/token-verifier.js";
+import { closeRedis, getRedis } from "./infra/cache/client.js";
 import { ingestLoop } from "./infra/corpus/ingest-loop.js";
 import type { CorpusSnapshot } from "./infra/corpus/source.js";
-import { clientIp } from "./infra/http/client-ip.js";
+import authPlugin from "./infra/plugins/auth.plugin.js";
 import errorHandlerPlugin from "./infra/plugins/error-handler.plugin.js";
 import healthPlugin from "./infra/plugins/health.plugin.js";
+import { rateLimitOptions } from "./infra/plugins/rate-limit.js";
 import swaggerPlugin from "./infra/plugins/swagger.plugin.js";
 import { appModules } from "./modules/index.js";
 import type { IQuestionsService } from "./modules/questions/interfaces/questions.service.interface.js";
@@ -34,11 +37,17 @@ async function bootstrap() {
 
 	await fastify.register(cors, { origin: true, methods: ["GET", "POST"] });
 	await fastify.register(helmet, { contentSecurityPolicy: false });
-	await fastify.register(rateLimit, {
-		max: env.RATE_LIMIT_MAX,
-		timeWindow: "1 minute",
-		keyGenerator: clientIp,
-	});
+	await fastify.register(
+		rateLimit,
+		rateLimitOptions(getRedis(), env.RATE_LIMIT_MAX),
+	);
+	// Depois do rate limit: hook da instância, roda antes dos hooks de rota do limite
+	const tokenVerifier = container.resolve<TokenVerifier | null>(
+		"tokenVerifier",
+	);
+	if (!tokenVerifier)
+		fastify.log.warn("FIREBASE_PROJECT_ID ausente: o limite conta só por IP");
+	await fastify.register(authPlugin, { verifier: tokenVerifier });
 	await fastify.register(swaggerPlugin);
 	await fastify.register(errorHandlerPlugin);
 	await fastify.register(healthPlugin);
@@ -77,6 +86,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 	process.on(signal, async () => {
 		fastify.log.info(`Received ${signal}, shutting down...`);
 		await fastify.close();
+		await closeRedis();
 		process.exit(0);
 	});
 }

@@ -3,7 +3,8 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { env } from "@/core/config/env.js";
 import { container } from "@/core/di/container.js";
 import { UnauthorizedError } from "@/core/errors/index.js";
-import { clientIp, hasInternalKey } from "@/infra/http/client-ip.js";
+import { hasInternalKey } from "@/infra/http/client-ip.js";
+import { limit } from "@/infra/plugins/rate-limit.js";
 import type { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
 import {
 	DateQuerySchema,
@@ -18,8 +19,8 @@ import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
 /**
  * Tela "Como a Lina busca". GET /graph e /vectors/map são públicos (base fictícia, sem custo de
- * IA, calculados uma vez por coleção) e ficam no limite global por IP; com x-internal-key e
- * x-client-ip, o limite conta por visitante. O trace gasta um embedding: exige a chave e tem
+ * IA, calculados uma vez por coleção) e ficam no limite global (por uid logado ou IP); com
+ * x-internal-key e x-client-ip, o IP é o do visitante. O trace gasta um embedding: exige a chave e tem
  * limite próprio, como /speech.
  */
 export async function insightsRoutes(app: FastifyInstance) {
@@ -71,11 +72,7 @@ export async function insightsRoutes(app: FastifyInstance) {
 		controller.vectorMap,
 	);
 
-	const traceLimit = fastify.rateLimit({
-		max: env.ASK_RATE_LIMIT_MAX,
-		timeWindow: "1 minute",
-		keyGenerator: clientIp,
-	});
+	const traceLimit = fastify.rateLimit(limit(env.ASK_RATE_LIMIT_MAX, "trace"));
 
 	fastify.post(
 		"/retrieval/trace",

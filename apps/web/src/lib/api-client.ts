@@ -74,7 +74,7 @@ type Raw =
   | { ok: true; body: unknown }
   | { ok: false; status: number; message: string };
 
-const LIVE = { stale: 30, revalidate: 10, expire: 120 };
+const LIVE = { stale: 30, revalidate: 10, expire: 600 };
 
 async function cachedGet(
   url: string,

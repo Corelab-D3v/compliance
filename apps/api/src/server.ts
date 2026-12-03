@@ -8,13 +8,13 @@ import {
 	serializerCompiler,
 	validatorCompiler,
 } from "fastify-type-provider-zod";
-import { clientIp } from "@/infra/plugins/internal-key.js";
+import { rateLimitOptions } from "@/infra/plugins/rate-limit.js";
 import type { IAttachmentsService } from "@/modules/attachments/interfaces/attachments.service.interface.js";
 import { env } from "./core/config/env.js";
 import { serverOptions } from "./core/config/server-options.js";
 import { container, setupContainer } from "./core/di/container.js";
 import type { TokenVerifier } from "./infra/auth/token-verifier.js";
-import { closeRedis } from "./infra/cache/client.js";
+import { closeRedis, getRedis } from "./infra/cache/client.js";
 import { closeDb, getDb } from "./infra/db/client.js";
 import { runMigrations } from "./infra/db/migrate.js";
 import authPlugin from "./infra/plugins/auth.plugin.js";
@@ -49,12 +49,14 @@ async function bootstrap() {
 	await fastify.register(helmet, {
 		contentSecurityPolicy: false,
 	});
-	await fastify.register(rateLimit, {
-		max: env.RATE_LIMIT_MAX,
-		timeWindow: env.RATE_LIMIT_WINDOW,
-		// Pelo site todos chegam do servidor do Next: conta pelo IP do visitante que ele repassa com a chave
-		keyGenerator: clientIp,
-	});
+	// Balde por uid (token válido) ou pelo IP do visitante; contadores no Valkey quando há REDIS_URL
+	await fastify.register(
+		rateLimit,
+		rateLimitOptions(getRedis(), {
+			max: env.RATE_LIMIT_MAX,
+			timeWindow: env.RATE_LIMIT_WINDOW,
+		}),
+	);
 	setNotFoundWithRateLimit(fastify);
 
 	// Upload de documentos: um arquivo por requisição, até 10 MB (PDF); o service aplica o limite por tipo

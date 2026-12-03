@@ -104,15 +104,20 @@ front em `../../docs/login.md`. Marcar admin: `npm run set-admin -- <email|uid> 
 
 ## Cache
 
-`CacheService` (injetado via DI como `cache`) expõe `get`/`set`/`del` com
-serialização JSON. Sem `REDIS_URL` configurado, vira no-op (sempre cache miss),
-então a app roda sem Redis. O scaffolder gera services com o padrão cache-aside.
+`CacheService` (injetado via DI como `cache`) expõe `get`/`set`/`del` e `remember` (cache-aside
+agrupado: um hash por recurso, `del(grupo)` invalida todas as páginas/filtros) com serialização JSON.
+Sem `REDIS_URL` vira no-op (sempre cache miss); Valkey fora também nunca derruba a requisição (leitura
+vira miss, escrita é ignorada). Cacheados por 30 s: `GET /document` (invalida em `POST /document` e
+`PATCH /document/:id`), `GET /evaluation` e `GET /evaluation/latest` (invalida em `POST /evaluation`).
 
 ## Health checks
 
 - `GET /health` — liveness (processo de pé).
-- `GET /ready` — readiness (ping em DB e Redis; 503 se uma dependência obrigatória cair).
+- `GET /ready` — readiness (ping em DB e Redis; 503 só se o banco cair; Redis fora = `degraded` com 200).
 
 ## Rate limit
 
-Global via `@fastify/rate-limit`, configurável por `RATE_LIMIT_MAX` e `RATE_LIMIT_WINDOW`.
+Global via `@fastify/rate-limit` (`src/infra/plugins/rate-limit.ts`), configurável por `RATE_LIMIT_MAX` e
+`RATE_LIMIT_WINDOW`. Balde `uid:<uid>` com ID token válido (o dobro do limite) ou `ip:<ip>` sem login.
+Com `REDIS_URL` os contadores ficam no Valkey (valem entre instâncias e reinícios); sem ele, memória.
+Valkey fora: falha aberta (`skipOnError`), a API segue respondendo sem limite até ele voltar.

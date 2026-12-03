@@ -1,8 +1,10 @@
 import type { FastifyBaseLogger } from "fastify";
 import { describe, expect, it, vi } from "vitest";
+import { CacheService } from "@/infra/cache/cache.service.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IEvaluationsRepository } from "@/modules/evaluations/interfaces/evaluations.repository.interface.js";
 import type { CreateEvaluationBody } from "@/modules/evaluations/schemas/index.js";
+import { fakeRedis } from "@/testing/fake-redis.js";
 import { EvaluationsService } from "./evaluations.service.js";
 
 const r = (ok: number, total: number) => ({ ok, total });
@@ -33,6 +35,7 @@ const setup = ({
 		signedUrl: vi.fn().mockResolvedValue("https://signed"),
 	} as Record<string, ReturnType<typeof vi.fn>> | null,
 	latest = null as unknown,
+	cache = new CacheService({ redis: null }),
 } = {}) => {
 	const repo = {
 		create: vi.fn(async (row: Record<string, unknown>) => ({
@@ -48,6 +51,7 @@ const setup = ({
 		evaluationsRepository: repo as unknown as IEvaluationsRepository,
 		storage: storage as unknown as IStorage | null,
 		logger: { error: vi.fn() } as unknown as FastifyBaseLogger,
+		cache,
 	});
 	return { service, repo, storage };
 };
@@ -110,5 +114,25 @@ describe("EvaluationsService", () => {
 			"evaluations/e1.json",
 			"avaliacao-e1.json",
 		);
+	});
+
+	it("cacheia lista e última rodada; gravar uma rodada invalida", async () => {
+		const { service, repo } = setup({
+			latest: { id: "e0" },
+			cache: new CacheService({ redis: fakeRedis() }),
+		});
+		repo.findAll.mockResolvedValue({ rows: [], total: 0 });
+		await service.latest();
+		await service.latest();
+		await service.list({ page: 1, limit: 20 });
+		await service.list({ page: 1, limit: 20 });
+		expect(repo.findLatest).toHaveBeenCalledTimes(1);
+		expect(repo.findAll).toHaveBeenCalledTimes(1);
+
+		await service.create(body);
+		await service.latest();
+		await service.list({ page: 1, limit: 20 });
+		expect(repo.findLatest).toHaveBeenCalledTimes(2);
+		expect(repo.findAll).toHaveBeenCalledTimes(2);
 	});
 });

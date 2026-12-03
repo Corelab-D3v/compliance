@@ -6,6 +6,7 @@ import {
 	UnprocessableError,
 } from "@/core/errors/index.js";
 import type { IReindexNotifier } from "@/infra/assistant/reindex-notifier.js";
+import type { CacheService } from "@/infra/cache/cache.service.js";
 import { intToIso, OPEN_ENDED, parseDocument } from "@/infra/corpus/parse.js";
 import type { IFileChecker } from "@/infra/security/file-checks.js";
 import type { IStorage } from "@/infra/storage/r2.js";
@@ -17,6 +18,8 @@ import type {
 import type { ListDocumentsQuery } from "@/modules/documents/schemas/index.js";
 
 const MAX_BYTES = { markdown: 200 * 1024, pdf: 10 * 1024 * 1024 };
+export const LIST_CACHE = "cache:documents";
+const CACHE_TTL_SECONDS = 30;
 
 // Data que existe no calendário: 2026-02-31 não volta igual depois do Date
 const isRealDate = (iso: string) => {
@@ -38,6 +41,7 @@ export class DocumentsService implements IDocumentsService {
 	private notifier: IReindexNotifier;
 	private pdfText: (buffer: Buffer) => Promise<string>;
 	private fileChecker: IFileChecker;
+	private cache: CacheService;
 
 	constructor({
 		documentsRepository,
@@ -45,18 +49,21 @@ export class DocumentsService implements IDocumentsService {
 		reindexNotifier,
 		pdfText,
 		fileChecker,
+		cache,
 	}: {
 		documentsRepository: IDocumentsRepository;
 		storage: IStorage | null;
 		reindexNotifier: IReindexNotifier;
 		pdfText: (buffer: Buffer) => Promise<string>;
 		fileChecker: IFileChecker;
+		cache: CacheService;
 	}) {
 		this.repo = documentsRepository;
 		this.storage = storage;
 		this.notifier = reindexNotifier;
 		this.pdfText = pdfText;
 		this.fileChecker = fileChecker;
+		this.cache = cache;
 	}
 
 	private requireStorage() {
@@ -163,6 +170,7 @@ export class DocumentsService implements IDocumentsService {
 			},
 			() => storage.put(r2Key, buffer, mime),
 		);
+		await this.cache.del(LIST_CACHE);
 		void this.notifier.reindex();
 		return { document, created: true };
 	}
@@ -170,15 +178,23 @@ export class DocumentsService implements IDocumentsService {
 	async list(query: ListDocumentsQuery) {
 		const page = query.page ?? 1;
 		const limit = query.limit ?? 20;
-		const { rows, total } = await this.repo.findAll({
-			page,
-			limit,
-			active: query.active,
-		});
-		return {
-			data: rows,
-			meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
-		};
+		// Biblioteca do site: lida a cada visita, muda só quando a equipe publica ou desativa
+		return this.cache.remember(
+			LIST_CACHE,
+			`${query.active}:${page}:${limit}`,
+			CACHE_TTL_SECONDS,
+			async () => {
+				const { rows, total } = await this.repo.findAll({
+					page,
+					limit,
+					active: query.active,
+				});
+				return {
+					data: rows,
+					meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+				};
+			},
+		);
 	}
 
 	async getById(id: string) {
@@ -210,6 +226,7 @@ export class DocumentsService implements IDocumentsService {
 	async setActive(id: string, active: boolean, by: string) {
 		const row = await this.repo.setActive(id, active, by);
 		if (!row) throw new NotFoundError("Document", id);
+		await this.cache.del(LIST_CACHE);
 		void this.notifier.reindex();
 		return row;
 	}

@@ -6,7 +6,8 @@ import { getDb } from "@/infra/db/client.js";
 /**
  * Endpoints de health check (públicos, fora da autenticação) e `GET /` → /docs.
  * - GET /health  -> liveness: o processo está de pé.
- * - GET /ready   -> readiness: dependências (DB e Redis) respondem.
+ * - GET /ready   -> readiness: o banco responde. Redis (Valkey) fora aparece como `degraded`, mas
+ *   segue 200: rate limit e cache funcionam sem ele, então não tiramos a API do ar por isso.
  */
 export default fp(async (fastify) => {
 	// Quem abre a URL da API no navegador cai na documentação, não num 404
@@ -57,11 +58,11 @@ export default fp(async (fastify) => {
 				}
 			}
 
-			const healthy = checks.database === "up" && checks.redis !== "down";
+			const ok = checks.database === "up" && checks.redis !== "down";
 
 			return reply
-				.status(healthy ? 200 : 503)
-				.send({ status: healthy ? "ok" : "degraded", checks });
+				.status(checks.database === "up" ? 200 : 503)
+				.send({ status: ok ? "ok" : "degraded", checks });
 		},
 	);
 });

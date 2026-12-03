@@ -40,13 +40,13 @@ export function UploadButton() {
       <dialog
         ref={dialog}
         aria-labelledby="upload-titulo"
-        className="m-auto w-[min(480px,calc(100vw-32px))] rounded-[22px] border border-border bg-surface p-0 text-ink shadow-[var(--shadow-card)] backdrop:bg-ink/30 open:animate-rise"
+        className="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-border bg-surface p-0 text-ink shadow-[0_30px_60px_-30px_rgb(11_46_39/0.45)] backdrop:bg-ink/30 open:animate-rise"
       >
         <form action={action} className="p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 id="upload-titulo" className="serif text-[22px]">
-                Upload de documento
+              <h2 id="upload-titulo" className="font-semibold text-[18px]">
+                Enviar nova versão
               </h2>
               <p className="mt-1 text-[13.5px] text-ink-soft">
                 Versão nova encerra a anterior de mesmo título. Nada é apagado.
@@ -80,14 +80,14 @@ export function UploadButton() {
               }
             }}
             className={cn(
-              "mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-[16px] border-2 border-dashed px-4 py-8 text-center transition-colors",
+              "mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-[12px] border border-dashed px-4 py-8 text-center transition-colors",
               over
-                ? "border-orange bg-orange-soft"
-                : "border-border-strong hover:border-teal",
+                ? "border-teal bg-teal-soft/50"
+                : "border-border-strong hover:border-teal hover:bg-surface-2/60",
             )}
           >
-            <span className="grid size-12 place-items-center rounded-full bg-teal-soft text-teal">
-              <Icon name="upload" />
+            <span className="grid size-10 place-items-center rounded-full bg-teal-soft text-teal">
+              <Icon name="upload" size={18} />
             </span>
             <span className="font-medium text-[14.5px]">
               {fileName ?? "Arraste o .md ou .pdf aqui"}
@@ -108,7 +108,7 @@ export function UploadButton() {
           <ul className="mt-4 space-y-1.5 text-[13px] text-ink-soft">
             {EXIGENCIAS.map((r) => (
               <li key={r} className="flex items-center gap-2">
-                <Icon name="checkCircle" size={16} className="text-teal" />
+                <Icon name="check" size={15} className="text-success" />
                 {r}
               </li>
             ))}
@@ -118,7 +118,7 @@ export function UploadButton() {
             <p
               role="status"
               className={cn(
-                "mt-4 rounded-[12px] px-3.5 py-2.5 text-[13px]",
+                "mt-4 rounded-[10px] px-3.5 py-2.5 text-[13px]",
                 state.status === "error"
                   ? "bg-pill-orange text-pill-orange-ink"
                   : "bg-pill-green text-pill-green-ink",

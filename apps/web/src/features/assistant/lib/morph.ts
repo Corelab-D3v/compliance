@@ -12,15 +12,18 @@ export function navigateWithMorph(
   router: Router,
   href: string,
   readySelector: string,
+  maxWait = 2500,
+  onUpdate?: () => void,
 ) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!document.startViewTransition || reduce) {
     router.push(href);
-    return;
+    return undefined;
   }
-  document.startViewTransition(
+  return document.startViewTransition(
     () =>
       new Promise<void>((resolve) => {
+        onUpdate?.();
         router.push(href, { scroll: false });
         // requestAnimationFrame fica parado enquanto a transição espera; por isso o intervalo
         const t0 = performance.now();
@@ -28,7 +31,7 @@ export function navigateWithMorph(
           const el = document.querySelector<HTMLElement>(readySelector);
           if (
             (el && el.offsetParent !== null) ||
-            performance.now() - t0 > 2500
+            performance.now() - t0 > maxWait
           ) {
             window.clearInterval(timer);
             resolve();

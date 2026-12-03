@@ -19,6 +19,15 @@ export function docKind(nameOrTitle: string): { clay: Clay; label: string } {
   );
 }
 
+export const shortDocName = (title: string) => {
+  const kind = docKind(title);
+  if (kind.clay !== "outro") return kind.label;
+  return title
+    .replace(/\s*[—-]\s*FICT[ÍI]CIO\s*$/i, "")
+    .replace(/\s+da Estrutura Horizonte\s*$/i, "")
+    .trim();
+};
+
 export type DocItem = { item: string; heading: string; body: string };
 export type ParsedDoc = { title: string; header: string; items: DocItem[] };
 

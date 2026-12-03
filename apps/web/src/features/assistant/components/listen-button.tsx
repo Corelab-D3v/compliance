@@ -140,7 +140,7 @@ export function ListenButton({
           ) : (
             <Icon name="volume" size={13} />
           )}
-          {loading ? "Preparando a voz…" : "Ouvir a Lina"}
+          {loading ? "Preparando a voz…" : "Ouvir a resposta"}
         </button>
         {error ? (
           <span role="status" className="text-[12.5px] text-ink-soft">
@@ -166,7 +166,7 @@ export function ListenButton({
       <button
         type="button"
         onClick={playing ? pause : resume}
-        aria-label={playing ? "Pausar a voz da Lina" : "Ouvir de novo"}
+        aria-label={playing ? "Pausar a leitura" : "Ouvir de novo"}
         className="grid size-6 shrink-0 place-items-center rounded-full bg-teal-strong text-on-accent transition-transform duration-150 ease-out active:scale-[0.94]"
       >
         <Icon name={playing ? "pause" : "play"} size={12} />

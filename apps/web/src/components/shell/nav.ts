@@ -13,29 +13,12 @@ export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   {
-    label: "Assistente",
-    items: [
-      { href: "/", label: "Início", icon: "home" },
-      { href: "/chat", label: "Perguntar à Lina", icon: "chat" },
-    ],
-  },
-  {
-    label: "Base oficial",
-    items: [{ href: "/documentos", label: "Documentos", icon: "docs" }],
-  },
-  {
-    label: "Qualidade",
-    items: [
-      { href: "/avaliacoes", label: "Avaliações", icon: "trend" },
-      { href: "/conformidade", label: "Conformidade", icon: "shield" },
-    ],
-  },
-  {
     label: "Equipe",
     items: [
+      { href: "/equipe", label: "Hoje", icon: "home" },
       {
         href: "/equipe/fila",
-        label: "Encaminhamentos",
+        label: "Fila",
         icon: "inbox",
         count: "pending",
       },
@@ -48,5 +31,8 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+export const isActive = (pathname: string, href: string) =>
+  href === "/equipe" ? pathname === href : pathname.startsWith(href);
 
 export const NAV_ITEMS = NAV.flatMap((g) => g.items);

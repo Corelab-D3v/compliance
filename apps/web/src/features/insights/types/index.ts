@@ -122,7 +122,17 @@ export const traceSchema = z.object({
 
 export const vectorMapSchema = z.object({
   collection: z.string(),
-  points: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
+  points: z.array(
+    z.object({
+      id: z.string(),
+      x: z.number(),
+      y: z.number(),
+      documento: z.string().nullish(),
+      versao: z.string().nullish(),
+      item: z.string().nullish(),
+      titulo: z.string().nullish(),
+    }),
+  ),
 });
 
 export type GraphNode = z.infer<typeof graphNodeSchema>;
@@ -164,4 +174,17 @@ export type PlacedGraph = {
   edges: PlacedEdge[];
   docs: { id: string; label: string; group: number; items: number }[];
   hasMap: boolean;
+  /** Trechos do banco vetorial que não são nós do grafo. */
+  vectorOnly: PlacedPoint[];
+  /** Todos os trechos do mapa vetorial (dentro e fora do grafo). */
+  vectorTotal: number;
+};
+
+export type PlacedPoint = {
+  id: string;
+  x: number;
+  y: number;
+  doc?: string;
+  group: number;
+  title: string;
 };

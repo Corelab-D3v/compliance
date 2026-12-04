@@ -278,7 +278,8 @@ export const EN: Record<string, string> = {
   "Encerrar a conversa por voz": "End the voice conversation",
   "Encerrar conversa": "End conversation",
   "Encerrar ocorrência": "Close incident",
-  "Encerre a conversa por voz para apresentar": "End the voice conversation to present",
+  "Encerre a conversa por voz para apresentar":
+    "End the voice conversation to present",
   "Entendi como:": "Understood as:",
   "Entendi como: {0}": "Understood as: {0}",
   "Entrando, o que você perguntar fica guardado para ver de novo em qualquer aparelho. Não é preciso conta para conversar.":

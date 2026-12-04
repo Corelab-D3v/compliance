@@ -13,6 +13,8 @@ import {
 import { withSession } from "@/features/auth/lib/firebase";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
+import { endNotice } from "../lib/end-conversation";
+import { uploadFailure } from "../lib/files-summary";
 import { forgetConversation, rememberConversation } from "../lib/local-history";
 import { replyFromApi } from "../lib/reply";
 import { mergeTeamReplies } from "../lib/team-reply";
@@ -20,7 +22,6 @@ import { askLina } from "../services/ask.action";
 import type {
   AskResult,
   Conversation,
-  EndConversation,
   ReplyTo,
   TeamReply,
   Turn,
@@ -31,7 +32,10 @@ export type SentFile = {
   key: string;
   name: string;
   status: "sending" | "sent" | "refused";
+  /** Motivo curto da falha (uploadFailure). */
   message?: string;
+  /** Tentar de novo pode dar certo (limite por minuto, rede). */
+  retry?: boolean;
 };
 
 type LinaChat = {
@@ -46,6 +50,8 @@ type LinaChat = {
   /** Junta respostas da equipe nas trocas (upsert por interactionId). */
   applyTeamReplies: (replies: TeamReply[]) => void;
   attach: (file: File) => void;
+  /** Reenvia um arquivo que falhou (mesma linha da lista). */
+  retryFile: (key: string) => void;
   files: SentFile[];
   /** Aviso do último encerramento; sobrevive ao reset. */
   notice: string | null;
@@ -56,20 +62,6 @@ type LinaChat = {
 };
 
 const Ctx = createContext<LinaChat | null>(null);
-
-const count = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
-
-/** Texto do aviso a partir de { deleted, keptForHandoff, pending } da API. */
-function endNotice({ deleted, keptForHandoff, pending }: EndConversation) {
-  if (keptForHandoff)
-    return `Conversa encerrada. ${count(keptForHandoff, "documento fica", "documentos ficam")} com a equipe até o atendimento terminar e depois ${keptForHandoff === 1 ? "é excluído" : "são excluídos"}.`;
-  if (pending)
-    return `Conversa encerrada. ${count(pending, "documento ainda será excluído", "documentos ainda serão excluídos")} em instantes.`;
-  if (deleted)
-    return `Conversa encerrada. Excluímos ${count(deleted, "documento seu", "documentos seus")}.`;
-  return "Conversa encerrada.";
-}
 
 /** Uma conversa só para o app inteiro: a prévia do início e a página do chat mostram a mesma. */
 export function LinaChatProvider({ children }: { children: ReactNode }) {
@@ -166,33 +158,60 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     [busy, date, ensureId],
   );
 
+  // O File fica fora do estado: só para "Tentar de novo"; sai ao encerrar a conversa
+  const pendingFiles = useRef(new Map<string, File>());
+  const send = useCallback(
+    (key: string, file: File) => {
+      const patch = (p: Partial<SentFile>) =>
+        setFiles((f) => f.map((x) => (x.key === key ? { ...x, ...p } : x)));
+      const conversationId = ensureId();
+      const body = new FormData();
+      body.set("conversationId", conversationId);
+      body.set("file", file);
+      const failed = (status: number | null, code?: string, msg?: string) => {
+        const { reason, retry } = uploadFailure(status, code, msg);
+        if (!retry) pendingFiles.current.delete(key);
+        patch({ status: "refused", message: reason, retry });
+      };
+      fetch("/api/lina/attachment", { method: "POST", body })
+        .then(async (res) => {
+          if (res.ok) {
+            pendingFiles.current.delete(key);
+            return patch({ status: "sent", message: undefined, retry: false });
+          }
+          const json = await res.json().catch(() => null);
+          failed(res.status, json?.code, json?.message);
+        })
+        .catch(() => failed(null));
+    },
+    [ensureId],
+  );
+
   const attach = useCallback(
     (file: File) => {
       const key = crypto.randomUUID();
-      const patch = (p: Partial<SentFile>) =>
-        setFiles((f) => f.map((x) => (x.key === key ? { ...x, ...p } : x)));
       setNotice(null);
+      pendingFiles.current.set(key, file);
       setFiles((f) => [...f, { key, name: file.name, status: "sending" }]);
-      const body = new FormData();
-      body.set("conversationId", ensureId());
-      body.set("file", file);
-      fetch("/api/lina/attachment", { method: "POST", body })
-        .then(async (res) => {
-          if (res.ok) return patch({ status: "sent" });
-          const json = await res.json().catch(() => null);
-          patch({
-            status: "refused",
-            message: json?.message ?? "Arquivo recusado.",
-          });
-        })
-        .catch(() =>
-          patch({
-            status: "refused",
-            message: "Não consegui enviar o arquivo agora.",
-          }),
-        );
+      send(key, file);
     },
-    [ensureId],
+    [send],
+  );
+
+  const retryFile = useCallback(
+    (key: string) => {
+      const file = pendingFiles.current.get(key);
+      if (!file) return;
+      setFiles((f) =>
+        f.map((x) =>
+          x.key === key
+            ? { ...x, status: "sending", message: undefined, retry: false }
+            : x,
+        ),
+      );
+      send(key, file);
+    },
+    [send],
   );
 
   // Encerra na API (exclui os arquivos do visitante) e mostra o aviso; a tela limpa sem esperar
@@ -201,7 +220,9 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     idRef.current = undefined;
     setConversationId(undefined);
     setFiles([]);
+    pendingFiles.current.clear();
     if (!id) return;
+    setNotice("Encerrando a conversa…");
     fetch("/api/lina/end", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -271,6 +292,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       open,
       applyTeamReplies,
       attach,
+      retryFile,
       files,
       notice,
       conversationId,
@@ -286,6 +308,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       open,
       applyTeamReplies,
       attach,
+      retryFile,
       files,
       notice,
       conversationId,

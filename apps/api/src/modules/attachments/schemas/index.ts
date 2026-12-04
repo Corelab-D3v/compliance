@@ -74,6 +74,8 @@ export const EndConversationSchema = z.object({
 	deleted: z.number().int(),
 	keptForHandoff: z.number().int(),
 	pending: z.number().int(),
+	deletedFiles: z.array(z.string()),
+	keptFiles: z.array(z.string()),
 });
 
 export const AttachmentParamsSchema = z.object({ id: UuidSchema });

@@ -195,10 +195,22 @@ export class AttachmentsService implements IAttachmentsService {
 		const state = await this.repo.conversationState(conversationId);
 		await this.repo.markEnded(conversationId);
 		// Encaminhamento aberto: a equipe precisa dos arquivos; saem quando ele for resolvido
-		if (state.openHandoff)
-			return { deleted: 0, keptForHandoff: state.files, pending: 0 };
-		const { deleted, pending } = await this.purge({ conversationId });
-		return { deleted, keptForHandoff: 0, pending };
+		if (state.openHandoff) {
+			const keptFiles = state.files
+				? await this.repo.filenamesByConversation(conversationId)
+				: [];
+			return {
+				deleted: 0,
+				keptForHandoff: state.files,
+				pending: 0,
+				deletedFiles: [],
+				keptFiles,
+			};
+		}
+		const { deleted, pending, deletedFiles } = await this.purge({
+			conversationId,
+		});
+		return { deleted, keptForHandoff: 0, pending, deletedFiles, keptFiles: [] };
 	}
 
 	async purgeConversation(conversationId: string) {
@@ -232,7 +244,8 @@ export class AttachmentsService implements IAttachmentsService {
 			inactiveHours: env.CONVERSATION_FILES_TTL_HOURS,
 			limit: PURGE_BATCH,
 		});
-		if (!rows.length) return { deleted: 0, pending: 0 };
+		const deletedFiles: string[] = [];
+		if (!rows.length) return { deleted: 0, pending: 0, deletedFiles };
 		const storage = this.requireStorage();
 		let deleted = 0;
 		for (const row of rows) {
@@ -240,6 +253,7 @@ export class AttachmentsService implements IAttachmentsService {
 				await storage.delete(row.r2Key);
 				await this.repo.deleteById(row.id);
 				deleted++;
+				deletedFiles.push(row.filename);
 			} catch (err) {
 				this.logger.error(
 					{ r2Key: row.r2Key, err },
@@ -247,6 +261,6 @@ export class AttachmentsService implements IAttachmentsService {
 				);
 			}
 		}
-		return { deleted, pending: rows.length - deleted };
+		return { deleted, pending: rows.length - deleted, deletedFiles };
 	}
 }

@@ -1354,4 +1354,40 @@ export const EN: Record<string, string> = {
   "Mapa do banco vetorial: trechos arrumados pela semelhança do texto":
     "Vector database map: passages arranged by text similarity",
   "Só no banco vetorial: {0}": "Only in the vector database: {0}",
+  "Pelo sentido do texto": "By the meaning of the text",
+  "Sentido do texto": "Text meaning",
+  "Toque num ponto para acender os 6 trechos mais parecidos. Numa pergunta, os trechos que só o grafo achou costumam ficar longe dos outros: a semelhança sozinha não chegaria neles.":
+    "Tap a dot to light up the 6 most similar passages. In a question, the passages only the graph found tend to sit far from the others: similarity alone wouldn't reach them.",
+  "Encerrar conversa?": "End conversation?",
+  "Encerrando a conversa…": "Ending the conversation…",
+  "A conversa sai do histórico deste navegador e você começa uma nova.":
+    "The conversation leaves this browser's history and you start a new one.",
+  "A conversa continua em Minha conta e você começa uma nova.":
+    "The conversation stays in My account and you start a new one.",
+  "Os {0} arquivos que você enviou e o que a Lina leu deles serão excluídos. Não dá para desfazer.":
+    "The {0} files you sent and what Lina read from them will be deleted. This can't be undone.",
+  "O arquivo que você enviou e o que a Lina leu dele serão excluídos. Não dá para desfazer.":
+    "The file you sent and what Lina read from it will be deleted. This can't be undone.",
+  "Seus arquivos ficam só com a equipe até o atendimento terminar e depois são excluídos.":
+    "Your files stay only with the team until the case closes and are then deleted.",
+  "Seu arquivo fica só com a equipe até o atendimento terminar e depois é excluído.":
+    "Your file stays only with the team until the case closes and is then deleted.",
+  "Conversa encerrada. Excluímos: {0}.": "Conversation ended. We deleted: {0}.",
+  "Conversa encerrada. Ficam com a equipe até o atendimento terminar e depois são excluídos: {0}.":
+    "Conversation ended. These stay with the team until the case closes and are then deleted: {0}.",
+  "Conversa encerrada. Fica com a equipe até o atendimento terminar e depois é excluído: {0}.":
+    "Conversation ended. This stays with the team until the case closes and is then deleted: {0}.",
+  "{0} não foi enviado": "{0} not sent",
+  "{0} não foram enviados": "{0} not sent",
+  "Não foi enviado: {0}": "Not sent: {0}",
+  "{0} não foi enviado: {1}": "{0} was not sent: {1}",
+  "limite de envios: aguarde 1 minuto": "upload limit: wait 1 minute",
+  "arquivo grande demais": "file too large",
+  "limite de 5 arquivos por conversa": "limit of 5 files per conversation",
+  "a conversa já foi encerrada": "the conversation has already ended",
+  "só imagem (PNG, JPG, WebP) ou PDF": "only images (PNG, JPG, WebP) or PDF",
+  "escolha uma imagem ou um PDF": "choose an image or a PDF",
+  "não consegui enviar agora": "couldn't send it right now",
+  "arquivo recusado": "file rejected",
+  "arquivo recusado: {0}": "file rejected: {0}",
 };

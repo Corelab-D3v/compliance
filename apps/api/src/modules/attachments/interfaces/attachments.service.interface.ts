@@ -15,6 +15,10 @@ export type EndConversationResult = {
 	keptForHandoff: number;
 	/** Falharam no R2; a faxina tenta de novo. */
 	pending: number;
+	/** Nomes dos arquivos apagados agora (o aviso do chat lista quais). */
+	deletedFiles: string[];
+	/** Nomes dos arquivos mantidos para o encaminhamento aberto. */
+	keptFiles: string[];
 };
 
 export interface IAttachmentsService {

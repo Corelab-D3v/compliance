@@ -53,6 +53,19 @@ describe("AttachmentsRepository.conversationState", () => {
 	});
 });
 
+describe("AttachmentsRepository.filenamesByConversation", () => {
+	it("só os arquivos da conversa, mais antigos primeiro", async () => {
+		const { db, queries } = fakeDb();
+		await new AttachmentsRepository({ db })
+			.filenamesByConversation("c1")
+			.catch(() => {});
+		expect(queries[0].text).toMatch(
+			/select "filename" from "attachments" where "attachments"\."conversation_id" = \$1 order by "attachments"\."created_at" asc/,
+		);
+		expect(queries[0].values).toEqual(["c1"]);
+	});
+});
+
 describe("AttachmentsRepository: leitura do arquivo (extraction)", () => {
 	it("a leitura fica na própria linha do arquivo: a exclusão da linha apaga a leitura junto", async () => {
 		const { db, queries } = fakeDb();

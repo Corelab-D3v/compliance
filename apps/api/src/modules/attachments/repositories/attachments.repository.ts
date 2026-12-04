@@ -69,6 +69,15 @@ export class AttachmentsRepository implements IAttachmentsRepository {
 		};
 	}
 
+	async filenamesByConversation(conversationId: string) {
+		const rows = await this.db
+			.select({ filename: attachments.filename })
+			.from(attachments)
+			.where(eq(attachments.conversationId, conversationId))
+			.orderBy(asc(attachments.createdAt));
+		return rows.map((r) => r.filename);
+	}
+
 	async markEnded(conversationId: string) {
 		await this.db
 			.insert(endedConversations)

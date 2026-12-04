@@ -1,8 +1,16 @@
 "use client";
 
+import { useEffect, useReducer, useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import { useLinaChat } from "../hooks/use-lina-chat";
+import {
+  endConfirmText,
+  endDialogStep,
+  hasOpenHandoff,
+  shortList,
+} from "../lib/end-conversation";
 import { filesSummary } from "../lib/files-summary";
 
 /** Transparência (LGPD): o que acontece com o arquivo, assim que a pessoa anexa. */
@@ -27,7 +35,7 @@ function FileMark({
       <Icon
         name="alert"
         size={14}
-        className={cn("fade-up shrink-0 text-danger", className)}
+        className={cn("fade-up shrink-0 text-orange", className)}
       />
     );
   const sent = status === "sent";
@@ -69,9 +77,10 @@ function FileMark({
 
 /** Arquivos da conversa num resumo de uma linha ("5 arquivos enviados"), que abre a lista. */
 export function ConversationFiles() {
-  const { files, notice } = useLinaChat();
+  const { files, notice, retryFile } = useLinaChat();
   const { head, tail } = filesSummary(files);
   const sending = files.some((f) => f.status === "sending");
+  const lastFailed = files.findLast((f) => f.status === "refused");
   // Sempre no DOM: o leitor de tela só anuncia mudança numa região que já existia
   return (
     <div aria-live="polite" className="space-y-1.5 [&:not(:empty)]:mb-2">
@@ -90,7 +99,9 @@ export function ConversationFiles() {
             />
             {head}
             {head && tail ? <span aria-hidden>·</span> : null}
-            {tail ? <span className="text-danger">{tail}</span> : null}
+            {tail ? (
+              <span className="font-medium text-orange">{tail}</span>
+            ) : null}
             <Icon
               name="chevronDown"
               size={14}
@@ -107,8 +118,8 @@ export function ConversationFiles() {
                 <span className="min-w-0">
                   <span className="block truncate text-ink">{f.name}</span>
                   {f.status === "refused" ? (
-                    <span className="block text-danger">
-                      Recusado: {f.message}
+                    <span className="block text-orange">
+                      {`Não foi enviado: ${f.message}`}
                     </span>
                   ) : null}
                 </span>
@@ -116,12 +127,26 @@ export function ConversationFiles() {
                   <span className="ml-auto shrink-0 text-ink-faint">
                     enviando…
                   </span>
+                ) : f.status === "refused" && f.retry ? (
+                  <button
+                    type="button"
+                    onClick={() => retryFile(f.key)}
+                    className="ml-auto shrink-0 rounded font-medium text-teal-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
+                  >
+                    Tentar de novo
+                  </button>
                 ) : null}
               </li>
             ))}
           </ul>
         </details>
       ) : null}
+      {/* O <details> fechado não é lido: a falha mais recente é anunciada aqui */}
+      <p className="sr-only" role="status">
+        {lastFailed
+          ? `${lastFailed.name} não foi enviado: ${lastFailed.message}`
+          : ""}
+      </p>
       {files.some((f) => f.status !== "refused") ? (
         <p className="flex items-start gap-1.5 px-1 text-[12px] text-ink-soft">
           <Icon name="eye" size={14} className="mt-px shrink-0" />
@@ -138,26 +163,98 @@ export function ConversationFiles() {
   );
 }
 
+/** Login só muda o texto do modal (com login a conversa continua em Minha conta). */
+function useSignedIn() {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/session")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => alive && setSignedIn(Boolean(u)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return signedIn;
+}
+
+/** "Encerrar" com confirmação: só depois de confirmar chama `onFinish` (uma vez). */
+export function EndConversation({
+  label,
+  files,
+  openHandoff,
+  signedIn,
+  onFinish,
+}: {
+  label: string;
+  /** Nomes dos arquivos que a Lina recebeu (os recusados não contam). */
+  files: string[];
+  openHandoff: boolean;
+  signedIn: boolean;
+  onFinish: () => void;
+}) {
+  const [state, dispatch] = useReducer(endDialogStep, "closed");
+  useEffect(() => {
+    if (state !== "confirmed") return;
+    onFinish();
+    // O botão de origem some com a conversa: o foco vai para o campo da pergunta
+    requestAnimationFrame(() => document.getElementById("pergunta")?.focus());
+  }, [state, onFinish]);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => dispatch("open")}
+        aria-haspopup="dialog"
+        className="rounded text-teal-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
+      >
+        {label}
+      </button>
+      <ConfirmDialog
+        open={state === "open"}
+        title="Encerrar conversa?"
+        confirmLabel="Encerrar"
+        onConfirm={() => dispatch("confirm")}
+        onClose={() => dispatch("cancel")}
+      >
+        {endConfirmText(files.length, openHandoff, signedIn).map((p, i) => (
+          <p key={p}>
+            {p}
+            {i === 0 && files.length ? (
+              <span className="mt-1.5 block break-words text-[13px] text-ink">
+                {shortList(files)}
+              </span>
+            ) : null}
+          </p>
+        ))}
+      </ConfirmDialog>
+    </>
+  );
+}
+
 /** Encerrar a conversa (sai do histórico local e exclui os arquivos); o aviso de exclusão só com arquivo. */
 export function FilesPrivacy() {
   const { files, turns, finish } = useLinaChat();
-  const kept = files.some((f) => f.status !== "refused");
-  if (!kept && !turns.length) return null;
+  const signedIn = useSignedIn();
+  const kept = files.filter((f) => f.status !== "refused");
+  if (!kept.length && !turns.length) return null;
+  // <div>, não <p>: o <dialog> do modal não pode ficar dentro de parágrafo
   return (
-    <p className="mt-1.5 text-center text-[11.5px] text-ink-faint">
-      {kept ? (
+    <div className="mt-1.5 text-center text-[11.5px] text-ink-faint">
+      {kept.length ? (
         <>
           <Icon name="shield" size={13} className="mr-1 inline align-[-2px]" />
           Arquivos excluídos ao encerrar a conversa ·{" "}
         </>
       ) : null}
-      <button
-        type="button"
-        onClick={finish}
-        className="rounded text-teal-strong underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
-      >
-        {kept ? "Encerrar" : "Encerrar conversa"}
-      </button>
-    </p>
+      <EndConversation
+        label={kept.length ? "Encerrar" : "Encerrar conversa"}
+        files={kept.map((f) => f.name)}
+        openHandoff={hasOpenHandoff(turns)}
+        signedIn={signedIn}
+        onFinish={finish}
+      />
+    </div>
   );
 }

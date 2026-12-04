@@ -41,8 +41,8 @@ Os ids vêm **só** de `options` (a allowlist do assistente); a tela nunca inven
   "options": [
     { "id": "nvidia:nvidia/nemotron-3-ultra-550b-a55b", "label": "Nemotron 3 Ultra (NVIDIA)", "available": true },
     { "id": "nvidia:nvidia/nemotron-3-ultra-550b-a55b@0.7", "label": "Nemotron 3 Ultra (NVIDIA), temperatura 0,7", "available": true },
-    { "id": "gemini:gemini-2.5-flash@0", "label": "Gemini 2.5 Flash (Google)", "available": true },
-    { "id": "gemini:gemini-2.5-flash-lite@0", "label": "Gemini 2.5 Flash-Lite (Google)", "available": true },
+    { "id": "gemini:gemini-2.5-flash@0", "label": "Gemini 2.5 Flash (Google, instável no plano gratuito)", "available": true },
+    { "id": "gemini:gemini-2.5-flash-lite@0", "label": "Gemini 2.5 Flash-Lite (Google, instável no plano gratuito)", "available": true },
     { "id": "anthropic:claude-sonnet-5-5", "label": "Claude Sonnet 5.5 (Anthropic)", "available": false }
   ]
 }

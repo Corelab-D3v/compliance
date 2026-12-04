@@ -107,8 +107,9 @@ export const specId = (m: MemberSpec) =>
 
 const NAMES: Record<string, string> = {
 	"nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra (NVIDIA)",
-	"gemini-2.5-flash": "Gemini 2.5 Flash (Google)",
-	"gemini-2.5-flash-lite": "Gemini 2.5 Flash-Lite (Google)",
+	"gemini-2.5-flash": "Gemini 2.5 Flash (Google, instável no plano gratuito)",
+	"gemini-2.5-flash-lite":
+		"Gemini 2.5 Flash-Lite (Google, instável no plano gratuito)",
 	"claude-sonnet-5-5": "Claude Sonnet 5.5 (Anthropic)",
 };
 

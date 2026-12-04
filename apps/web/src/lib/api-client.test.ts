@@ -25,6 +25,8 @@ const { loadDashboard } = await import(
 const { z } = await import("zod");
 
 const KEY = "test-internal-key-0123456789abcdef";
+const idToken = (inSeconds: number) =>
+  `h.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + inSeconds })).toString("base64url")}.s`;
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -49,14 +51,36 @@ describe("apiFetch", () => {
   });
 
   it("logado: repassa o ID token do cookie da sessão como Authorization", async () => {
-    requestCookies.current.set("lina_session", "a.b.c");
+    const t = idToken(3600);
+    requestCookies.current.set("lina_session", t);
     fetchMock.mockResolvedValue(Response.json({ ok: true }));
     await apiFetch("/me/export", z.object({ ok: z.boolean() }));
     const [[, init]] = fetchMock.mock.calls;
     expect(init?.headers).toMatchObject({
       "x-internal-key": KEY,
-      authorization: "Bearer a.b.c",
+      authorization: `Bearer ${t}`,
     });
+  });
+
+  it("token vencido: /me e escrita são 401 sem chamar a API (lá contaria como força bruta)", async () => {
+    requestCookies.current.set("lina_session", idToken(-10));
+    for (const [path, init] of [
+      ["/me/conversation", undefined],
+      ["/handoff/x", { method: "PATCH" }],
+    ] as const) {
+      await expect(apiFetch(path, z.unknown(), init)).rejects.toMatchObject({
+        status: 401,
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("token vencido: leitura aberta segue anônima", async () => {
+    requestCookies.current.set("lina_session", idToken(-10));
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await apiFetch("/evaluation", z.object({ ok: z.boolean() }));
+    const [[, init]] = fetchMock.mock.calls;
+    expect(init?.headers).not.toHaveProperty("authorization");
   });
 
   it("anônimo: sem Authorization", async () => {

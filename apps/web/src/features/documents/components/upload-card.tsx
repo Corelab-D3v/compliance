@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { solidButton } from "@/components/ui/page-header";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { type UploadState, uploadDocument } from "../services/upload.action";
 
@@ -18,7 +19,7 @@ export function UploadButton() {
   const dialog = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, action, pending] = useActionState<UploadState, FormData>(
-    uploadDocument,
+    (prev, form) => withSession(() => uploadDocument(prev, form)),
     { status: "idle" },
   );
   const [fileName, setFileName] = useState<string>();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { type ActionState, updateHandoff } from "../services/handoffs.action";
 import type { HandoffStatus } from "../types";
@@ -31,7 +32,7 @@ export function ResolvePanel({
   login,
 }: ResolvePanelProps) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
-    updateHandoff,
+    (prev, form) => withSession(() => updateHandoff(prev, form)),
     { status: "idle" },
   );
   const [text, setText] = useState(resolution ?? "");

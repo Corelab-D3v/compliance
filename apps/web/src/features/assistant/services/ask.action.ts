@@ -14,6 +14,8 @@ export async function askLina(input: AskInput): Promise<AskResult> {
     const data = await askQuestion(parsed.data);
     return { ok: true, data };
   } catch (error) {
+    if (error instanceof ApiError && error.status === 401)
+      return { ok: false, message: error.message, login: true };
     if (error instanceof ApiError && error.status === 429) {
       return {
         ok: false,

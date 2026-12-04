@@ -100,7 +100,7 @@ export type Consensus = z.infer<typeof consensusSchema>;
 
 export type AskResult =
   | { ok: true; data: Answer }
-  | { ok: false; message: string };
+  | { ok: false; message: string; login?: true };
 
 /** Uma troca na tela: a pergunta, a data usada e o que voltou. */
 export type Turn = {

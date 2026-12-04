@@ -44,7 +44,16 @@ Server actions e navegação de página não deixam o navegador pôr header cust
 sozinho. É `httpOnly` (JS da página não lê), `SameSite=Lax`, `Secure` em produção. O `POST /api/session`
 exige o header `Authorization`, que outro site não consegue mandar sem preflight (CSRF). Não usamos o
 "session cookie" do Firebase (`createSessionCookie`) porque exigiria credenciais de admin também no web;
-o ID token de 1 h basta.
+o ID token de 1 h basta, renovado pelo cliente.
+
+### Sessão longa com token de 1 h
+
+O cookie dura 30 dias e cada token novo reinicia o prazo; a sessão só acaba quando a pessoa sai. O SDK
+renova o token 5 min antes de vencer (`onIdTokenChanged` reenvia ao `/api/session`), e o `AuthSync`
+renova também ao voltar à aba ou focar a janela, porque aba congelada ou notebook dormindo perdem o
+timer do SDK. Token vencido no cookie é sessão "stale", não logout: a tela continua com a pessoa, o
+token vencido não vai à API (401 lá conta como força bruta) e `/me`, escritas e a pergunta do chat
+respondem 401 no próprio web; o cliente (`withSession`) renova à força e repete uma vez.
 
 ## Erros que a UI precisa tratar
 

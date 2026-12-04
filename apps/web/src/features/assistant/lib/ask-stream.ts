@@ -1,3 +1,4 @@
+import { withSession } from "@/features/auth/lib/firebase";
 import {
   type Answer,
   type AskInput,
@@ -13,18 +14,21 @@ export async function askStream(
 ): Promise<Answer> {
   let res: Response;
   try {
-    res = await fetch("/api/lina/stream", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    // Logada com o token vencido: o servidor responde 401, renova e repete uma vez
+    res = await withSession(() =>
+      fetch("/api/lina/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    );
   } catch {
     throw new StreamUnavailable();
   }
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => null);
-    // 400 e 429 são respostas de verdade; o resto (rota fora do ar) cai na rota sem stream
-    if (res.status === 400 || res.status === 429)
+    // 400, 401 (sessão que não renovou) e 429 são respostas de verdade; o resto (rota fora do ar) cai na rota sem stream
+    if (res.status === 400 || res.status === 401 || res.status === 429)
       throw new Error(body?.message ?? "Não consegui responder agora.");
     throw new StreamUnavailable();
   }

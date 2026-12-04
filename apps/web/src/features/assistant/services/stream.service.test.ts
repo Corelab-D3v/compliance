@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const session = vi.hoisted(() => ({ token: undefined as string | undefined }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
-  cookies: async () => ({ get: () => undefined }),
+  cookies: async () => ({
+    get: (name: string) =>
+      session.token ? { name, value: session.token } : undefined,
+  }),
 }));
 
 const { proxyQuestionStream } = await import("./stream.service");
@@ -17,6 +21,7 @@ const fetchMock = vi.fn<typeof fetch>(
     }),
 );
 beforeEach(() => {
+  session.token = undefined;
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -56,6 +61,16 @@ describe("proxyQuestionStream: enviar respondendo a uma mensagem", () => {
       const res = await post({ question: "E isso?", replyTo });
       expect(res.status).toBe(400);
     }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("proxyQuestionStream: sessão com token vencido", () => {
+  it("401 sem chamar o assistente: a pergunta não fica anônima, o cliente renova e repete", async () => {
+    const exp = Math.floor(Date.now() / 1000) - 10;
+    session.token = `h.${Buffer.from(JSON.stringify({ exp })).toString("base64url")}.s`;
+    const res = await post({ question: "Qual a liquidação do resgate?" });
+    expect(res.status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

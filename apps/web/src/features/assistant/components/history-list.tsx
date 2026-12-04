@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { dateBR, dayKey, timeBR } from "@/lib/format";
 import { localConversations } from "../lib/local-history";
@@ -38,7 +39,9 @@ export function HistoryList({
 
   const more = useCallback(async (next: number) => {
     setState("loading");
-    const res = await loadHistory(next, localConversations());
+    const res = await withSession(() =>
+      loadHistory(next, localConversations()),
+    );
     if (!res) return setState("error");
     setItems((prev) => {
       const seen = new Set(prev.map((i) => i.id));
@@ -62,7 +65,7 @@ export function HistoryList({
     if (opening || id === current) return;
     setOpening(id);
     setFailed(null);
-    const c = await loadConversation(id);
+    const c = await withSession(() => loadConversation(id));
     setOpening(null);
     if (!c) return setFailed(id);
     onPick(c);

@@ -1,7 +1,7 @@
 import "server-only";
 import { visitorIp } from "@/lib/client-ip";
 import { env } from "@/lib/env";
-import { sessionAuthorization } from "@/lib/session";
+import { sessionAuthorization, sessionState } from "@/lib/session";
 import { askInputSchema } from "../types";
 
 export async function proxyQuestionStream(request: Request) {
@@ -14,6 +14,13 @@ export async function proxyQuestionStream(request: Request) {
       { status: 400 },
     );
   }
+  // Logada com o token vencido: sem ele a pergunta ficaria anônima (fora do histórico dela).
+  // 401 faz o cliente renovar o token e repetir (withSession)
+  if ((await sessionState()) === "stale")
+    return Response.json(
+      { message: "Sua sessão expirou. Entre de novo." },
+      { status: 401 },
+    );
   const clientIp = visitorIp(request.headers);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",

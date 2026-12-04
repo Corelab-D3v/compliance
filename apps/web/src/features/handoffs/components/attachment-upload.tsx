@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef } from "react";
 import { Icon } from "@/components/ui/icon";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import {
   type ActionState,
@@ -11,7 +12,7 @@ import {
 
 export function AttachmentUpload({ id }: { id: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
-    uploadAttachment,
+    (prev, form) => withSession(() => uploadAttachment(prev, form)),
     { status: "idle" },
   );
   const formRef = useRef<HTMLFormElement>(null);

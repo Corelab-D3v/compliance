@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import {
   type IncidentActionState,
@@ -24,7 +25,9 @@ export function StatusButtons({
   const [state, action, pending] = useActionState<
     IncidentActionState,
     FormData
-  >(updateIncident, { status: "idle" });
+  >((prev, form) => withSession(() => updateIncident(prev, form)), {
+    status: "idle",
+  });
   return (
     <form
       action={action}

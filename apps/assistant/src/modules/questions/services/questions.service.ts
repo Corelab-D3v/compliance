@@ -34,12 +34,20 @@ import {
 	type FusionParams,
 	hybridRetrieve,
 } from "./graph-retrieval.js";
-import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
+import {
+	isSuspicious,
+	label,
+	renderUserMessage,
+	SYSTEM_PROMPT,
+} from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
 import { type Checked, type MemberOutcome, vote } from "./vote.js";
 
 export const HANDOFF =
 	"Não encontrei essa regra nos documentos oficiais do cenário. Vou encaminhar sua dúvida para uma pessoa da equipe.";
+/** Arquivo com texto de comando: a Lina não usa o conteúdo e encaminha (garantia no código, não só no prompt). */
+export const FILE_REVIEW =
+	"Um dos arquivos que você enviou terá conferência humana: vou encaminhar para a equipe.";
 export const BUSY =
 	"Muita gente está perguntando agora. Tente de novo em alguns instantes.";
 
@@ -297,6 +305,7 @@ export class QuestionsService implements IQuestionsService {
 			referenceDate = todayInSaoPaulo(),
 			history = [],
 			quoted,
+			files = [],
 			models = this.activeModels(),
 		}: AskInput,
 		onStep?: OnStep,
@@ -346,8 +355,21 @@ export class QuestionsService implements IQuestionsService {
 			});
 		const asked = standaloneQuestion ?? question;
 
+		// shortcut: enquanto o arquivo suspeito existir, toda resposta encaminha (um encaminhamento por pergunta); limitar a um exigiria consultar a fila
+		const suspicious = files.some(isSuspicious);
+		const reviewed = (c: Checked): Checked =>
+			suspicious && c.action !== "abster_e_encaminhar"
+				? {
+						...c,
+						action: "abster_e_encaminhar",
+						answer: /confer[êe]ncia humana/i.test(c.answer)
+							? c.answer
+							: `${c.answer} ${FILE_REVIEW}`,
+						reason: "suspicious_file",
+					}
+				: c;
 		const done = (c: Checked, consensus?: Consensus): AskResult => ({
-			...c,
+			...reviewed(c),
 			...(consensus && { consensus }),
 			referenceDate,
 			standaloneQuestion,
@@ -381,7 +403,13 @@ export class QuestionsService implements IQuestionsService {
 					})),
 				},
 			});
-			const message = renderUserMessage(asked, referenceDate, hits, question);
+			const message = renderUserMessage(
+				asked,
+				referenceDate,
+				hits,
+				question,
+				files,
+			);
 			if (config.ensemble && models.ensemble) {
 				const members = models.ensemble;
 				// Mesmos trechos para todos; allSettled: membro que falha só não vota

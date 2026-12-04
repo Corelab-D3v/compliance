@@ -3,6 +3,7 @@ import { asClass, asValue, createContainer, InjectionMode } from "awilix";
 import type { FastifyBaseLogger } from "fastify";
 import pg from "pg";
 import { env } from "@/core/config/env.js";
+import { anthropicReader } from "@/infra/ai/anthropic.js";
 import { chatFor, modelOptions, parseMembers } from "@/infra/ai/members.js";
 import {
 	apiSettingsLoader,
@@ -10,6 +11,10 @@ import {
 	settingsFromEnv,
 } from "@/infra/ai/model-settings.js";
 import { nvidiaChat, nvidiaEmbedder, nvidiaSpeech } from "@/infra/ai/nvidia.js";
+import {
+	apiAttachmentBytes,
+	noopAttachmentBytes,
+} from "@/infra/api/attachment-bytes.js";
 import {
 	apiConversationContext,
 	noopConversationContext,
@@ -21,6 +26,8 @@ import {
 import { firebaseTokenVerifier } from "@/infra/auth/firebase.js";
 import { loadCorpusSource } from "@/infra/corpus/source.js";
 import { getQdrant } from "@/infra/vector/qdrant.js";
+import { ExtractionsController } from "@/modules/extractions/controllers/extractions.controller.js";
+import { ExtractionsService } from "@/modules/extractions/services/extractions.service.js";
 import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
 import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
 import { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
@@ -117,6 +124,24 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 					})
 				: noopInteractionsRecorder,
 		),
+		// Leitura dos arquivos do visitante (Claude Sonnet): sem ANTHROPIC_API_KEY fica indisponível
+		documentReader: asValue(
+			env.ANTHROPIC_API_KEY
+				? anthropicReader({
+						apiKey: env.ANTHROPIC_API_KEY,
+						model: env.AI_ANTHROPIC_MODEL,
+						timeoutS: env.AI_TIMEOUT_S,
+					})
+				: null,
+		),
+		attachmentBytes: asValue(
+			env.API_URL && env.INTERNAL_API_KEY
+				? apiAttachmentBytes({
+						apiUrl: env.API_URL,
+						internalKey: env.INTERNAL_API_KEY,
+					})
+				: noopAttachmentBytes,
+		),
 		conversationContext: asValue(
 			env.API_URL && env.INTERNAL_API_KEY
 				? apiConversationContext({
@@ -148,12 +173,14 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		uncachedQuestionsService: asClass(QuestionsService).singleton(),
 		questionsService: asClass(CachedQuestionsService).singleton(),
 		incidentSummariesService: asClass(IncidentSummariesService).singleton(),
+		extractionsService: asClass(ExtractionsService).singleton(),
 
 		// Controllers
 		questionsController: asClass(QuestionsController).singleton(),
 		corpusController: asClass(CorpusController).singleton(),
 		speechController: asClass(SpeechController).singleton(),
 		settingsController: asClass(SettingsController).singleton(),
+		extractionsController: asClass(ExtractionsController).singleton(),
 		incidentSummariesController: asClass(
 			IncidentSummariesController,
 		).singleton(),

@@ -1,14 +1,25 @@
 import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
+import {
+	type ClientFile,
+	ClientFileSchema,
+} from "@/modules/extractions/schemas/index.js";
 import { type Turn, TurnSchema } from "@/modules/questions/schemas/index.js";
 
 const ContextSchema = z.object({
 	turns: z.array(TurnSchema),
 	quoted: TurnSchema.optional(),
+	// API antiga não manda: sem arquivos
+	files: z.array(ClientFileSchema).default([]),
 });
 
-export type ConversationContext = { turns: Turn[]; quoted?: Turn };
-const EMPTY: ConversationContext = { turns: [] };
+export type ConversationContext = {
+	turns: Turn[];
+	quoted?: Turn;
+	/** Arquivos que esta pessoa (mesmo IP) enviou na conversa, com o que foi lido deles. */
+	files?: ClientFile[];
+};
+const EMPTY: ConversationContext = { turns: [], files: [] };
 
 /**
  * Últimas trocas da conversa feitas pelo mesmo IP de quem pergunta agora, lidas na API

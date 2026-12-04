@@ -1294,4 +1294,30 @@ export const EN: Record<string, string> = {
   "Confirmar publicação": "Confirm publishing",
   "FAQ v{0} publicado com {1}. A Lina já está reindexando.":
     "FAQ v{0} published with {1}. Lina is already reindexing.",
+  // Filtro por período (date-range-picker)
+  "Período:": "Period:",
+  "Qualquer data": "Any date",
+  "Últimos 7 dias": "Last 7 days",
+  "Últimos 30 dias": "Last 30 days",
+  "Limpar período": "Clear dates",
+  "Escolher período": "Choose dates",
+  "Mostrar o que chegou em": "Show what came in on",
+  "7 dias": "7 days",
+  "30 dias": "30 days",
+  Tudo: "All",
+  "Mês anterior": "Previous month",
+  "Próximo mês": "Next month",
+  "Toque no primeiro e no último dia.": "Tap the first and the last day.",
+  De: "From",
+  "até o dia que você tocar.": "to the day you tap.",
+  "Só este dia": "Just this day",
+  "Nada neste período": "Nothing in this period",
+  "Escolha outras datas ou veja a fila inteira.":
+    "Pick other dates or see the whole queue.",
+  "Escolha outras datas ou veja todas as respostas.":
+    "Pick other dates or see every answer.",
+  "Escolha outras datas ou veja todos os incidentes.":
+    "Pick other dates or see every incident.",
+  "no período": "in this period",
+  "50 incidentes mais recentes": "50 most recent incidents",
 };

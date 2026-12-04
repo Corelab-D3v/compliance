@@ -5,6 +5,7 @@ import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
 import { LinaMark } from "@/components/ui/lina";
 import { LockedAction } from "@/components/ui/locked-action";
+import { PeriodFilter } from "@/components/ui/period-filter";
 import { VigenciaRuler } from "@/components/ui/vigencia-ruler";
 import {
   getDocument,
@@ -13,13 +14,19 @@ import {
 import type { OfficialDocument } from "@/features/documents/types";
 import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import { docKind, parseDoc, protocolOf } from "@/lib/documents";
+import { type DayRange, parseRange, rangeParams } from "@/lib/day-range";
+import {
+  docKind,
+  parseDoc,
+  protocolOf,
+  todayInSaoPaulo,
+} from "@/lib/documents";
 import { ago, dateBR, timeBR } from "@/lib/format";
 import { sessionUser } from "@/lib/session";
 import { byTitle, dmy, vigenciaOf } from "@/lib/vigencia";
 import {
+  countHandoffs,
   getHandoff,
-  getStats,
   listAttachments,
   listHandoffs,
 } from "../services/handoffs.service";
@@ -407,6 +414,17 @@ function Detail({
   );
 }
 
+/** Link da fila mantendo a situação e o período (`?de=&ate=`). */
+function queueHref(p: {
+  status: HandoffStatus;
+  id?: string;
+  range?: DayRange;
+}) {
+  const q = new URLSearchParams({ status: p.status, ...rangeParams(p.range) });
+  if (p.id) q.set("id", p.id);
+  return `/equipe/fila?${q}`;
+}
+
 export async function QueuePage({
   searchParams,
 }: {
@@ -414,10 +432,18 @@ export async function QueuePage({
 }) {
   const sp = await searchParams;
   const status = TABS.find((t) => t.status === sp.status)?.status ?? "pending";
+  const range = parseRange(sp);
   const user = await sessionUser();
-  const [list, stats, docs] = await Promise.all([
-    listHandoffs(status),
-    getStats(),
+  const [list, counts, docs] = await Promise.all([
+    listHandoffs(status, 50, undefined, range),
+    // Contagens das abas no mesmo período da lista
+    Promise.all(TABS.map((t) => countHandoffs(t.status, range))).then(
+      ([pending, in_progress, resolved]) => ({
+        pending,
+        in_progress,
+        resolved,
+      }),
+    ),
     listDocuments({ active: true }).catch(() => []),
   ]);
   const items = list?.data ?? [];
@@ -433,7 +459,7 @@ export async function QueuePage({
   ]);
   await connection();
   const now = Date.now();
-  const counts = stats?.handoffs;
+  const today = todayInSaoPaulo();
   const oldest =
     status === "pending"
       ? items.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
@@ -478,7 +504,7 @@ export async function QueuePage({
             return (
               <Link
                 key={t.status}
-                href={`/equipe/fila?status=${t.status}`}
+                href={queueHref({ status: t.status, range })}
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors",
@@ -499,6 +525,12 @@ export async function QueuePage({
               </Link>
             );
           })}
+          <PeriodFilter
+            path="/equipe/fila"
+            params={{ status }}
+            value={range}
+            today={today}
+          />
           <Link
             href="/chat"
             className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
@@ -617,13 +649,28 @@ export async function QueuePage({
                 />
               </span>
               <p className="mt-4 font-medium text-[14.5px] text-ink">
-                {status === "resolved" ? "Nada resolvido ainda" : "Fila em dia"}
+                {range
+                  ? "Nada neste período"
+                  : status === "resolved"
+                    ? "Nada resolvido ainda"
+                    : "Fila em dia"}
               </p>
               <p className="mt-1 text-[13px] text-ink-soft">
-                {status === "resolved"
-                  ? "As respostas da equipe aparecem aqui."
-                  : "Quando a Lina não tiver certeza, a pergunta chega aqui."}
+                {range
+                  ? "Escolha outras datas ou veja a fila inteira."
+                  : status === "resolved"
+                    ? "As respostas da equipe aparecem aqui."
+                    : "Quando a Lina não tiver certeza, a pergunta chega aqui."}
               </p>
+              {range ? (
+                <Link
+                  href={queueHref({ status })}
+                  scroll={false}
+                  className="mt-4 inline-flex h-8 items-center rounded-full border border-border px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
+                >
+                  Limpar período
+                </Link>
+              ) : null}
             </div>
           ) : (
             <ol className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
@@ -632,7 +679,7 @@ export async function QueuePage({
                 return (
                   <li key={h.id} className="relative">
                     <Link
-                      href={`/equipe/fila?status=${status}&id=${h.id}`}
+                      href={queueHref({ status, id: h.id, range })}
                       scroll={false}
                       aria-current={on ? "true" : undefined}
                       className={cn(

@@ -4,10 +4,12 @@ import { HandoffStatusSchema } from "@/modules/handoffs/schemas/index.js";
 import { InteractionSchema } from "@/modules/interactions/schemas/index.js";
 import { DateTimeSchema, UuidSchema } from "@/shared/schemas/common.js";
 
-/** Uma memória que a Lina guardou da pessoa (texto curto e mascarado, sem conteúdo de arquivo). */
+/** Um fato que a pessoa contou e a Lina guardou (texto curto e mascarado, nunca da resposta nem de arquivo). */
 export const MemoryItemSchema = z.object({
-	/** Mesmo id da interação que a originou. */
+	/** Fixo por pessoa + chave: o fato novo da mesma chave substitui o anterior. */
 	id: UuidSchema,
+	/** Tipo do fato (perfil_investidor, aporte_pretendido, objetivo, prazo, preferencia_tom, idioma, situacao_*). */
+	key: z.string().max(40),
 	text: z.string(),
 	createdAt: DateTimeSchema,
 	conversationId: UuidSchema.nullable(),

@@ -108,7 +108,8 @@ describe("MeService memória", () => {
 		const { service, memory } = setup(null, true);
 		const item = {
 			id: "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11",
-			text: "Você perguntou: x; a Lina respondeu: y",
+			key: "perfil_investidor",
+			text: "conservador",
 			createdAt: new Date(),
 			conversationId: null,
 		};

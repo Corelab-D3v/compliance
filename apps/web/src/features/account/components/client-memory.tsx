@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import { withSession } from "@/features/auth/lib/firebase";
 import { dateBR } from "@/lib/format";
-import { splitMemory } from "../lib/memory-text";
+import { factLabel } from "../lib/fact-label";
 import {
   deleteAllMemories,
   deleteMemory,
@@ -16,25 +16,18 @@ import type { MemoryItem, MyMemory } from "../types";
 
 const FIRST = 8;
 
-function MemoryText({ text }: { text: string }) {
-  const parts = splitMemory(text);
-  if (!parts)
-    return (
-      <p translate="no" className="text-[14px] text-ink leading-relaxed">
-        {text}
-      </p>
-    );
+/** "Perfil de investidor: conservador · 04/12/2026" */
+function Fact({ item }: { item: MemoryItem }) {
   return (
-    <div className="space-y-1 text-[14px] leading-relaxed">
-      <p className="text-ink">
-        <span className="text-ink-faint">Você perguntou: </span>
-        <span translate="no">{parts.asked}</span>
-      </p>
-      <p className="line-clamp-3 text-ink-soft">
-        <span className="text-ink-faint">A Lina respondeu: </span>
-        <span translate="no">{parts.answered}</span>
-      </p>
-    </div>
+    <p className="text-[14px] text-ink leading-relaxed">
+      <span className="text-ink-soft">{factLabel(item.key)}</span>
+      {": "}
+      <span translate="no">{item.text}</span>
+      <span className="whitespace-nowrap text-[12.5px] text-ink-faint tabular-nums">
+        {" · "}
+        {dateBR(item.createdAt)}
+      </span>
+    </p>
   );
 }
 
@@ -80,7 +73,7 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
       setState({ enabled: r.enabled, items: r.enabled ? items : [] });
       setNotice(
         r.enabled
-          ? "Memória ligada. A partir da próxima pergunta, a Lina guarda um resumo aqui."
+          ? "Memória ligada. Quando você contar algo sobre você, como seu perfil ou quanto pretende aportar, a Lina guarda aqui."
           : "Memória desligada. Apagamos tudo o que estava guardado.",
       );
     });
@@ -116,7 +109,7 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
       setState((s) =>
         s ? { ...s, items: s.items.filter((m) => m.id !== item.id) } : s,
       );
-      setNotice("Memória apagada.");
+      setNotice("Fato apagado.");
     });
   }
 
@@ -134,10 +127,12 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
               Lembrar das minhas conversas
             </p>
             <p className="mt-0.5 max-w-[60ch] text-[13px] text-ink-soft leading-relaxed">
-              Vem ligada: a Lina guarda um resumo curto de cada pergunta que
-              você faz logado e pode retomar isso numa conversa nova. CPF,
-              e-mail e telefone saem mascarados, e nada do que está nos seus
-              arquivos é guardado. Desligar apaga tudo.
+              Vem ligada: quando você conta algo sobre você logado (perfil de
+              investidor, quanto pretende aportar, objetivo, prazo), a Lina
+              guarda o fato e lembra numa conversa nova. Um fato novo do mesmo
+              tipo troca o anterior. CPF, e-mail e telefone saem mascarados, e
+              nada do que está nos seus arquivos é guardado. Desligar apaga
+              tudo.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 pt-0.5">
@@ -176,9 +171,7 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
                 O que a Lina lembra
                 {items.length > 0 ? (
                   <span className="whitespace-nowrap font-normal text-[13px] text-ink-faint tabular-nums">
-                    {items.length === 1
-                      ? "1 memória"
-                      : `${items.length} memórias`}
+                    {items.length === 1 ? "1 fato" : `${items.length} fatos`}
                   </span>
                 ) : null}
               </p>
@@ -195,8 +188,8 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
             </div>
             {items.length === 0 ? (
               <p className="mx-5 mb-4 rounded-[10px] border border-border border-dashed px-4 py-5 text-center text-[13.5px] text-ink-soft">
-                Nada guardado ainda. Depois da sua próxima pergunta, o resumo
-                aparece aqui.
+                Nada guardado ainda. Quando você contar algo sobre você, como
+                seu perfil ou quanto pretende aportar, aparece aqui.
               </p>
             ) : (
               <ul className="pb-2">
@@ -206,18 +199,15 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
                     className="flex items-start gap-3 px-5 py-3 transition-opacity data-[removing=true]:opacity-40"
                     data-removing={removing === m.id}
                   >
-                    <div className="min-w-0 flex-1">
-                      <MemoryText text={m.text} />
-                      <p className="mt-1 text-[12.5px] text-ink-faint tabular-nums">
-                        {dateBR(m.createdAt)}
-                      </p>
+                    <div className="min-w-0 flex-1 pt-1.5">
+                      <Fact item={m} />
                     </div>
                     <button
                       type="button"
                       onClick={() => eraseOne(m)}
                       disabled={busy}
-                      aria-label={`Apagar a memória de ${dateBR(m.createdAt)}`}
-                      title="Apagar esta memória"
+                      aria-label={`Apagar o fato: ${factLabel(m.key)}`}
+                      title="Apagar este fato"
                       className="grid size-9 shrink-0 place-items-center rounded-full text-ink-faint transition-colors hover:bg-danger/10 hover:text-danger focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2 disabled:opacity-50"
                     >
                       <Icon name="close" size={15} />
@@ -260,8 +250,8 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
       >
         <p>
           {confirm === "off"
-            ? "A Lina para de lembrar entre conversas e apaga os resumos guardados. Suas conversas continuam em Minhas conversas."
-            : "Os resumos guardados saem para sempre. A memória continua ligada para as próximas perguntas."}
+            ? "A Lina para de lembrar entre conversas e apaga os fatos guardados. Suas conversas continuam em Minhas conversas."
+            : "Os fatos guardados saem para sempre. A memória continua ligada para as próximas perguntas."}
         </p>
       </ConfirmDialog>
     </>

@@ -7,25 +7,42 @@ type Payload = MemoryItem & { uid: string };
 const byUid = (uid: string) => ({ key: "uid", match: { value: uid } });
 
 /**
- * Qdrant, coleção `<QDRANT_COLLECTION>-memoria`: o hífen a deixa fora do `prune` do corpus, que
+ * Qdrant, coleção `<QDRANT_COLLECTION>-memoria-fatos`: o hífen a deixa fora do `prune` do corpus, que
  * apaga `<base>_*`. Criada na primeira gravação, com o tamanho do vetor do embedder do corpus.
+ * A coleção antiga `<base>-memoria` (um resumo por pergunta) é apagada no primeiro uso: sem isso
+ * ela ficaria fora do alcance de "apagar tudo" e do `DELETE /me`.
  * shortcut: trocar AI_EMBED_MODEL por um de outra dimensão faz gravar e buscar falharem (a memória
  * some em silêncio); se acontecer, versionar o nome da coleção pelo modelo.
  */
 export class MemoryRepository implements IMemoryRepository {
 	private qdrant: QdrantClient;
 	private name: string;
+	private legacy: string;
 	private ready: Promise<void> | null = null;
+	private legacyGone: Promise<void> | null = null;
 
 	constructor({
 		qdrant,
 		collectionBase,
 	}: { qdrant: QdrantClient; collectionBase: string }) {
 		this.qdrant = qdrant;
-		this.name = `${collectionBase}-memoria`;
+		this.name = `${collectionBase}-memoria-fatos`;
+		this.legacy = `${collectionBase}-memoria`;
+	}
+
+	/** Uma vez por processo; falha não quebra nada (tenta de novo na próxima chamada). */
+	private dropLegacy() {
+		this.legacyGone ??= (async () => {
+			if ((await this.qdrant.collectionExists(this.legacy)).exists)
+				await this.qdrant.deleteCollection(this.legacy);
+		})().catch(() => {
+			this.legacyGone = null;
+		});
+		return this.legacyGone;
 	}
 
 	private async exists() {
+		await this.dropLegacy();
 		return (await this.qdrant.collectionExists(this.name)).exists;
 	}
 
@@ -35,7 +52,7 @@ export class MemoryRepository implements IMemoryRepository {
 			await this.qdrant.createCollection(this.name, {
 				vectors: { size, distance: "Cosine" },
 			});
-			for (const field of ["uid", "conversationId"])
+			for (const field of ["uid"])
 				await this.qdrant.createPayloadIndex(this.name, {
 					field_name: field,
 					field_schema: "keyword",
@@ -57,31 +74,23 @@ export class MemoryRepository implements IMemoryRepository {
 		});
 	}
 
-	async search(
-		uid: string,
-		vector: number[],
-		o: { k: number; exceptConversationId?: string },
-	) {
+	async search(uid: string, vector: number[], k: number) {
 		if (!(await this.exists())) return [];
 		const { points } = await this.qdrant.query(this.name, {
 			query: vector,
-			limit: o.k,
+			limit: k,
 			with_payload: true,
-			filter: {
-				must: [byUid(uid)],
-				...(o.exceptConversationId && {
-					must_not: [
-						{
-							key: "conversationId",
-							match: { value: o.exceptConversationId },
-						},
-					],
-				}),
-			},
+			filter: { must: [byUid(uid)] },
 		});
 		return points.map((p) => {
 			const m = p.payload as unknown as Payload;
-			return { text: m.text, createdAt: m.createdAt, score: p.score };
+			return {
+				id: m.id,
+				key: m.key,
+				text: m.text,
+				createdAt: m.createdAt,
+				score: p.score,
+			};
 		});
 	}
 

@@ -129,7 +129,8 @@ describe("me routes", () => {
 	it("memória: tudo pelo uid do token, nunca por parâmetro", async () => {
 		const item = {
 			id,
-			text: "Você perguntou: sou conservador; a Lina respondeu: ...",
+			key: "perfil_investidor",
+			text: "conservador",
 			createdAt: at,
 			conversationId: id,
 		};

@@ -196,7 +196,7 @@ describe("POST /question", () => {
 						embedder: fakeEmbedder,
 						memoryRepository: new InMemoryMemoryRepository(),
 						memoryConsent: { enabled: async () => false, forget() {} },
-						memoryMinScore: 0.3,
+						factsChat: null,
 						logger: silentLog,
 					}),
 				}),

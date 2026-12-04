@@ -81,9 +81,11 @@ Detalhes de cada rota: `apps/api/CLAUDE.md` e `/docs` da API.
 
 ## Memória entre conversas (LGPD)
 
-Desligada por padrão. Em Minha conta, "Lembrar das minhas conversas" grava o consentimento na API
-(`memory_consents`, por uid; ligada por padrão, sem linha = ligada; quem desliga fica com `enabled = false`). Ligada, o assistente guarda no Qdrant (coleção
-separada da do corpus, cada ponto com o uid) um resumo curto de cada troca respondida ou encaminhada,
-com CPF, e-mail e telefone mascarados e nada de arquivo. A pessoa vê e apaga uma ou todas em Minha
+Ligada por padrão. Em Minha conta, "Lembrar das minhas conversas" grava o consentimento na API
+(`memory_consents`, por uid; sem linha = ligada; quem desliga fica com `enabled = false`). Ligada, o assistente guarda no Qdrant (coleção
+`<base>-memoria-fatos`, separada da do corpus, cada ponto com o uid) **fatos** sobre a pessoa tirados só da mensagem
+dela (perfil de investidor, aporte pretendido, objetivo, prazo, situação relatada, preferência de tom/idioma), um por
+tipo (o novo substitui o anterior), até 20, com CPF, e-mail e telefone mascarados e nada de arquivo nem da resposta.
+Cada item tem `key` (o tipo) e `text`. A pessoa vê ("Perfil de investidor: conservador · 04/12") e apaga um ou todos em Minha
 conta; desligar apaga todas antes de gravar o desligamento (assistente fora → 503, continua ligada);
 `DELETE /me` apaga as memórias antes de tudo; `GET /me/export` traz `memoryEnabled` e `memories`.

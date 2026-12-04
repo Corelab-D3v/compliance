@@ -24,9 +24,6 @@ const envSchema = z.object({
 	QDRANT_API_KEY: z.string().optional(),
 	QDRANT_COLLECTION: z.string().default("corpus"),
 	RETRIEVAL_TOP_K: z.coerce.number().int().min(1).default(4),
-	// Memória do cliente (logado e com consentimento): similaridade mínima (cosseno) para lembrar
-	MEMORY_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.3),
-	MEMORY_RECENT: z.coerce.number().int().min(0).max(10).default(3),
 	// GraphRAG: o grafo do corpus (Apache AGE) refina a busca vetorial. Sem URL, o grafo fica em
 	// memória no próprio processo. off = só a busca vetorial (para comparar no npm run eval).
 	GRAPH_DATABASE_URL: z.string().optional(),

@@ -22,23 +22,18 @@ export class InMemoryMemoryRepository implements IMemoryRepository {
 		this.points.push({ uid, memory, vector });
 	}
 
-	async search(
-		uid: string,
-		vector: number[],
-		o: { k: number; exceptConversationId?: string },
-	) {
+	async search(uid: string, vector: number[], k: number) {
 		return this.points
-			.filter(
-				(p) =>
-					p.uid === uid && p.memory.conversationId !== o.exceptConversationId,
-			)
+			.filter((p) => p.uid === uid)
 			.map((p) => ({
+				id: p.memory.id,
+				key: p.memory.key,
 				text: p.memory.text,
 				createdAt: p.memory.createdAt,
 				score: cosine(vector, p.vector),
 			}))
 			.toSorted((a, b) => b.score - a.score)
-			.slice(0, o.k);
+			.slice(0, k);
 	}
 
 	async list(uid: string) {

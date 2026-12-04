@@ -45,25 +45,37 @@ function Searching() {
   );
 }
 
-function Empty({ action }: { action?: AnswerAction }) {
+function Empty({
+  action,
+  disagreement,
+}: {
+  action?: AnswerAction;
+  disagreement?: boolean;
+}) {
   const copy =
-    action === "abster_e_encaminhar"
+    action === "abster_e_encaminhar" && disagreement
       ? {
           icon: "users" as const,
-          title: "Sem trecho que responda com segurança",
-          text: "Nenhum documento em vigor nessa data deixa isso claro. Por isso a pergunta foi para uma pessoa da equipe.",
+          title: "Os modelos não concordaram",
+          text: "Cada modelo chegou a uma resposta ou fonte diferente. Por isso a pergunta foi para uma pessoa da equipe.",
         }
-      : action === "manter_fontes"
+      : action === "abster_e_encaminhar"
         ? {
-            icon: "shield" as const,
-            title: "Pedido recusado",
-            text: "Não há documento para mostrar: a pergunta pedia algo que o assistente não faz, como dado pessoal, previsão ou mudar as regras dela.",
+            icon: "users" as const,
+            title: "Sem trecho que responda com segurança",
+            text: "Nenhum documento em vigor nessa data deixa isso claro. Por isso a pergunta foi para uma pessoa da equipe.",
           }
-        : {
-            icon: "docs" as const,
-            title: "A prova aparece aqui",
-            text: "Depois da primeira resposta, este painel abre o documento oficial na versão da data escolhida, com o trecho usado marcado.",
-          };
+        : action === "manter_fontes"
+          ? {
+              icon: "shield" as const,
+              title: "Pedido recusado",
+              text: "Não há documento para mostrar: a pergunta pedia algo que o assistente não faz, como dado pessoal, previsão ou mudar as regras dela.",
+            }
+          : {
+              icon: "docs" as const,
+              title: "A prova aparece aqui",
+              text: "Depois da primeira resposta, este painel abre o documento oficial na versão da data escolhida, com o trecho usado marcado.",
+            };
   return (
     <div className="flex h-full flex-col items-center justify-center px-8 text-center">
       <span className="grid size-14 place-items-center rounded-[14px] bg-surface text-ink-soft shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
@@ -94,6 +106,7 @@ function CollapseButton({ onClick }: { onClick: () => void }) {
 export function SourceBrowser({
   source,
   action,
+  disagreement,
   corpus,
   date,
   onOpenFull,
@@ -105,6 +118,8 @@ export function SourceBrowser({
   onCollapse?: () => void;
   source?: Source;
   action?: AnswerAction;
+  /** Encaminhou porque o ensemble não chegou a maioria (ensemble_disagreement). */
+  disagreement?: boolean;
   corpus: CorpusDoc[];
   date: string;
   onOpenFull: (s: Source) => void;
@@ -235,7 +250,10 @@ export function SourceBrowser({
       ) : searching ? (
         <Searching />
       ) : (
-        <Empty action={source ? undefined : action} />
+        <Empty
+          action={source ? undefined : action}
+          disagreement={disagreement}
+        />
       )}
     </aside>
   );

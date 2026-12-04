@@ -24,6 +24,7 @@ import type { AnswerAction, Source, Turn } from "../types";
 import { ChatThread, sourceKey } from "./chat-thread";
 import { ChatTour, type TourControls } from "./chat-tour";
 import { Composer } from "./composer";
+import { disagreed } from "./consensus";
 import { ConversationFiles, FilesPrivacy } from "./conversation-files";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryList } from "./history-list";
@@ -211,6 +212,13 @@ export function ChatPage() {
             action: lastDone.answer?.action,
           }
         : undefined;
+  const lastAnswer = lastDone?.answer;
+  const disagreement = Boolean(
+    !pickValid &&
+      !waiting &&
+      lastAnswer?.consensus &&
+      disagreed(lastAnswer.action, lastAnswer.consensus),
+  );
   const activeDate = active
     ? (turns.find((t) => t.id === active.turnId)?.referenceDate ?? date)
     : date;
@@ -474,6 +482,7 @@ export function ChatPage() {
                 <SourceBrowser
                   source={active?.source}
                   action={active?.action}
+                  disagreement={disagreement}
                   corpus={docs}
                   date={activeDate}
                   onOpenFull={setCited}

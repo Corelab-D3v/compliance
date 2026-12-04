@@ -106,7 +106,7 @@ describe("pollTeamReplies", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("consulta a cada 15 s e para no teto de 2 min", async () => {
+  it("15 s nos primeiros 2 min, depois intervalo crescente até 60 s, por até 30 min", async () => {
     const check = vi.fn(async () => res(1));
     const onData = vi.fn();
     pollTeamReplies({ check, onData, visibility });
@@ -114,9 +114,20 @@ describe("pollTeamReplies", () => {
     expect(check).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(check).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await vi.advanceTimersByTimeAsync(105_000); // 2 min: 15, 30 … 120 s
     expect(check).toHaveBeenCalledTimes(8);
-    expect(onData).toHaveBeenCalledTimes(8);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(check).toHaveBeenCalledTimes(8);
+    await vi.advanceTimersByTimeAsync(1); // 150 s (+30)
+    expect(check).toHaveBeenCalledTimes(9);
+    await vi.advanceTimersByTimeAsync(60_000); // 210 s (+60, o teto)
+    expect(check).toHaveBeenCalledTimes(10);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(check).toHaveBeenCalledTimes(11);
+    // até 30 min: 210 + 60·k ≤ 1800 → mais 25 depois dos 270 s; depois nada
+    await vi.advanceTimersByTimeAsync(2 * 3600_000);
+    expect(check).toHaveBeenCalledTimes(36);
+    expect(onData).toHaveBeenCalledTimes(36);
   });
 
   it("entrega a resposta da equipe e para ao desmontar", async () => {
@@ -130,19 +141,39 @@ describe("pollTeamReplies", () => {
     expect(check).toHaveBeenCalledTimes(1);
   });
 
-  it("para com a aba oculta e, ao voltar, consulta na hora com prazo novo", async () => {
+  it("para com a aba oculta e, ao voltar, consulta na hora e recomeça o ciclo", async () => {
     const check = vi.fn(async () => res(1));
     pollTeamReplies({ check, onData: () => {}, visibility });
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    const before = check.mock.calls.length;
     hidden = true;
     notify();
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-    expect(check).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(check).toHaveBeenCalledTimes(before);
     hidden = false;
     notify();
     await vi.advanceTimersByTimeAsync(0);
+    expect(check).toHaveBeenCalledTimes(before + 1);
+    await vi.advanceTimersByTimeAsync(15_000); // de volta aos 15 s
+    expect(check).toHaveBeenCalledTimes(before + 2);
+    await vi.advanceTimersByTimeAsync(2 * 3600_000); // prazo novo de 30 min
+    expect(check).toHaveBeenCalledTimes(before + 1 + 36);
+  });
+
+  it("voltar à aba avisa duas vezes (visibilidade e foco) e não abre consulta em dobro", async () => {
+    let release = (_: TeamReplies) => {};
+    const check = vi.fn(() => new Promise<TeamReplies>((r) => (release = r)));
+    pollTeamReplies({ check, onData: () => {}, visibility });
+    notify();
+    notify();
+    await vi.advanceTimersByTimeAsync(0);
     expect(check).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(check).toHaveBeenCalledTimes(9);
+    notify(); // foco com a consulta ainda em voo
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(check).toHaveBeenCalledTimes(1);
+    release(res(1));
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it("descarta a resposta que chega depois de parar", async () => {

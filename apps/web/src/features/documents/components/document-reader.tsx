@@ -51,7 +51,7 @@ export function DocumentReader({
               id={`item-${it.item}`}
               className={cn(
                 "grid scroll-mt-24 grid-cols-[48px_1fr] gap-x-3 rounded-[12px] transition-colors",
-                hit && "-mx-3 bg-orange-soft px-3 py-3",
+                hit && "hl-box -mx-3 px-3 py-3",
               )}
             >
               <span

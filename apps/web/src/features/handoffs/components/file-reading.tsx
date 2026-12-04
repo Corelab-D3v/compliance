@@ -100,7 +100,7 @@ export function ReadingSummary({
     <div className="space-y-1.5">
       <p className="text-[12.5px] text-ink-soft">
         Lido como{" "}
-        <span className="font-medium text-ink">
+        <span className="fade-up inline-block font-medium text-ink">
           {TYPE_LABEL[tipoDocumento]}
         </span>
       </p>

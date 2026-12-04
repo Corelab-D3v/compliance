@@ -278,7 +278,8 @@ export const EN: Record<string, string> = {
   "Encerrar a conversa por voz": "End the voice conversation",
   "Encerrar conversa": "End conversation",
   "Encerrar ocorrência": "Close incident",
-  "Encerre a conversa por voz para apresentar": "End the voice conversation to present",
+  "Encerre a conversa por voz para apresentar":
+    "End the voice conversation to present",
   "Entendi como:": "Understood as:",
   "Entendi como: {0}": "Understood as: {0}",
   "Entrando, o que você perguntar fica guardado para ver de novo em qualquer aparelho. Não é preciso conta para conversar.":
@@ -1228,4 +1229,12 @@ export const EN: Record<string, string> = {
   "Só a equipe de compliance responde aqui. Entre com uma conta da equipe para escrever a resposta.":
     "Only the compliance team answers here. Sign in with a team account to write the answer.",
   "Anexar imagem ou PDF da equipe": "Attach a team image or PDF",
+  "Números da última avaliação": "Numbers from the last evaluation",
+  "perguntas do gabarito acertadas": "answer-key questions answered right",
+  "citaram o trecho certo": "cited the right passage",
+  "tempo mediano de resposta": "median answer time",
+  "toda resposta com fonte": "every answer with a source",
+  "Última avaliação, em": "Last evaluation, on",
+  "Ver como medimos": "See how we measure",
+  "perguntas até hoje.": "questions so far.",
 };

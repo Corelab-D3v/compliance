@@ -16,6 +16,7 @@ import { byTitle, dmy } from "@/lib/vigencia";
 import { HeroAsk } from "./hero-ask";
 import { type HeroFrame, HeroProduct } from "./hero-product";
 import { HeroVideo } from "./hero-video";
+import { ProofStrip } from "./proof-strip";
 import { RulerDemo } from "./ruler-demo";
 
 const TRAPS = [
@@ -202,7 +203,6 @@ export async function LandingPage() {
   const total = by
     ? by.responder + by.abster_e_encaminhar + by.manter_fontes
     : 0;
-  const evalTotal = evaluation?.summary.sets.find((s) => s.name === "total");
 
   return (
     <>
@@ -245,6 +245,8 @@ export async function LandingPage() {
           </div>
         </div>
       </section>
+
+      <ProofStrip evaluation={evaluation} />
 
       <section
         aria-labelledby="prova"
@@ -314,11 +316,7 @@ export async function LandingPage() {
           ))}
         </ul>
         <p data-reveal className="mt-6 text-center text-[14px] text-ink-soft">
-          <CountUp value={total} className="tabular-nums" /> perguntas até hoje
-          {evalTotal
-            ? ` · ${pct(evalTotal.pass.ok, evalTotal.pass.total)}% de acerto na última avaliação`
-            : ""}
-          .{" "}
+          <CountUp value={total} className="tabular-nums" /> perguntas até hoje.{" "}
           <Link href="/avaliacoes" className="text-teal hover:underline">
             Ver como ela é avaliada
           </Link>

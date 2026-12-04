@@ -8,17 +8,22 @@ import { iconAction } from "./listen-button";
 /** Resposta de uma pessoa da equipe: balão com contorno e ícone de equipe, nunca o rosto da Lina. */
 export function TeamReplyBubble({
   reply,
+  live,
   onReply,
   className,
 }: {
   reply: TeamReply;
+  /** Chegou agora pela consulta ao vivo: sobe e a borda brilha uma vez. Reaberta, aparece parada. */
+  live?: boolean;
   /** Liga a ação "Responder" (chat): a próxima pergunta cita esta resposta. */
   onReply?: () => void;
   className?: string;
 }) {
   const at = reply.resolvedAt ?? reply.updatedAt;
   return (
-    <div className={cn("group/team flex animate-rise gap-3", className)}>
+    <div
+      className={cn("group/team flex gap-3", live && "team-arrive", className)}
+    >
       <span
         aria-hidden
         className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-soft text-teal-strong"
@@ -31,7 +36,7 @@ export function TeamReplyBubble({
           kind: "equipe",
         })}
         tabIndex={-1}
-        className="min-w-0 flex-1 rounded-[20px] rounded-tl-[6px] border border-teal-mist bg-surface px-4 py-3 outline-none focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2"
+        className="team-glow min-w-0 flex-1 rounded-[20px] rounded-tl-[6px] border border-teal-mist bg-surface px-4 py-3 outline-none focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2"
       >
         <div className="flex items-start gap-2">
           <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-[12.5px]">

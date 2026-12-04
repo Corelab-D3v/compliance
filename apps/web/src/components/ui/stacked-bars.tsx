@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
@@ -70,7 +71,8 @@ export function StackedBars({
             </span>
           ))}
         </div>
-        <div className="relative" style={{ height }}>
+        {/* data-reveal="grow": as colunas crescem da base quando o gráfico entra na tela */}
+        <div data-reveal="grow" className="relative" style={{ height }}>
           {ticks.map((t) => (
             <span
               key={t}
@@ -100,19 +102,21 @@ export function StackedBars({
                 >
                   {/* Faixa de toque maior que a barra */}
                   <span className="absolute inset-y-0 -inset-x-1 rounded-[6px] transition-colors duration-150 group-hover:bg-surface-2/70" />
-                  <div className="relative flex h-full w-full max-w-[44px] flex-col-reverse gap-[2px]">
+                  <div
+                    className="bar-grow relative flex h-full w-full max-w-[44px] flex-col-reverse gap-[2px]"
+                    style={{ "--i": i } as CSSProperties}
+                  >
                     {filled.map((s) => (
                       <span
                         key={s.key}
                         className={cn(
-                          "block w-full motion-safe:animate-[fade-in_400ms_var(--ease-out)_both]",
+                          "block w-full",
                           s.key === top && "rounded-t-[4px]",
                         )}
                         style={{
                           height: `calc(${((c.values[s.key] ?? 0) / max) * 100}% - 2px)`,
                           minHeight: 2,
                           background: s.color,
-                          animationDelay: `${i * 30}ms`,
                         }}
                       />
                     ))}

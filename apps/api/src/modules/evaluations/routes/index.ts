@@ -4,6 +4,8 @@ import { container } from "@/core/di/container.js";
 import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import type { EvaluationsController } from "@/modules/evaluations/controllers/evaluations.controller.js";
 import {
+	CompareQuerySchema,
+	ComparisonSchema,
 	CreateEvaluationBodySchema,
 	EvaluationParamsSchema,
 	EvaluationSchema,
@@ -65,6 +67,26 @@ export async function evaluationsRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.latest,
+	);
+
+	fastify.get(
+		"/compare",
+		{
+			schema: {
+				tags: ["Evaluations"],
+				summary: "Compara 2 a 4 rodadas lado a lado",
+				description:
+					"`ids` = 2 a 4 uuids separados por vírgula (sem repetir), na ordem das colunas; 404 se algum não existe. Sem `ids`: a rodada mais recente de cada modo (modo = `promptVersion` + `chatModel`), até 4, da mais nova para a mais antiga. Casos por pergunta vêm do relatório no R2: pergunta ausente numa rodada é `null` naquela coluna; `differs` compara o `pass` só entre as rodadas que têm a pergunta, e essas vêm primeiro.",
+				querystring: CompareQuerySchema,
+				response: {
+					200: ComparisonSchema,
+					400: ErrorResponseSchema,
+					404: ErrorResponseSchema,
+					503: ErrorResponseSchema,
+				},
+			},
+		},
+		controller.compare,
 	);
 
 	fastify.get(

@@ -92,6 +92,7 @@ describe("interactions routes", () => {
 				list: vi.fn(),
 				latest: vi.fn(),
 				report: vi.fn(),
+				compare: vi.fn(),
 			}),
 			incidentsController: asValue({
 				list: vi.fn(),

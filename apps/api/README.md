@@ -108,7 +108,35 @@ front em `../../docs/login.md`. Marcar admin: `npm run set-admin -- <email|uid> 
 agrupado: um hash por recurso, `del(grupo)` invalida todas as páginas/filtros) com serialização JSON.
 Sem `REDIS_URL` vira no-op (sempre cache miss); Valkey fora também nunca derruba a requisição (leitura
 vira miss, escrita é ignorada). Cacheados por 30 s: `GET /document` (invalida em `POST /document` e
-`PATCH /document/:id`), `GET /evaluation` e `GET /evaluation/latest` (invalida em `POST /evaluation`).
+`PATCH /document/:id`), `GET /evaluation`, `GET /evaluation/latest` e `GET /evaluation/compare` (invalida em
+`POST /evaluation`).
+
+## Comparação de avaliações
+
+`GET /evaluation/compare?ids=<id1>,<id2>[,...]` (pública) põe 2 a 4 rodadas lado a lado, na ordem dos
+`ids` (uuid, sem repetir; fora disso 400; id inexistente 404). **Sem `ids`**: a rodada mais recente de
+cada modo, até 4, da mais nova para a mais antiga; modo = `promptVersion` (nome da rodada: prompt
+`+grafo`/`+ensemble`/`+modelo`) + `chatModel` (traz os membros do ensemble). Olha as últimas 100 rodadas.
+
+```jsonc
+{
+  "runs": [{ "id", "createdAt", "name", "chatModel", "embedModel", "topK",
+    "retrievalMode": "vetor+grafo" | "vetor" | null,      // null nas rodadas antigas
+    "ensembleMembers": ["..."] | null,
+    "totals": { "pass", "action", "citation", "retrieval" }, // { ok, total } do conjunto total
+    "latency": { "total": { "medianMs", "p90Ms" } | null, "generation": ... | null },
+    "categories": [{ "name", "pass" }],
+    "reportAvailable": true }],                           // false: relatório do R2 sumiu
+  "questions": [{ "id", "question", "category",
+    "results": [{ "pass", "action", "failure": { "reason", "checks": ["action", "facts"] } | null } | null],
+    "differs": true }]
+}
+```
+
+Casos por pergunta vêm do relatório JSON no R2 (`summary` só tem os totais). `results` tem uma posição por
+rodada; `null` = pergunta ausente nela. `differs` compara o `pass` só entre as rodadas que têm a pergunta;
+essas vêm primeiro, depois a ordem do gabarito. `failure.reason` é o motivo do assistente e `checks` os
+critérios do eval que falharam. Montagem em `services/evaluations.compare.ts` (funções puras).
 
 ## Health checks
 

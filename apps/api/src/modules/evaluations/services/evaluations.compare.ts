@@ -1,0 +1,161 @@
+import { z } from "zod";
+import type { EvaluationRow } from "@/infra/db/schema/index.js";
+import type {
+	ComparedRun,
+	Comparison,
+	EvaluationSummary,
+} from "@/modules/evaluations/schemas/index.js";
+
+// Funções puras: o service busca as linhas e os relatórios; aqui só se monta a resposta.
+
+/** Modo = nome da rodada + modelo de chat (o nome não traz os membros do ensemble nem o modelo padrão). */
+export const modeKey = (
+	row: Pick<EvaluationRow, "promptVersion" | "chatModel">,
+) => `${row.promptVersion}|${row.chatModel}`;
+
+/** Rodadas em ordem decrescente de data → a mais recente de cada modo, até `max`. */
+export function latestPerMode<
+	T extends Pick<EvaluationRow, "promptVersion" | "chatModel">,
+>(rows: T[], max: number): T[] {
+	const seen = new Set<string>();
+	const picked: T[] = [];
+	for (const row of rows) {
+		if (picked.length === max) break;
+		const key = modeKey(row);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		picked.push(row);
+	}
+	return picked;
+}
+
+// O relatório é JSON livre gravado pelo eval (formato mudou ao longo das rodadas): tudo opcional
+const Stats = z
+	.object({ medianMs: z.number(), p90Ms: z.number() })
+	.nullish()
+	.catch(null);
+const ReportSchema = z.object({
+	retrievalMode: z.string().optional().catch(undefined),
+	ensemble: z
+		.object({ members: z.array(z.string()) })
+		.optional()
+		.catch(undefined),
+	latency: z
+		.object({ total: Stats, generation: Stats })
+		.optional()
+		.catch(undefined),
+	rows: z.array(z.unknown()).optional().catch(undefined),
+});
+const ReportRowSchema = z.object({
+	id: z.string(),
+	pass: z.boolean(),
+	question: z.string().optional(),
+	category: z.string().optional(),
+	action: z.string().optional(),
+	reason: z.string().optional(),
+	actionOk: z.boolean().optional(),
+	citationOk: z.boolean().optional(),
+	factsOk: z.boolean().optional(),
+	forbiddenOk: z.boolean().optional(),
+	rewriteOk: z.boolean().optional(),
+});
+type ReportRow = z.infer<typeof ReportRowSchema>;
+
+const CHECKS = [
+	["actionOk", "action"],
+	["citationOk", "citation"],
+	["factsOk", "facts"],
+	["forbiddenOk", "forbidden"],
+	["rewriteOk", "rewrite"],
+] as const;
+
+const pair = (s: { medianMs: number; p90Ms: number } | null | undefined) =>
+	s ? { medianMs: Math.round(s.medianMs), p90Ms: Math.round(s.p90Ms) } : null;
+
+const parseReport = (report: unknown) => {
+	const parsed = ReportSchema.safeParse(report);
+	const data = parsed.success ? parsed.data : {};
+	const rows = (data.rows ?? []).flatMap((r) => {
+		const row = ReportRowSchema.safeParse(r);
+		return row.success ? [row.data] : [];
+	});
+	return { ...data, rows };
+};
+
+const runOf = (
+	row: EvaluationRow,
+	report: ReturnType<typeof parseReport>,
+): ComparedRun => {
+	const summary = row.summary as EvaluationSummary;
+	const total = summary.sets.find((s) => s.name === "total") ?? summary.sets[0];
+	return {
+		id: row.id,
+		createdAt: row.createdAt,
+		name: row.promptVersion,
+		chatModel: row.chatModel,
+		embedModel: row.embedModel,
+		topK: row.topK,
+		retrievalMode: report.retrievalMode ?? null,
+		ensembleMembers: report.ensemble?.members ?? null,
+		totals: {
+			pass: total.pass,
+			action: total.action,
+			citation: total.citation,
+			retrieval: total.retrieval,
+		},
+		latency: {
+			total: pair(report.latency?.total ?? summary.latency),
+			generation: pair(report.latency?.generation),
+		},
+		categories: summary.categories,
+		reportAvailable: report.rows.length > 0,
+	};
+};
+
+const resultOf = (r: ReportRow) => ({
+	pass: r.pass,
+	action: r.action ?? null,
+	failure: r.pass
+		? null
+		: {
+				reason: r.reason ?? null,
+				checks: CHECKS.filter(([k]) => r[k] === false).map(([, name]) => name),
+			},
+});
+
+/** Monta runs e questions; rodadas na ordem recebida, perguntas que diferem primeiro. */
+export function buildComparison(
+	inputs: { row: EvaluationRow; report: unknown }[],
+): Comparison {
+	const parsed = inputs.map(({ row, report }) => ({
+		row,
+		report: parseReport(report),
+	}));
+	// Ordem da primeira aparição, para o desempate seguir o gabarito
+	const ids: string[] = [];
+	const byRun = parsed.map(({ report }) => {
+		const map = new Map<string, ReportRow>();
+		for (const r of report.rows) {
+			if (!map.has(r.id) && !ids.includes(r.id)) ids.push(r.id);
+			map.set(r.id, r);
+		}
+		return map;
+	});
+	const questions = ids.map((id) => {
+		const rows = byRun.map((m) => m.get(id) ?? null);
+		const first = rows.find((r) => r !== null);
+		const passes = new Set(rows.flatMap((r) => (r ? [r.pass] : [])));
+		return {
+			id,
+			question: first?.question ?? null,
+			category: first?.category ?? null,
+			results: rows.map((r) => (r ? resultOf(r) : null)),
+			differs: passes.size > 1,
+		};
+	});
+	return {
+		runs: parsed.map(({ row, report }) => runOf(row, report)),
+		// sort é estável: dentro de cada grupo fica a ordem do gabarito
+		questions: questions.sort((a, b) => Number(b.differs) - Number(a.differs)),
+	};
+}

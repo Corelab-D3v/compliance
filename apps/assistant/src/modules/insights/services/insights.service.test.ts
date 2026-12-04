@@ -199,6 +199,39 @@ describe("InsightsService.trace", () => {
 		);
 	});
 
+	it("vetor e grafo separados: posição, RRF de cada lado, grau, amortecimento e motivos", async () => {
+		const { insights } = await setup();
+		const t = await insights.trace({ question, referenceDate: "2026-10-28" });
+		for (const f of t.fused) {
+			const sum = (f.vector?.rrf ?? 0) + (f.graph?.rrf ?? 0);
+			expect(f.rrfScore).toBeCloseTo(sum);
+			expect(f.origin).toBe(
+				f.vector && f.graph ? "ambos" : f.vector ? "vetor" : "grafo",
+			);
+			expect(f.via).toBe(f.vector ? "vetor" : "grafo");
+			if (f.vector) expect(f.vector.score).toBe(f.score);
+		}
+		// O item pedido pelo número vem do grafo com o motivo ITEM e sem amortecer
+		const asked = t.fused.find(
+			(f) => f.documento === "regulamento-v2.md" && f.item === "7.2",
+		);
+		expect(asked?.graph?.reasons.map((r) => r.tipo)).toContain("ITEM");
+		expect(asked?.graph?.damping).toBe(1);
+		expect(asked?.graph?.degree).toBeGreaterThan(0);
+		// Salto CITA com rótulo legível do item de origem
+		const hop = t.graph
+			.flatMap((g) => g.reasons)
+			.find((r) => r.tipo === "CITA");
+		expect(hop?.rotulo).toMatch(/^[\w-]+\.md#[\d.]+$/);
+		// A v1 pontuou pelo número e ficou fora pela vigência
+		expect(
+			t.graphDropped.find(
+				(d) => d.documento === "regulamento-v1.md" && d.item === "7.2",
+			)?.reason,
+		).toBe("vigencia");
+		expect(t.fusion).toMatchObject({ rrfK: 60, graphRag: true });
+	});
+
 	it("datas citadas voltam em ISO", async () => {
 		const { insights } = await setup();
 		const t = await insights.trace({
@@ -215,5 +248,8 @@ describe("InsightsService.trace", () => {
 		expect(t.graph).toEqual([]);
 		expect(t.fused.map((f) => f.id)).toEqual(t.vector.map((v) => v.id));
 		expect(t.fused.every((f) => f.via === "vetor")).toBe(true);
+		expect(t.fused.every((f) => f.origin === "vetor" && !f.graph)).toBe(true);
+		expect(t.graphDropped).toEqual([]);
+		expect(t.fusion.graphRag).toBe(false);
 	});
 });

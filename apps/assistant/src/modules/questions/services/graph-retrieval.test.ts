@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { withoutDocuments } from "@/evaluation/bases.js";
 import { type Chunk, loadCorpus } from "@/infra/corpus/parse.js";
-import { buildGraph } from "@/infra/graph/build.js";
+import { buildGraph, citedByCount, type Graph } from "@/infra/graph/build.js";
 import { extractMentions } from "@/infra/graph/extract.js";
 import { documentKey } from "@/infra/graph/vocabulary.js";
 import type { Hit } from "@/modules/questions/interfaces/chunks.repository.interface.js";
@@ -12,7 +12,13 @@ import { MemoryGraphRepository } from "@/modules/questions/repositories/graph.me
 import type { StepEvent } from "@/modules/questions/schemas/index.js";
 import { fakeChat, fakeEmbedder, silentLog } from "@/testing/fakes.js";
 import perguntas from "../../../../eval/perguntas.json" with { type: "json" };
-import { fuse, graphRank } from "./graph-retrieval.js";
+import {
+	DEFAULT_FUSION,
+	fuse,
+	fuseRows,
+	graphRank,
+	hybridRetrieve,
+} from "./graph-retrieval.js";
 import { QuestionsService } from "./questions.service.js";
 
 const corpus = (dir: string) => loadCorpus(path.resolve(dir));
@@ -29,9 +35,9 @@ const ranker = async (dir: string) => {
 		return `${c.document}#${c.item}`;
 	};
 	return async (question: string, date: number, k = 4) =>
-		(await graphRank(graph, extractMentions(question, docs), date, k)).map(
-			(r) => name(r.id),
-		);
+		(
+			await graphRank(graph, extractMentions(question, docs), date, k)
+		).ranked.map((r) => name(r.id));
 };
 
 describe("graphRank: vigência na data de referência", () => {
@@ -106,6 +112,7 @@ describe("fuse (RRF)", () => {
 			[hit("a"), hit("b"), hit("c"), hit("d")],
 			[hit("x"), hit("y")],
 			4,
+			{ graphWeight: 1, maxInserts: null },
 		);
 		expect(ids(out)).toEqual(["a", "x", "b", "y"]);
 		expect(out.map((h) => h.via)).toEqual(["vetor", "grafo", "vetor", "grafo"]);
@@ -115,6 +122,147 @@ describe("fuse (RRF)", () => {
 		const out = fuse([hit("a"), hit("b", 0.3)], [hit("b", 0.3)], 2);
 		expect(ids(out)).toEqual(["b", "a"]);
 		expect(out[0]).toMatchObject({ score: 0.3, via: "vetor" });
+	});
+
+	const vector = [hit("a"), hit("b"), hit("c"), hit("d")];
+
+	it("grafo vazio: o vetor idêntico, na mesma ordem", () => {
+		expect(ids(fuse(vector, [], 4))).toEqual(["a", "b", "c", "d"]);
+	});
+
+	it("limite de inserções: o que só o grafo trouxe entra até o limite; a vaga volta ao vetor", () => {
+		const { rows, cut } = fuseRows(vector, [hit("x"), hit("y")], 4, {
+			graphWeight: 1,
+			maxInserts: 1,
+		});
+		expect(ids(rows.map((r) => r.hit))).toEqual(["a", "x", "b", "c"]);
+		expect(rows.map((r) => r.inserted)).toEqual([false, true, false, false]);
+		expect(cut.map((c) => [c.hit.chunk.id, c.reason])).toEqual([
+			["y", "limite_de_insercoes"],
+			["d", "fusao"],
+		]);
+		const none = fuse(vector, [hit("x"), hit("y")], 4, {
+			graphWeight: 1,
+			maxInserts: 0,
+		});
+		expect(ids(none)).toEqual(["a", "b", "c", "d"]);
+	});
+
+	it("peso do grafo abaixo do vetor: reordena o que os dois trazem e não insere", () => {
+		const { rows } = fuseRows(vector, [hit("c"), hit("x")], 4, {
+			graphWeight: 0.9,
+			maxInserts: null,
+		});
+		expect(ids(rows.map((r) => r.hit))).toEqual(["c", "a", "b", "d"]);
+		expect(rows[0]).toMatchObject({
+			origin: "ambos",
+			vector: { rank: 3, rrf: 1 / 63 },
+			graph: { rank: 1, rrf: 0.9 / 61 },
+			score: 1 / 63 + 0.9 / 61,
+		});
+	});
+});
+
+describe("graphRank: amortecimento de nó muito citado", () => {
+	// hub citado por 5 itens que falam do conceito; alvo tem o conceito no título
+	const item = (id: string, numero: string) => ({
+		id,
+		documento: "regulamento",
+		arquivo: "regulamento-v1.md",
+		numero,
+		validFrom: 20260101,
+		validTo: 99991231,
+	});
+	const citers = ["c1", "c2", "c3", "c4", "c5"];
+	const graph: Graph = {
+		documentos: [{ id: "regulamento", titulo: "Regulamento" }],
+		versoes: [],
+		itens: [
+			item("hub", "7.2"),
+			item("alvo", "3.1"),
+			...citers.map((c, i) => item(c, `5.${i}`)),
+		],
+		conceitos: [{ id: "taxa", peso: 1 }],
+		arestas: [
+			{ tipo: "TRATA_DE", de: "alvo", para: "taxa", titulo: true },
+			...citers.flatMap((c) => [
+				{ tipo: "TRATA_DE" as const, de: c, para: "taxa", titulo: false },
+				{ tipo: "CITA" as const, de: c, para: "hub" },
+			]),
+		],
+	};
+	const rank = async (hubDamping: number, items: { numero: string }[] = []) => {
+		const repo = new MemoryGraphRepository();
+		await repo.save("g", graph);
+		repo.use("g");
+		const mentions = { concepts: ["taxa"], documents: [], items, dates: [] };
+		return graphRank(repo, mentions, 20261028, 3, {
+			citedBy: citedByCount(graph),
+			hubDamping,
+		});
+	};
+
+	it("sem amortecimento o hub vence; com amortecimento o item do conceito volta ao topo", async () => {
+		const off = await rank(0);
+		expect(off.ranked[0]).toMatchObject({ id: "hub", degree: 5, damping: 1 });
+		const on = await rank(1);
+		expect(on.ranked[0].id).toBe("alvo");
+		const hub = [...on.ranked, ...on.dropped].find((r) => r.id === "hub");
+		expect(hub?.damping).toBeCloseTo(1 / (1 + Math.log(6)));
+		// Um motivo por item que o cita
+		expect(hub?.reasons.map((r) => `${r.tipo}:${r.de}`)).toEqual(
+			citers.map((c) => `CITA:${c}`),
+		);
+	});
+
+	it("item pedido pelo número não é amortecido", async () => {
+		const { ranked } = await rank(1, [{ numero: "7.2" }]);
+		expect(ranked[0]).toMatchObject({ id: "hub", damping: 1 });
+		expect(ranked[0].reasons.map((r) => r.tipo)).toContain("ITEM");
+	});
+
+	it("o que pontuou e ficou fora do top-k sai em dropped com o motivo", async () => {
+		const { ranked, dropped } = await rank(0);
+		expect(ranked).toHaveLength(3);
+		expect(dropped.every((d) => ["top_k", "minimo"].includes(d.reason))).toBe(
+			true,
+		);
+		expect(ranked.length + dropped.length).toBe(graph.itens.length);
+	});
+});
+
+describe("hybridRetrieve com o grafo desligado", () => {
+	it("devolve exatamente a busca vetorial, com qualquer calibração", async () => {
+		const { chunks } = await corpus("corpus");
+		const repo = new MemoryChunksRepository();
+		await repo.create("c");
+		await repo.upsert(
+			"c",
+			chunks,
+			await fakeEmbedder.embed(
+				chunks.map((c) => c.text),
+				"passage",
+			),
+		);
+		repo.use("c");
+		const [vector] = await fakeEmbedder.embed(
+			["Qual o prazo para pedir resgate?"],
+			"query",
+		);
+		const plain = await repo.search(vector, 20261028, 4);
+		for (const fusion of [
+			DEFAULT_FUSION,
+			{ graphWeight: 0.5, maxInserts: 0, hubDamping: 2 },
+		]) {
+			const t = await hybridRetrieve(
+				{ repo, graph: null, documents: [], fusion, topK: 4, log: silentLog },
+				"Qual o prazo para pedir resgate?",
+				vector,
+				20261028,
+			);
+			expect(t.fused).toEqual(plain);
+			expect(t.graphUsed).toBe(false);
+		}
 	});
 });
 
@@ -174,7 +322,9 @@ const baseOf = async (id: string) => {
 };
 
 describe("QuestionsService com grafo: traz o item que o vetor puro (embedding falso) não traz", () => {
-	it.each(["Q01", "Q03", "Q08", "N01", "N03", "N10"])("%s", async (id) => {
+	// N03 saiu com o limite de 1 inserção: com o embedding falso, o 7.2 ocupa a vaga antes da taxa 2.3
+	// (com o embedding real o vetor já traz o 2.3; ver a calibração no README)
+	it.each(["Q01", "Q03", "Q08", "N01", "N10"])("%s", async (id) => {
 		const { q, vector, hybrid } = await baseOf(id);
 		const found = (hits: { document: string; item: string }[]) =>
 			hits.some((h) => h.document === q.fonte && h.item === q.item);

@@ -51,6 +51,18 @@ export type Graph = {
 /** Sobe quando a construção muda: o grafo é versionado por este número e pelo hash do corpus. */
 export const GRAPH_VERSION = "g1";
 
+/**
+ * Grau de cada item: quantos itens o citam (CITA de entrada). O 7.2 do regulamento é citado por 7
+ * e acumula pontos dos saltos em quase toda pergunta: a busca híbrida amortece pelo grau.
+ * Sai do mesmo `buildGraph`, então vale igual para o grafo em memória e o do AGE.
+ */
+export const citedByCount = (graph: Graph) => {
+	const count = new Map<string, number>();
+	for (const e of graph.arestas)
+		if (e.tipo === "CITA") count.set(e.para, (count.get(e.para) ?? 0) + 1);
+	return count;
+};
+
 export const graphName = (corpusHash: string) =>
 	`corpus_${createHash("sha256")
 		.update(GRAPH_VERSION)

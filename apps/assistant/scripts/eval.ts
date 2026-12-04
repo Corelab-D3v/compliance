@@ -10,6 +10,11 @@
 // ENSEMBLE=on vota entre os membros de ENSEMBLE_MEMBERS (precisa também de GEMINI_API_KEY no padrão):
 // a rodada ganha `+ensemble` no nome e a taxa de concordância no relatório. Gasta cota dos membros.
 //
+// EVAL_RETRIEVAL_ONLY=1: só a recuperação, sem modelo de chat (com EVAL_MODEL, só para reescrever
+// as continuações; sem ele, elas ficam fora). Mede só vetor × vetor+grafo (envs GRAPH_*) e uma grade
+// de calibração na mesma execução, embedando cada pergunta uma vez. Não grava RESULTADOS.md nem envia
+// para POST /evaluation (não é uma rodada de resposta). Gasta só embeddings.
+//
 // Mede separado: recuperação (o item esperado está entre os k trechos?) e resposta
 // (ação certa, citação certa, fatos obrigatórios presentes, termos proibidos ausentes).
 import { writeFile } from "node:fs/promises";
@@ -22,6 +27,14 @@ import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/eva
 import { chatFor, ensembleFromEnv, parseMembers } from "../src/infra/ai/members.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { loadCorpus } from "../src/infra/corpus/parse.js";
+import {
+	measureRetrieval,
+	memoEmbedder,
+	retrievalConfigs,
+	retrievalReport,
+} from "../src/evaluation/retrieval-only.js";
+import { fusionFromEnv } from "../src/modules/questions/services/graph-retrieval.js";
+import { rewriteQuestion } from "../src/modules/questions/services/rewrite.js";
 import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
 import { MemoryGraphRepository } from "../src/modules/questions/repositories/graph.memory-repository.js";
 import { PROMPT_VERSION } from "../src/modules/questions/services/prompt.js";
@@ -96,6 +109,28 @@ const setup = async (corpus: typeof official) => {
 	return { service };
 };
 const corpora: Record<string, typeof official> = { oficial: official, adversarial, conflito, futuro };
+
+if (process.env.EVAL_RETRIEVAL_ONLY === "1") {
+	const configs = retrievalConfigs(fusionFromEnv(env));
+	const { rows, skipped } = await measureRetrieval({
+		embedder: memoEmbedder(embedder),
+		cases: questions as Q[],
+		corpora,
+		configs,
+		topK: env.RETRIEVAL_TOP_K,
+		rewrite: picked
+			? async (q) => rewriteQuestion(picked, q.pergunta, historyOf(q as Q) ?? [])
+			: undefined,
+	});
+	console.log(
+		[
+			`Embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\`${picked ? ` · reescrita \`${picked.model}\`` : ""}`,
+			"",
+			...retrievalReport(rows, configs, skipped),
+		].join("\n"),
+	);
+	process.exit(0);
+}
 // Cada base é montada na primeira pergunta que a usa: corpus da base menos sem_documentos
 const bases = new Map<string, ReturnType<typeof setup>>();
 const baseOf = (q: Q) => {

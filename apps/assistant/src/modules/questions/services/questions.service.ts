@@ -11,7 +11,7 @@ import {
 } from "@/infra/ai/nvidia.js";
 import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
-import { buildGraph, graphName } from "@/infra/graph/build.js";
+import { buildGraph, citedByCount, graphName } from "@/infra/graph/build.js";
 import { documentKey } from "@/infra/graph/vocabulary.js";
 import type {
 	Hit,
@@ -29,7 +29,11 @@ import {
 	type OnStep,
 	type StepEvent,
 } from "@/modules/questions/schemas/index.js";
-import { hybridRetrieve } from "./graph-retrieval.js";
+import {
+	DEFAULT_FUSION,
+	type FusionParams,
+	hybridRetrieve,
+} from "./graph-retrieval.js";
 import { label, renderUserMessage, SYSTEM_PROMPT } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
 import { type Checked, type MemberOutcome, vote } from "./vote.js";
@@ -100,6 +104,9 @@ export class QuestionsService implements IQuestionsService {
 	private settings: IModelSettings | null;
 	/** Documentos do grafo em uso (para achar os nomes citados na pergunta); vazio = grafo fora. */
 	private graphDocuments: string[] = [];
+	/** Grau de cada item do grafo em uso (amortecimento de nó muito citado). */
+	private citedBy = new Map<string, number>();
+	private fusion: FusionParams;
 	private ingested = false;
 	private active: string | null = null;
 	// Reindexações em fila: a última chamada define o corpus final
@@ -113,6 +120,7 @@ export class QuestionsService implements IQuestionsService {
 		chunksRepository,
 		graphRepository = null,
 		modelSettings = null,
+		graphFusion = DEFAULT_FUSION,
 		topK,
 		collectionBase,
 		logger,
@@ -123,11 +131,14 @@ export class QuestionsService implements IQuestionsService {
 		chunksRepository: IChunksRepository;
 		graphRepository?: IGraphRepository | null;
 		modelSettings?: IModelSettings | null;
+		/** Calibração da fusão vetor + grafo (envs GRAPH_*). */
+		graphFusion?: FusionParams;
 		topK: number;
 		collectionBase: string;
 		logger: FastifyBaseLogger;
 	}) {
 		this.embedder = embedder;
+		this.fusion = graphFusion;
 		this.chat = chat;
 		this.ensemble = ensemble;
 		this.repo = chunksRepository;
@@ -225,12 +236,14 @@ export class QuestionsService implements IQuestionsService {
 		if (!graph) return;
 		try {
 			const name = graphName(hash);
-			if (!(await graph.isReady(name)))
-				await graph.save(name, buildGraph(chunks));
+			// Sempre construído (determinístico e barato): o grau sai daqui, igual para memória e AGE
+			const built = buildGraph(chunks);
+			if (!(await graph.isReady(name))) await graph.save(name, built);
 			graph.use(name);
 			this.graphDocuments = [
 				...new Set(chunks.map((c) => documentKey(c.title))),
 			];
+			this.citedBy = citedByCount(built);
 			await graph.prune(name);
 		} catch (error) {
 			this.graphDocuments = [];
@@ -263,6 +276,8 @@ export class QuestionsService implements IQuestionsService {
 				repo: this.repo,
 				graph: graphRag ? this.graph : null,
 				documents: this.graphDocuments,
+				citedBy: this.citedBy,
+				fusion: this.fusion,
 				topK: this.topK,
 				log: this.log,
 			},

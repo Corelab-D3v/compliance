@@ -31,6 +31,7 @@ import { ChunksRepository } from "@/modules/questions/repositories/chunks.reposi
 import { AgeGraphRepository } from "@/modules/questions/repositories/graph.age-repository.js";
 import { MemoryGraphRepository } from "@/modules/questions/repositories/graph.memory-repository.js";
 import { CachedQuestionsService } from "@/modules/questions/services/cached-questions.service.js";
+import { fusionFromEnv } from "@/modules/questions/services/graph-retrieval.js";
 import { QuestionsService } from "@/modules/questions/services/questions.service.js";
 import { SettingsController } from "@/modules/settings/controllers/settings.controller.js";
 import { SpeechController } from "@/modules/speech/controllers/speech.controller.js";
@@ -96,6 +97,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 				: null,
 		),
 		topK: asValue(env.RETRIEVAL_TOP_K),
+		graphFusion: asValue(fusionFromEnv(env)),
 		collectionBase: asValue(env.QDRANT_COLLECTION),
 		// Corpus oficial: da API (com a vigência gravada lá) ou, sem ela, os arquivos do repositório
 		corpusSource: asValue(() =>

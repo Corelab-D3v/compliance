@@ -41,7 +41,12 @@ export const incidentSchema = z.object({
 
 export const incidentListSchema = z.object({
   data: z.array(incidentSchema),
-  meta: z.object({ total: z.number() }),
+  meta: z.object({
+    total: z.number(),
+    page: z.number(),
+    limit: z.number(),
+    totalPages: z.number(),
+  }),
 });
 
 export type Incident = z.infer<typeof incidentSchema>;

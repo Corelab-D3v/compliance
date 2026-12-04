@@ -2,13 +2,18 @@
 
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { ApiError, apiFetch, apiHeaders } from "@/lib/api-client";
+import {
+  ApiError,
+  apiFetch,
+  apiHeaders,
+  teamActionError,
+} from "@/lib/api-client";
 import { env } from "@/lib/env";
 import { handoffSchema } from "../types";
 
 export type ActionState =
   | { status: "idle" }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; login?: true }
   | { status: "success"; message: string };
 
 const updateSchema = z.object({
@@ -52,12 +57,13 @@ export async function updateHandoff(
           : "Você assumiu este encaminhamento.",
     };
   } catch (error) {
+    if (!(error instanceof ApiError))
+      return { status: "error", message: "Não consegui salvar agora." };
     return {
       status: "error",
-      message:
-        error instanceof ApiError
-          ? error.message
-          : "Não consegui salvar agora.",
+      ...(teamActionError(error.status, "responder e resolver") ?? {
+        message: error.message,
+      }),
     };
   }
 }
@@ -79,6 +85,8 @@ export async function uploadAttachment(
       headers: await apiHeaders(),
     });
     if (!res.ok) {
+      const denied = teamActionError(res.status, "anexar arquivos");
+      if (denied) return { status: "error", ...denied };
       const json: unknown = await res.json().catch(() => null);
       return {
         status: "error",

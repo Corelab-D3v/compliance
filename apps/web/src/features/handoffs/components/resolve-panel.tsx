@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
@@ -83,6 +84,17 @@ export function ResolvePanel({
             )}
           >
             {state.message}
+            {state.status === "error" && state.login ? (
+              <>
+                {" "}
+                <Link
+                  href={`/equipe/entrar?volta=${encodeURIComponent(`/equipe/fila?id=${id}`)}`}
+                  className="font-medium text-teal underline-offset-2 hover:underline"
+                >
+                  Entrar
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : null}
         {!resolved && !canEdit ? (

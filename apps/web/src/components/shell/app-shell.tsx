@@ -31,7 +31,7 @@ function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
             transitionTypes={NAV_TAB}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "press relative isolate inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px]",
+              "press relative isolate inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] px-3 text-[14px] max-sm:gap-1 max-sm:px-2",
               on
                 ? "font-medium text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
@@ -91,14 +91,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               Equipe
             </span>
           </Link>
-          <nav aria-label="Equipe" className="flex items-center gap-1">
+          <nav
+            aria-label="Equipe"
+            className="flex min-w-0 items-center gap-1 max-sm:gap-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+          >
             <Suspense fallback={<Links pathname="" counts={counts} />}>
               <ActiveLinks counts={counts} />
             </Suspense>
             <Link
               href="/"
               transitionTypes={NAV_TAB}
-              className="ml-1 inline-flex h-9 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2"
+              className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2 max-sm:px-2"
             >
               <Icon name="arrowLeft" size={16} />
               <span className="max-sm:sr-only">Voltar ao site</span>

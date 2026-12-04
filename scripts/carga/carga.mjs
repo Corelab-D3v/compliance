@@ -39,7 +39,7 @@ const get = (path, base = API) => fetch(base + path, { headers: { "user-agent": 
 
 async function incidentes() {
 	const r = await get("/incident?limit=1");
-	return (await r.json()).total ?? null;
+	return (await r.json()).meta?.total ?? null;
 }
 
 // O limite é por IP, num balde só para todas as rotas, com janela de 60 s: espera o balde zerar

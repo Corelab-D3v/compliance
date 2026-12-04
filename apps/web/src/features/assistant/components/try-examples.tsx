@@ -57,7 +57,7 @@ export function TryExamples({
               type="button"
               onClick={() => onPick(example.question)}
               disabled={disabled}
-              className="flex h-full w-full flex-col items-start gap-2 rounded-[14px] border border-border bg-surface px-4 py-3 text-left text-[13.5px] text-ink leading-snug transition-[transform,background-color,border-color] duration-150 hover:border-border-strong hover:bg-surface-2 active:scale-[0.98] disabled:opacity-50"
+              className="flex h-full w-full flex-col items-start gap-2 rounded-[14px] border border-border bg-surface px-4 py-3 text-left text-[13.5px] text-ink leading-snug transition-[scale,background-color,border-color] duration-150 hover:border-border-strong hover:bg-surface-2 active:scale-[0.98] disabled:opacity-50"
             >
               <Pill tone={example.tone}>{example.label}</Pill>
               {example.question}

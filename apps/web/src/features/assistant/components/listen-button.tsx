@@ -125,7 +125,7 @@ export function ListenButton({
           onClick={load}
           disabled={loading}
           aria-busy={loading}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12.5px] text-ink-soft transition-[color,transform] duration-150 ease-out hover:text-ink active:scale-[0.97] disabled:cursor-wait"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12.5px] text-ink-soft transition-[color,scale] duration-150 ease-out hover:text-ink active:scale-[0.97] disabled:cursor-wait"
         >
           {loading ? (
             <span aria-hidden className="flex h-3 items-end gap-[2px]">

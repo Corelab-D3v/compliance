@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { NavPill } from "@/components/motion/nav-pill";
+import { PageTransition } from "@/components/motion/page-transition";
+import { NAV_TAB } from "@/components/motion/transition-types";
 import { Wordmark } from "@/components/ui/brand";
 import { Icon } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
@@ -25,14 +28,21 @@ function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
             key={item.href}
             href={item.href}
             prefetch
+            transitionTypes={NAV_TAB}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] transition-colors",
+              "press relative isolate inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px]",
               on
-                ? "bg-teal-soft font-medium text-teal"
+                ? "font-medium text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
             )}
           >
+            {on ? (
+              <NavPill
+                name="team-nav-pill"
+                className="inset-0 rounded-[8px] bg-teal-soft"
+              />
+            ) : null}
             <Icon name={item.icon} size={16} className="sm:hidden" />
             <span className="max-sm:sr-only">{item.label}</span>
             {n > 0 ? (
@@ -72,6 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-8 lg:h-[60px]">
           <Link
             href="/equipe"
+            transitionTypes={NAV_TAB}
             aria-label="Lina, área da equipe"
             className="flex items-center gap-2.5 rounded-[6px] outline-offset-4"
           >
@@ -86,6 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Suspense>
             <Link
               href="/"
+              transitionTypes={NAV_TAB}
               className="ml-1 inline-flex h-9 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2"
             >
               <Icon name="arrowLeft" size={16} />
@@ -99,7 +111,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="min-w-0 flex-1">
-        <LinaChatProvider>{children}</LinaChatProvider>
+        <LinaChatProvider>
+          <PageTransition>{children}</PageTransition>
+        </LinaChatProvider>
       </main>
     </div>
   );

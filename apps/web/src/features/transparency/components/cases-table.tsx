@@ -206,7 +206,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
                       ))}
                       <Link
                         href={`/chat?q=${encodeURIComponent(r.question)}&data=${r.referenceDate}`}
-                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,transform] hover:bg-teal-strong active:scale-[0.97]"
+                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97]"
                       >
                         Refazer no chat <Icon name="arrowRight" size={14} />
                       </Link>

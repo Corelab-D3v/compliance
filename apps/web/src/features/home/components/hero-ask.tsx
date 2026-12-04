@@ -123,7 +123,7 @@ export function HeroAsk({ today }: { today: string }) {
             disabled={!ready}
             aria-label="Perguntar à Lina"
             className={cn(
-              "ml-auto grid size-10 place-items-center rounded-full bg-teal text-on-accent transition-[opacity,transform] duration-150 active:scale-95",
+              "ml-auto grid size-10 place-items-center rounded-full bg-teal text-on-accent transition-[opacity,scale] duration-150 active:scale-95",
               !ready && "opacity-35",
             )}
           >

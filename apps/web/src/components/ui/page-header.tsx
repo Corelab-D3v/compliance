@@ -34,8 +34,8 @@ export function PageHeader({
 
 /** Botão de contorno arredondado, como "Novo chat" e "Upload de documento". */
 export const outlineButton =
-  "inline-flex h-10 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-4 text-[13.5px] text-ink transition-[transform,background-color] duration-150 hover:bg-surface-2 active:scale-[0.97]";
+  "inline-flex h-10 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-4 text-[13.5px] text-ink transition-[scale,background-color] duration-150 hover:bg-surface-2 active:scale-[0.97]";
 
 /** Botão cheio verde-petróleo, como "Nova avaliação". */
 export const solidButton =
-  "inline-flex h-10 items-center gap-2 rounded-[8px] bg-teal px-4 font-medium text-[13.5px] text-on-accent transition-[transform,background-color] duration-150 hover:bg-teal-strong active:scale-[0.97]";
+  "inline-flex h-10 items-center gap-2 rounded-[8px] bg-teal px-4 font-medium text-[13.5px] text-on-accent transition-[scale,background-color] duration-150 hover:bg-teal-strong active:scale-[0.97]";

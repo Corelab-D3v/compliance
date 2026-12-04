@@ -325,14 +325,22 @@ body {
   z-index: 3;
   animation-duration: 300ms;
 }
-::view-transition-group(root) {
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+:root:active-view-transition-type(lina-morph)::view-transition-group(root) {
   animation-duration: 560ms;
   animation-timing-function: ease-in-out;
 }
-::view-transition-old(root),
-::view-transition-new(root) {
+:root:active-view-transition-type(lina-morph)::view-transition-old(root),
+:root:active-view-transition-type(lina-morph)::view-transition-new(root) {
+  animation-name: vt-fade-out;
   animation-duration: 560ms;
   animation-timing-function: ease-in-out;
+}
+:root:active-view-transition-type(lina-morph)::view-transition-new(root) {
+  animation-name: vt-fade-in;
 }
 @keyframes vt-soften {
   40% {
@@ -1324,6 +1332,120 @@ body {
   color: var(--on-accent);
 }
 
+@utility press {
+  transition-property: color, background-color, border-color, opacity, scale;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled) {
+    scale: 0.97;
+  }
+}
+
+.page-view {
+  min-width: 0;
+}
+::view-transition-group(.page-swap),
+::view-transition-group(.nav-forward),
+::view-transition-group(.nav-back) {
+  animation: none;
+}
+::view-transition-old(.page-swap),
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation: 90ms ease-out both vt-fade-out;
+}
+::view-transition-new(.page-swap) {
+  animation: 320ms var(--ease-out) 40ms both page-in;
+}
+::view-transition-new(.nav-forward) {
+  --page-from: 28px 0;
+  animation: 380ms var(--ease-out) 40ms both page-in;
+}
+::view-transition-new(.nav-back) {
+  --page-from: -28px 0;
+  animation: 380ms var(--ease-out) 40ms both page-in;
+}
+::view-transition-group(.nav-pill) {
+  animation-duration: 340ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(.nav-pill) {
+  display: none;
+}
+::view-transition-new(.nav-pill) {
+  animation: none;
+  height: 100%;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: var(--page-from, 0 10px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  [data-reveal-state="wait"]:not([data-reveal="stagger"]),
+  [data-reveal="stagger"][data-reveal-state="wait"] > * {
+    opacity: 0;
+    translate: 0 28px;
+  }
+  [data-reveal-state="in"]:not([data-reveal="stagger"]),
+  [data-reveal="stagger"][data-reveal-state="in"] > * {
+    transition:
+      opacity 700ms var(--ease-out),
+      translate 800ms var(--ease-out);
+  }
+  [data-reveal="stagger"][data-reveal-state="in"] > * {
+    transition-delay: calc(min(var(--i, 0), 6) * 80ms);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .hero-parallax {
+      animation: hero-parallax linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+    .hero-scroll {
+      animation: hero-scroll linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 75svh;
+    }
+  }
+}
+@keyframes hero-parallax {
+  to {
+    transform: translateY(22%) scale(1.08);
+  }
+}
+@keyframes hero-scroll {
+  to {
+    opacity: 0;
+    transform: translateY(-56px) scale(0.98);
+  }
+}
+
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size 300ms var(--ease-out),
+      opacity 240ms ease-out,
+      content-visibility 300ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
 /* biome-ignore-start lint/complexity/noImportantStyles: reduzir movimento precisa vencer qualquer animação */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
@@ -1379,7 +1501,7 @@ html.hero-leaving [data-hero] .hero-copy {
     transform 220ms ease-in;
 }
 html.hero-leaving .public-header,
-html.hero-leaving main > :not([data-hero]) {
+html.hero-leaving .page-view > :not([data-hero]) {
   opacity: 0;
   transition: opacity 180ms ease-in;
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { NAV_FORWARD } from "@/components/motion/transition-types";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import { docKind, shortDocName } from "@/lib/documents";
@@ -155,6 +156,7 @@ export function DocumentsTable({
               <li key={f.title}>
                 <Link
                   href={`/documentos/${d.id}`}
+                  transitionTypes={NAV_FORWARD}
                   className={cn(
                     "group flex items-center gap-3 px-3 py-3.5 transition-colors hover:bg-surface-2",
                     cols,

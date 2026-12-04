@@ -150,7 +150,7 @@ export function ResolvePanel({
                 type="button"
                 disabled={!canEdit || !ready || faqDone}
                 onClick={() => setFaqDone(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,transform] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
               >
                 {faqDone ? "Publicado (simulado)" : "Publicar no FAQ"}
               </button>

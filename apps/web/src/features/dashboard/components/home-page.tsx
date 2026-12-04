@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { NAV_TAB } from "@/components/motion/transition-types";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
 import { REASON_LABEL } from "@/features/handoffs/types";
@@ -56,6 +57,7 @@ function Panel({
       {href ? (
         <Link
           href={href}
+          transitionTypes={NAV_TAB}
           className="mt-3 inline-flex items-center gap-1 text-[12.5px] text-ink-soft hover:text-ink"
         >
           Abrir <Icon name="arrowRight" size={13} />

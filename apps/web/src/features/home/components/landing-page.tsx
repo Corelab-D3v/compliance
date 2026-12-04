@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { CountUp } from "@/components/motion/count-up";
 import { Icon, type IconName } from "@/components/ui/icon";
 import {
   getDocument,
@@ -40,7 +41,6 @@ const TRAPS = [
   },
 ];
 
-const num = (n: number) => n.toLocaleString("pt-BR");
 const pct = (n: number, total: number) =>
   total ? (Math.round((n / total) * 1000) / 10).toLocaleString("pt-BR") : "0";
 const minusDays = (iso: string, d: number) =>
@@ -79,7 +79,7 @@ function SectionTitle({
   id?: string;
 }) {
   return (
-    <div className="mx-auto max-w-[820px] text-center">
+    <div data-reveal className="mx-auto max-w-[820px] text-center">
       <p className="font-medium text-[14px] text-teal">{kicker}</p>
       <h2
         id={id}
@@ -212,32 +212,36 @@ export async function LandingPage() {
         className="relative isolate flex min-h-[92svh] items-center justify-center overflow-hidden px-4 pt-24 pb-16 sm:px-8"
       >
         <div aria-hidden="true" className="hero-photo -z-20 absolute inset-0">
-          <HeroVideo className="object-[50%_60%]" />
+          <div className="hero-parallax absolute inset-0">
+            <HeroVideo className="object-[50%_60%]" />
+          </div>
         </div>
         <div
           aria-hidden="true"
           className="hero-photo -z-10 absolute inset-0 bg-[radial-gradient(ellipse_58%_52%_at_50%_56%,rgb(20_16_10/0.5),transparent_78%),linear-gradient(180deg,rgb(20_16_10/0.55)_0%,rgb(20_16_10/0.26)_38%,rgb(20_16_10/0.3)_70%,rgb(20_16_10/0.62)_100%)] max-sm:bg-[linear-gradient(180deg,rgb(20_16_10/0.55)_0%,rgb(20_16_10/0.42)_40%,rgb(20_16_10/0.45)_70%,rgb(20_16_10/0.62)_100%)]"
         />
-        <div className="flex w-full max-w-[920px] animate-rise flex-col items-center text-center">
-          <p className="hero-copy inline-flex h-8 items-center gap-2 rounded-full border border-on-accent/30 bg-on-accent/15 px-3.5 text-[13px] text-on-accent backdrop-blur-md">
-            <span className="size-1.5 rounded-full bg-on-accent" />
-            Assistente de compliance da Estrutura Horizonte
-          </p>
-          <h1
-            id="hero-titulo"
-            className="hero-copy display mt-6 text-[clamp(40px,6.4vw,84px)] text-on-accent leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.25)]"
-          >
-            Pergunte sobre o fundo.
-            <br />
-            Veja de onde vem a resposta.
-          </h1>
-          <p className="hero-copy mt-5 max-w-[54ch] text-[17px] text-on-accent/90 leading-relaxed">
-            A Lina responde com os documentos oficiais que valiam na data que
-            você escolher e mostra o trecho. Na dúvida, chama uma pessoa da
-            equipe.
-          </p>
-          <div className="mt-9 flex w-full justify-center">
-            <HeroAsk today={today} />
+        <div className="hero-scroll flex w-full justify-center">
+          <div className="flex w-full max-w-[920px] animate-rise flex-col items-center text-center">
+            <p className="hero-copy inline-flex h-8 items-center gap-2 rounded-full border border-on-accent/30 bg-on-accent/15 px-3.5 text-[13px] text-on-accent backdrop-blur-md">
+              <span className="size-1.5 rounded-full bg-on-accent" />
+              Assistente de compliance da Estrutura Horizonte
+            </p>
+            <h1
+              id="hero-titulo"
+              className="hero-copy display mt-6 text-[clamp(40px,6.4vw,84px)] text-on-accent leading-[1.02] [text-shadow:0_2px_30px_rgb(0_0_0/0.25)]"
+            >
+              Pergunte sobre o fundo.
+              <br />
+              Veja de onde vem a resposta.
+            </h1>
+            <p className="hero-copy mt-5 max-w-[54ch] text-[17px] text-on-accent/90 leading-relaxed">
+              A Lina responde com os documentos oficiais que valiam na data que
+              você escolher e mostra o trecho. Na dúvida, chama uma pessoa da
+              equipe.
+            </p>
+            <div className="mt-9 flex w-full justify-center">
+              <HeroAsk today={today} />
+            </div>
           </div>
         </div>
       </section>
@@ -254,7 +258,7 @@ export async function LandingPage() {
           Toda resposta vem com a <Pill>fonte</Pill>
         </SectionTitle>
         {frames.length && focus ? (
-          <div className="mt-14">
+          <div data-reveal className="mt-14">
             <HeroProduct
               question={questionFor(focus.heading)}
               title={title}
@@ -275,7 +279,7 @@ export async function LandingPage() {
         <SectionTitle id="caminhos-titulo" kicker="Como ela decide">
           Três caminhos. <Pill>Nenhum</Pill> chute.
         </SectionTitle>
-        <ul className="mt-14 grid gap-4 md:grid-cols-3">
+        <ul data-reveal="stagger" className="mt-14 grid gap-4 md:grid-cols-3">
           {PATHS.map((p) => (
             <li
               key={p.key}
@@ -297,9 +301,10 @@ export async function LandingPage() {
               </p>
               {by ? (
                 <p className="mt-auto flex items-baseline gap-2 pt-8">
-                  <span className="font-semibold text-[34px] text-ink tabular-nums tracking-[-0.03em]">
-                    {num(by[p.key])}
-                  </span>
+                  <CountUp
+                    value={by[p.key]}
+                    className="font-semibold text-[34px] text-ink tabular-nums tracking-[-0.03em]"
+                  />
                   <span className="text-[14px] text-ink-soft">
                     perguntas · {pct(by[p.key], total)}%
                   </span>
@@ -308,8 +313,8 @@ export async function LandingPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-6 text-center text-[14px] text-ink-soft">
-          {num(total)} perguntas até hoje
+        <p data-reveal className="mt-6 text-center text-[14px] text-ink-soft">
+          <CountUp value={total} className="tabular-nums" /> perguntas até hoje
           {evalTotal
             ? ` · ${pct(evalTotal.pass.ok, evalTotal.pass.total)}% de acerto na última avaliação`
             : ""}
@@ -333,7 +338,7 @@ export async function LandingPage() {
           >
             A regra muda. A <Pill>resposta</Pill> acompanha.
           </SectionTitle>
-          <div className="mt-14">
+          <div data-reveal className="mt-14">
             <RulerDemo
               title={main[0].title}
               versions={versions}
@@ -355,12 +360,12 @@ export async function LandingPage() {
         >
           Tente pegar a Lina no erro
         </SectionTitle>
-        <ul className="mt-14 grid gap-4 sm:grid-cols-2">
+        <ul data-reveal="stagger" className="mt-14 grid gap-4 sm:grid-cols-2">
           {TRAPS.map((t) => (
             <li key={t.q}>
               <Link
                 href={`/chat?q=${encodeURIComponent(t.q)}`}
-                className="group flex h-full items-start justify-between gap-6 rounded-[14px] border border-border bg-surface p-6 transition-colors hover:border-teal-mist hover:bg-surface-2"
+                className="group press flex h-full items-start justify-between gap-6 rounded-[14px] border border-border bg-surface p-6 transition-[color,background-color,border-color,translate,scale] duration-300 ease-[var(--ease-out)] hover:-translate-y-1 hover:border-teal-mist hover:bg-surface-2"
               >
                 <span>
                   <span className="text-[13px] text-ink-faint">{t.tag}</span>
@@ -374,7 +379,7 @@ export async function LandingPage() {
                 <Icon
                   name="arrowUpRight"
                   size={20}
-                  className="mt-1 shrink-0 text-ink-faint transition-colors group-hover:text-teal"
+                  className="mt-1 shrink-0 text-ink-faint transition-[color,translate] duration-300 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-teal"
                 />
               </Link>
             </li>
@@ -382,13 +387,16 @@ export async function LandingPage() {
         </ul>
       </section>
 
-      <section className="mx-auto w-full max-w-[1180px] px-4 pt-24 pb-20 text-center sm:px-8 sm:pt-32">
+      <section
+        data-reveal
+        className="mx-auto w-full max-w-[1180px] px-4 pt-24 pb-20 text-center sm:px-8 sm:pt-32"
+      >
         <h2 className="display text-[clamp(32px,4.4vw,56px)] text-ink leading-[1.05]">
           Pergunte. Ela mostra <Pill>de onde</Pill> tirou.
         </h2>
         <Link
           href="/chat"
-          className="mt-8 inline-flex h-12 items-center gap-2 rounded-[10px] bg-teal px-6 font-medium text-[15px] text-on-accent transition-[background-color,transform] duration-150 hover:bg-teal-strong active:scale-[0.97]"
+          className="mt-8 inline-flex h-12 items-center gap-2 rounded-[10px] bg-teal px-6 font-medium text-[15px] text-on-accent transition-[background-color,scale] duration-150 hover:bg-teal-strong active:scale-[0.97]"
         >
           Perguntar à Lina <Icon name="arrowRight" size={16} />
         </Link>

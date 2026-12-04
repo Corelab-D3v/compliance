@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { NavPill } from "@/components/motion/nav-pill";
+import { NAV_TAB } from "@/components/motion/transition-types";
 import { cn } from "@/lib/cn";
 import { dateBR, pct, timeBR } from "@/lib/format";
 import type { Evaluation, Ratio } from "../types";
@@ -54,12 +56,21 @@ export function HubHeader({
               key={t.href}
               href={t.href}
               prefetch
+              transitionTypes={NAV_TAB}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "group border-t-2 pt-3 transition-colors",
-                on ? "border-ink" : "border-border hover:border-border-strong",
+                "group relative isolate border-t-2 pt-3 transition-colors",
+                on
+                  ? "border-border"
+                  : "border-border hover:border-border-strong",
               )}
             >
+              {on ? (
+                <NavPill
+                  name="hub-tab"
+                  className="inset-x-0 -top-0.5 h-0.5 bg-ink"
+                />
+              ) : null}
               <span className="block text-[12px] text-ink-faint tabular-nums">
                 {t.n}
               </span>
@@ -128,7 +139,12 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-t`} className="scroll-mt-24">
+    <section
+      id={id}
+      aria-labelledby={`${id}-t`}
+      data-reveal
+      className="scroll-mt-24"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={`${id}-t`} className="font-semibold text-[20px] text-ink">
           {title}

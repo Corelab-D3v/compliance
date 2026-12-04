@@ -72,10 +72,10 @@ export function AccountMenu({ team = true }: { team?: boolean }) {
       </button>
       <div
         className={cn(
-          "absolute top-11 right-0 w-64 rounded-[12px] border border-border bg-surface p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.08)] transition-[opacity,translate] duration-150",
+          "absolute top-11 right-0 w-64 rounded-[12px] border border-border bg-surface p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.08)] origin-top-right transition-[opacity,translate,scale] duration-200 ease-[var(--ease-out)]",
           open
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none -translate-y-1 opacity-0",
+            ? "translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none -translate-y-1 scale-[0.96] opacity-0 duration-150",
         )}
       >
         <div className="px-3 py-2.5">

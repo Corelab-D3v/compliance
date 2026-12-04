@@ -20,23 +20,41 @@ export function navigateWithMorph(
     router.push(href);
     return undefined;
   }
-  return document.startViewTransition(
-    () =>
-      new Promise<void>((resolve) => {
-        onUpdate?.();
-        router.push(href, { scroll: false });
-        // requestAnimationFrame fica parado enquanto a transição espera; por isso o intervalo
-        const t0 = performance.now();
-        const timer = window.setInterval(() => {
-          const el = document.querySelector<HTMLElement>(readySelector);
-          if (
-            (el && el.offsetParent !== null) ||
-            performance.now() - t0 > maxWait
-          ) {
-            window.clearInterval(timer);
-            resolve();
-          }
-        }, 16);
-      }),
-  );
+  const update = () =>
+    new Promise<void>((resolve) => {
+      onUpdate?.();
+      router.push(href, { scroll: false });
+      const t0 = performance.now();
+      const timer = window.setInterval(() => {
+        const el = document.querySelector<HTMLElement>(readySelector);
+        if (
+          (el && el.offsetParent !== null) ||
+          performance.now() - t0 > maxWait
+        ) {
+          window.clearInterval(timer);
+          resolve();
+        }
+      }, 16);
+    });
+  let vt: ViewTransition;
+  try {
+    vt = document.startViewTransition({ update, types: ["lina-morph"] });
+  } catch {
+    vt = document.startViewTransition(update);
+  }
+  holdOtherTransitions(vt);
+  return vt;
+}
+
+function holdOtherTransitions(vt: ViewTransition) {
+  const doc = document as Document & { startViewTransition: unknown };
+  doc.startViewTransition = () => {
+    throw new DOMException(
+      "Transição da Lina em andamento",
+      "InvalidStateError",
+    );
+  };
+  vt.finished.finally(() => {
+    delete (doc as Partial<typeof doc>).startViewTransition;
+  });
 }

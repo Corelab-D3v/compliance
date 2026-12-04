@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { NAV_BACK, NAV_TAB } from "@/components/motion/transition-types";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
 import { AdminOnly } from "@/features/auth/components/admin-only";
@@ -60,6 +61,7 @@ function VersionTimeline({
               ) : null}
               <Link
                 href={`/documentos/${v.id}`}
+                transitionTypes={NAV_TAB}
                 aria-current={open ? "page" : undefined}
                 className={cn(
                   "relative grid size-11 place-items-center rounded-full border-2 transition-colors",
@@ -196,7 +198,11 @@ export async function DocumentDetail({
         aria-label="Caminho"
         className="flex items-center gap-1.5 text-[13.5px] text-ink-soft"
       >
-        <Link href="/documentos" className="hover:text-ink">
+        <Link
+          href="/documentos"
+          transitionTypes={NAV_BACK}
+          className="hover:text-ink"
+        >
           Documentos
         </Link>
         <Icon name="arrowRight" size={13} className="text-ink-faint" />
@@ -239,6 +245,7 @@ export async function DocumentDetail({
                   <li key={v.id}>
                     <Link
                       href={`/documentos/${v.id}`}
+                      transitionTypes={NAV_TAB}
                       aria-current={open ? "page" : undefined}
                       className={cn(
                         "flex items-center gap-2 rounded-[8px] px-3 py-2 text-[13.5px] transition-colors",

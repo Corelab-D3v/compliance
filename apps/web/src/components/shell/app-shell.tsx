@@ -72,7 +72,14 @@ function ActiveLinks({ counts }: { counts: NavCounts }) {
   return <Links pathname={usePathname()} counts={counts} />;
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  notice,
+}: {
+  children: ReactNode;
+  /** Faixa logo abaixo do topo, fora da transição de página (ex.: modo leitura). */
+  notice?: ReactNode;
+}) {
   const [counts, setCounts] = useState<NavCounts>({ pending: 0, incidents: 0 });
   useEffect(() => {
     getNavCounts()
@@ -121,6 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
+      {notice}
       <main className="min-w-0 flex-1">
         <LinaChatProvider>
           <PageTransition>{children}</PageTransition>

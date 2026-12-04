@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
+import { LockedAction } from "@/components/ui/locked-action";
 import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { dateBR, timeBR } from "@/lib/format";
@@ -13,13 +14,40 @@ function Switch({
   on,
   onChange,
   disabled,
+  readOnly,
   label,
 }: {
   on: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  /** Modo leitura: mostra o estado, com cadeado na dica, sem mudar. */
+  readOnly?: boolean;
   label: string;
 }) {
+  const className = cn(
+    "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50",
+    on ? "bg-teal" : "bg-border-strong",
+  );
+  const knob = (
+    <span
+      className={cn(
+        "absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow-sm transition-transform duration-200 ease-[var(--ease-out)]",
+        on && "translate-x-5",
+      )}
+    />
+  );
+  if (readOnly)
+    return (
+      <LockedAction
+        look="bare"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        className={className}
+      >
+        {knob}
+      </LockedAction>
+    );
   return (
     <button
       type="button"
@@ -28,17 +56,9 @@ function Switch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={cn(
-        "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50",
-        on ? "bg-teal" : "bg-border-strong",
-      )}
+      className={className}
     >
-      <span
-        className={cn(
-          "absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow-sm transition-transform duration-200 ease-[var(--ease-out)]",
-          on && "translate-x-5",
-        )}
-      />
+      {knob}
     </button>
   );
 }
@@ -153,7 +173,7 @@ export function SettingsForm({
     });
   }
 
-  const locked = !canEdit || saving;
+  const readOnly = !canEdit;
 
   return (
     <div className="space-y-5">
@@ -174,7 +194,8 @@ export function SettingsForm({
               label="Grafo na busca"
               on={draft.graphRag}
               onChange={(v) => set({ graphRag: v })}
-              disabled={locked}
+              disabled={saving}
+              readOnly={readOnly}
             />
           }
         />
@@ -189,7 +210,8 @@ export function SettingsForm({
               label="Votação entre modelos"
               on={draft.ensemble}
               onChange={(v) => set({ ensemble: v })}
-              disabled={locked}
+              disabled={saving}
+              readOnly={readOnly}
             />
           }
         />
@@ -207,53 +229,74 @@ export function SettingsForm({
                 ? draft.members.includes(o.id)
                 : draft.model === o.id;
               const full = draft.ensemble && !on && draft.members.length >= 3;
-              return (
-                <li key={o.id}>
-                  {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: o papel muda entre checkbox e radio, os dois aceitam aria-checked */}
-                  <button
-                    type="button"
-                    role={draft.ensemble ? "checkbox" : "radio"}
-                    aria-checked={on}
-                    disabled={locked || !o.available || full}
-                    onClick={() =>
-                      draft.ensemble ? toggleMember(o.id) : set({ model: o.id })
-                    }
+              const optionClass = cn(
+                "flex w-full items-start gap-3 rounded-[10px] border px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed",
+                on
+                  ? "border-teal bg-teal-soft/50"
+                  : "border-border hover:border-border-strong",
+                (!o.available || full) && "opacity-50",
+              );
+              const content = (
+                <>
+                  <span
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-[10px] border px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed",
+                      "mt-0.5 grid size-4 shrink-0 place-items-center border transition-colors",
+                      draft.ensemble ? "rounded-[4px]" : "rounded-full",
                       on
-                        ? "border-teal bg-teal-soft/50"
-                        : "border-border hover:border-border-strong",
-                      (!o.available || full) && "opacity-50",
+                        ? "border-teal bg-teal text-on-accent"
+                        : "border-border-strong bg-surface",
                     )}
                   >
-                    <span
-                      className={cn(
-                        "mt-0.5 grid size-4 shrink-0 place-items-center border transition-colors",
-                        draft.ensemble ? "rounded-[4px]" : "rounded-full",
-                        on
-                          ? "border-teal bg-teal text-on-accent"
-                          : "border-border-strong bg-surface",
-                      )}
-                    >
-                      {on ? (
-                        draft.ensemble ? (
-                          <Icon name="check" size={11} strokeWidth={3} />
-                        ) : (
-                          <span className="size-1.5 rounded-full bg-on-accent" />
-                        )
-                      ) : null}
+                    {on ? (
+                      draft.ensemble ? (
+                        <Icon name="check" size={11} strokeWidth={3} />
+                      ) : (
+                        <span className="size-1.5 rounded-full bg-on-accent" />
+                      )
+                    ) : null}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13.5px] text-ink leading-snug">
+                      {o.label}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-[13.5px] text-ink leading-snug">
-                        {o.label}
+                    {!o.available ? (
+                      <span className="text-[12px] text-ink-faint">
+                        Sem chave no assistente
                       </span>
-                      {!o.available ? (
-                        <span className="text-[12px] text-ink-faint">
-                          Sem chave no assistente
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
+                    ) : null}
+                  </span>
+                </>
+              );
+              return (
+                <li key={o.id}>
+                  {readOnly ? (
+                    <LockedAction
+                      look="bare"
+                      role={draft.ensemble ? "checkbox" : "radio"}
+                      aria-checked={on}
+                      align="start"
+                      wrapperClassName="w-full"
+                      className={optionClass}
+                    >
+                      {content}
+                    </LockedAction>
+                  ) : (
+                    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: o papel muda entre checkbox e radio, os dois aceitam aria-checked
+                    <button
+                      type="button"
+                      role={draft.ensemble ? "checkbox" : "radio"}
+                      aria-checked={on}
+                      disabled={saving || !o.available || full}
+                      onClick={() =>
+                        draft.ensemble
+                          ? toggleMember(o.id)
+                          : set({ model: o.id })
+                      }
+                      className={optionClass}
+                    >
+                      {content}
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -305,17 +348,23 @@ export function SettingsForm({
               Desfazer
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={save}
-            disabled={!canEdit || !dirty || saving || !membersOk}
-            className="inline-flex h-9 items-center gap-2 rounded-full bg-teal px-4 font-medium text-[13.5px] text-on-accent transition-opacity disabled:opacity-40"
-          >
-            {saving ? (
-              <span className="size-3.5 animate-spin rounded-full border-2 border-on-accent/40 border-t-on-accent" />
-            ) : null}
-            Salvar
-          </button>
+          {readOnly ? (
+            <LockedAction className="h-9 rounded-full px-4 font-medium text-[13.5px]">
+              Salvar
+            </LockedAction>
+          ) : (
+            <button
+              type="button"
+              onClick={save}
+              disabled={!dirty || saving || !membersOk}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-teal px-4 font-medium text-[13.5px] text-on-accent transition-opacity disabled:opacity-40"
+            >
+              {saving ? (
+                <span className="size-3.5 animate-spin rounded-full border-2 border-on-accent/40 border-t-on-accent" />
+              ) : null}
+              Salvar
+            </button>
+          )}
         </div>
       </div>
     </div>

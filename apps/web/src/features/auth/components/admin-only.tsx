@@ -1,33 +1,18 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { sessionUser } from "@/lib/session";
 
+/**
+ * Ação da equipe: o admin recebe `children`; quem não é admin (visitante ou conta comum) recebe
+ * `fallback`, a mesma ação travada (LockedAction), para ver o que a equipe faz sem poder fazer.
+ * Só a tela: quem barra de verdade é a API (403 sem a claim admin).
+ */
 export async function AdminOnly({
   children,
-  action,
-  back,
+  fallback,
 }: {
   children: ReactNode;
-  action: string;
-  back: string;
+  fallback: ReactNode;
 }) {
   const user = await sessionUser();
-  if (user?.admin) return children;
-  return (
-    <p className="text-[12.5px] text-ink-faint">
-      {user ? (
-        `Só administradores podem ${action}.`
-      ) : (
-        <>
-          <Link
-            href={`/equipe/entrar?volta=${encodeURIComponent(back)}`}
-            className="font-medium text-teal hover:underline"
-          >
-            Entre como administrador
-          </Link>{" "}
-          para {action}.
-        </>
-      )}
-    </p>
-  );
+  return user?.admin ? children : fallback;
 }

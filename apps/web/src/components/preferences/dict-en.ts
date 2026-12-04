@@ -286,7 +286,6 @@ export const EN: Record<string, string> = {
   "Entrar com Google": "Sign in with Google",
   "Entrar na sua conta": "Sign in to your account",
   "Entrar na área da equipe": "Sign in to the team area",
-  "Entre como administrador": "Sign in as administrator",
   "Enviados no chat. A Lina não lê estes arquivos: a conferência é sua.":
     "Sent in the chat. Lina doesn't read these files: checking them is up to you.",
   "Enviar nova versão": "Upload new version",
@@ -809,7 +808,6 @@ export const EN: Record<string, string> = {
   "Sua sessão expirou. Entre de novo.": "Your session expired. Sign in again.",
   "Suas conversas aparecem aqui.": "Your conversations appear here.",
   "Suas conversas com a Lina": "Your conversations with Lina",
-  "Só administradores podem {0}.": "Only administrators can {0}.",
   "Só leitura": "Read only",
   "Só o texto": "Text only",
   "Só pela semelhança do texto": "Text similarity only",
@@ -916,10 +914,6 @@ export const EN: Record<string, string> = {
   "Você assumiu este encaminhamento.": "You took this forwarded question.",
   "Você entrou, mas sua conta não tem acesso de administrador. Pode ver tudo, mas não mudar.":
     "You're signed in, but your account doesn't have administrator access. You can see everything but not change it.",
-  "Você está vendo a configuração atual. Para mudar, entre com uma conta de administrador.":
-    "You're viewing the current settings. To change them, sign in with an administrator account.",
-  "Você está vendo a configuração atual. Só administradores podem mudar.":
-    "You're viewing the current settings. Only administrators can change them.",
   "Voltar ao início": "Back to home",
   "Voltar ao site": "Back to the site",
   "Voltar para o texto": "Back to text",
@@ -1171,4 +1165,17 @@ export const EN: Record<string, string> = {
     "Left out because they weren't read: {0}.",
   "Arquivo do cliente com instrução suspeita":
     "Client file with a suspicious instruction",
+  "Modo leitura": "Read-only mode",
+  "Você está vendo o console da equipe. Para responder encaminhamentos e mudar configurações, entre com uma conta da equipe.":
+    "You're viewing the team console. To answer forwarded questions and change settings, sign in with a team account.",
+  "Sua conta não é da equipe de compliance. Dá para ver tudo, mas as ações ficam travadas.":
+    "Your account isn't on the compliance team. You can see everything, but actions are locked.",
+  "Dispensar aviso": "Dismiss notice",
+  "Dispensar até fechar o navegador": "Dismiss until you close the browser",
+  "Só a equipe de compliance": "Compliance team only",
+  "Modo leitura: só a equipe de compliance responde.":
+    "Read-only mode: only the compliance team answers.",
+  "Só a equipe de compliance responde aqui. Entre com uma conta da equipe para escrever a resposta.":
+    "Only the compliance team answers here. Sign in with a team account to write the answer.",
+  "Anexar imagem ou PDF da equipe": "Attach a team image or PDF",
 };

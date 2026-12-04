@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { Icon } from "@/components/ui/icon";
 import { sessionUser } from "@/lib/session";
 import { getAssistantSettings } from "../services/settings.service";
 import { SettingsForm } from "./settings-form";
@@ -24,25 +22,6 @@ export async function SettingsPage() {
             a partir da próxima pergunta, sem reiniciar nada.
           </p>
         </header>
-
-        {!canEdit ? (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-surface-2 px-5 py-3.5">
-            <p className="flex items-center gap-2.5 text-[13.5px] text-ink-soft">
-              <Icon name="eye" size={16} className="shrink-0 text-ink-faint" />
-              {user
-                ? "Você está vendo a configuração atual. Só administradores podem mudar."
-                : "Você está vendo a configuração atual. Para mudar, entre com uma conta de administrador."}
-            </p>
-            {!user ? (
-              <Link
-                href="/equipe/entrar?volta=/equipe/configuracao"
-                className="inline-flex h-8 items-center rounded-full bg-inverse px-3.5 font-medium text-[13px] text-on-inverse"
-              >
-                Entrar
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
 
         <div className="mt-6">
           <SettingsForm initial={data} canEdit={canEdit} />

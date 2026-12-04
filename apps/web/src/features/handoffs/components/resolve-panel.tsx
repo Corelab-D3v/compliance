@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { LockedAction } from "@/components/ui/locked-action";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
 import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
@@ -17,7 +18,6 @@ type ResolvePanelProps = {
   faqNextItem: string;
   faqVersion: string;
   canEdit: boolean;
-  login: React.ReactNode;
 };
 
 /** A resposta da equipe e, se a dúvida for comum, o rascunho do novo item do FAQ. */
@@ -29,7 +29,6 @@ export function ResolvePanel({
   faqNextItem,
   faqVersion,
   canEdit,
-  login,
 }: ResolvePanelProps) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
     (prev, form) => withSession(() => updateHandoff(prev, form)),
@@ -70,8 +69,15 @@ export function ResolvePanel({
           value={text}
           onChange={(e) => setText(e.target.value)}
           readOnly={resolved || !canEdit}
+          aria-describedby={
+            !resolved && !canEdit ? "resolution-lock" : undefined
+          }
           rows={4}
-          placeholder="Escreva em português simples. Se a regra não existe nos documentos, diga isso e o que a pessoa pode fazer."
+          placeholder={
+            canEdit
+              ? "Escreva em português simples. Se a regra não existe nos documentos, diga isso e o que a pessoa pode fazer."
+              : "Só a equipe de compliance responde aqui. Entre com uma conta da equipe para escrever a resposta."
+          }
           className="block min-h-[132px] w-full resize-y bg-surface px-5 py-4 text-[15px] text-ink leading-relaxed outline-none placeholder:text-ink-faint read-only:bg-surface-2"
         />
         {state.status !== "idle" ? (
@@ -99,7 +105,23 @@ export function ResolvePanel({
           </p>
         ) : null}
         {!resolved && !canEdit ? (
-          <div className="border-border border-t px-5 py-3">{login}</div>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-5 py-3">
+            <p
+              id="resolution-lock"
+              className="mr-auto flex items-center gap-1.5 text-[12px] text-ink-soft"
+            >
+              <Icon name="lock" size={13} className="text-ink-faint" />
+              Modo leitura: só a equipe de compliance responde.
+            </p>
+            {status === "pending" ? (
+              <LockedAction className="h-10 rounded-[8px] px-4 text-[13.5px]">
+                Assumir
+              </LockedAction>
+            ) : null}
+            <LockedAction className="h-10 rounded-[8px] px-4 text-[13.5px]">
+              Responder e resolver
+            </LockedAction>
+          </div>
         ) : null}
         {!resolved && canEdit ? (
           <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-5 py-3">
@@ -159,14 +181,20 @@ export function ResolvePanel({
               <p className="text-[12px] text-ink-soft">
                 A v{faqVersion} continua guardada.
               </p>
-              <button
-                type="button"
-                disabled={!canEdit || !ready || faqDone}
-                onClick={() => setFaqDone(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
-              >
-                {faqDone ? "Publicado (simulado)" : "Publicar no FAQ"}
-              </button>
+              {canEdit ? (
+                <button
+                  type="button"
+                  disabled={!ready || faqDone}
+                  onClick={() => setFaqDone(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
+                >
+                  {faqDone ? "Publicado (simulado)" : "Publicar no FAQ"}
+                </button>
+              ) : (
+                <LockedAction className="h-9 rounded-full px-4 text-[13px]">
+                  Publicar no FAQ
+                </LockedAction>
+              )}
             </div>
             {faqDone ? (
               <p className="mt-2 animate-fade text-[12px] text-ink-soft">

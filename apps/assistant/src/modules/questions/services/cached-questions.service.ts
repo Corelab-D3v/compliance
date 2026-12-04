@@ -114,11 +114,13 @@ export class CachedQuestionsService implements IQuestionsService {
 
 	async ask(input: AskInput, onStep?: OnStep): Promise<AskResult> {
 		const collection = this.inner.collection;
-		// Continuação (histórico ou mensagem citada) e arquivos dependem da conversa; sem coleção ativa não há o que versionar
+		// Continuação (histórico ou mensagem citada) e arquivos dependem da conversa; sem coleção ativa não há o que versionar.
+		// Memória é de uma pessoa só: a resposta pode citá-la, então nunca lê nem grava no cache
 		if (
 			input.history?.length ||
 			input.quoted ||
 			input.files?.length ||
+			input.memory ||
 			!collection
 		)
 			return this.inner.ask(input, onStep);

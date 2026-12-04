@@ -4,9 +4,11 @@ import type { TokenVerifier } from "@/infra/auth/token-verifier.js";
 import authPlugin from "@/infra/plugins/auth.plugin.js";
 
 /** Verificador falso: nunca fala com o Firebase. Tokens conhecidos abaixo; o resto é inválido. */
-const USERS: Record<string, { uid: string }> = {
+const USERS: Record<string, { uid: string; name?: string }> = {
 	"user-token": { uid: "user-1" },
 	"user2-token": { uid: "user-2" },
+	// Conta com displayName (o Firebase põe no claim `name`)
+	"user3-token": { uid: "user-3", name: "Ana Souza" },
 };
 
 export const fakeVerifier = {

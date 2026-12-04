@@ -94,3 +94,13 @@ export function socialReply(text: string): string | null {
 	const cut = intro.lastIndexOf(". ") + 1;
 	return `${opening} ${intro.slice(0, cut)} ${NO_ADVICE}${intro.slice(cut)}`;
 }
+
+/**
+ * Cumprimento pelo primeiro nome da conta (displayName do Firebase): "Oi!" → "Oi, Ana!". Só letras,
+ * até 30; sem nome ou sem cumprimento no começo, o texto volta igual.
+ */
+export function greet(answer: string, name?: string) {
+	const first = name?.trim().split(/\s+/)[0] ?? "";
+	if (!/^[\p{L}'-]{1,30}$/u.test(first)) return answer;
+	return answer.replace(/^(Oi|Olá)!/, `$1, ${first}!`);
+}

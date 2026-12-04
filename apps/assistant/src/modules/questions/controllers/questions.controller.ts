@@ -5,6 +5,7 @@ import { AppError, ServiceUnavailableError } from "@/core/errors/index.js";
 import type { IConversationContext } from "@/infra/api/conversation-context.js";
 import type { IInteractionsRecorder } from "@/infra/api/interactions-recorder.js";
 import { clientIp } from "@/infra/http/client-ip.js";
+import type { MemoryService } from "@/modules/memory/services/memory.service.js";
 import type { IQuestionsService } from "@/modules/questions/interfaces/questions.service.interface.js";
 import {
 	type AskBody,
@@ -14,6 +15,7 @@ import {
 	type Turn,
 } from "@/modules/questions/schemas/index.js";
 import { PROMPT_VERSION } from "@/modules/questions/services/prompt.js";
+import { greet } from "@/modules/questions/services/social.js";
 
 const HEARTBEAT_MS = 10_000;
 
@@ -32,18 +34,23 @@ export class QuestionsController {
 	private service: IQuestionsService;
 	private recorder: IInteractionsRecorder;
 	private context: IConversationContext;
+	private memory: MemoryService | null;
 	constructor({
 		questionsService,
 		interactionsRecorder,
 		conversationContext,
+		memoryService = null,
 	}: {
 		questionsService: IQuestionsService;
 		interactionsRecorder: IInteractionsRecorder;
 		conversationContext: IConversationContext;
+		/** Memória entre conversas da pessoa logada; null = desligada (testes antigos). */
+		memoryService?: MemoryService | null;
 	}) {
 		this.service = questionsService;
 		this.recorder = interactionsRecorder;
 		this.context = conversationContext;
+		this.memory = memoryService;
 	}
 
 	ask = async (
@@ -122,6 +129,12 @@ export class QuestionsController {
 			? await this.context.recent(conversationId, ip, replyTo?.interactionId)
 			: { turns: [], quoted: undefined, files: [] };
 		const quoted = replyTo && quotedTurn && quoteOf(replyTo.kind, quotedTurn);
+		// uid só do ID token verificado aqui; a memória só existe para quem consentiu (API)
+		const uid = request.user?.uid;
+		const memory =
+			uid && this.memory
+				? await this.memory.recallerFor(uid, conversationId)
+				: undefined;
 		const {
 			reason,
 			referenceDate,
@@ -137,6 +150,7 @@ export class QuestionsController {
 				history,
 				...(quoted && { quoted }),
 				files,
+				...(memory && { memory }),
 			},
 			onStep,
 		);
@@ -178,31 +192,49 @@ export class QuestionsController {
 			},
 			"answer",
 		);
-		// Sem await: a resposta não espera a API. O Authorization do site liga a interação ao uid (login opcional)
-		void this.recorder.record(
-			{
-				id: interactionId,
-				question,
-				referenceDate,
-				...answer,
-				reason,
-				promptVersion: PROMPT_VERSION,
-				// A API aceita até 120 caracteres (o nome do ensemble junta os membros)
-				model: config.model?.slice(0, 120) ?? null,
-				latencyMs,
-				clientIp: ip,
-				conversationId,
-				...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
-				...(quoted &&
-					replyTo && {
-						replyToInteractionId: replyTo.interactionId,
-						replyToKind: replyTo.kind,
-					}),
-			},
-			request.headers.authorization,
-		);
+		// Sem await: a resposta não espera a API. O Authorization do site liga a interação ao uid (login opcional).
+		// Depois do registro, a memória (se a pessoa consentiu; confere de novo na hora). Nenhum dos dois lança
+		void this.recorder
+			.record(
+				{
+					id: interactionId,
+					question,
+					referenceDate,
+					...answer,
+					reason,
+					promptVersion: PROMPT_VERSION,
+					// A API aceita até 120 caracteres (o nome do ensemble junta os membros)
+					model: config.model?.slice(0, 120) ?? null,
+					latencyMs,
+					clientIp: ip,
+					conversationId,
+					...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
+					...(quoted &&
+						replyTo && {
+							replyToInteractionId: replyTo.interactionId,
+							replyToKind: replyTo.kind,
+						}),
+				},
+				request.headers.authorization,
+			)
+			.then(async () => {
+				if (uid)
+					await this.memory?.remember(uid, {
+						question,
+						answer: answer.answer,
+						action: answer.action,
+						reason,
+						hasFiles: files.length > 0,
+						conversationId,
+						interactionId,
+					});
+			});
 		return {
 			...answer,
+			// Primeiro nome do token só no cumprimento social, só na resposta (nada grava o nome)
+			...(reason === "conversa" && {
+				answer: greet(answer.answer, request.user?.name),
+			}),
 			...(consensus && { consensus }),
 			config,
 			conversationId,

@@ -307,6 +307,7 @@ export class QuestionsService implements IQuestionsService {
 			history = [],
 			quoted,
 			files = [],
+			memory,
 			models = this.activeModels(),
 		}: AskInput,
 		onStep?: OnStep,
@@ -408,6 +409,8 @@ export class QuestionsService implements IQuestionsService {
 				graphRag,
 			);
 			if (hits.length === 0) return abstain("no_retrieval");
+			// Memória da pessoa (só com consentimento): mesmo vetor, nunca lança
+			const memories = memory ? await memory.recall(vector) : [];
 			emit({
 				event: "retrieval",
 				data: {
@@ -425,6 +428,7 @@ export class QuestionsService implements IQuestionsService {
 				hits,
 				question,
 				files,
+				memories,
 			);
 			if (config.ensemble && models.ensemble) {
 				const members = models.ensemble;

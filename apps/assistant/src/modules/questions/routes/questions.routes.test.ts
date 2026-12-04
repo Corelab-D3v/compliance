@@ -22,6 +22,9 @@ import { IncidentSummariesController } from "@/modules/incidents/controllers/inc
 import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
 import { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
 import { InsightsService } from "@/modules/insights/services/insights.service.js";
+import { MemoryController } from "@/modules/memory/controllers/memory.controller.js";
+import { InMemoryMemoryRepository } from "@/modules/memory/repositories/memory.memory-repository.js";
+import { MemoryService } from "@/modules/memory/services/memory.service.js";
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { MemoryChunksRepository } from "@/modules/questions/repositories/chunks.memory-repository.js";
@@ -183,6 +186,17 @@ describe("POST /question", () => {
 					extractionsService: new ExtractionsService({
 						documentReader: null,
 						attachmentBytes: noopAttachmentBytes,
+						logger: silentLog,
+					}),
+				}),
+			),
+			memoryController: asValue(
+				new MemoryController({
+					memoryService: new MemoryService({
+						embedder: fakeEmbedder,
+						memoryRepository: new InMemoryMemoryRepository(),
+						memoryConsent: { enabled: async () => false, forget() {} },
+						memoryMinScore: 0.3,
 						logger: silentLog,
 					}),
 				}),

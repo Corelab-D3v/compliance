@@ -25,6 +25,8 @@ describe("setupContainer", () => {
 		"settingsController",
 		"incidentSummariesController",
 		"insightsController",
+		"memoryService",
+		"memoryController",
 	])("resolve %s", (name) => {
 		expect(setupContainer({ logger }).resolve(name)).toBeDefined();
 	});

@@ -206,7 +206,7 @@ function RunRows({
                         {secs(time.medianMs)}
                       </span>
                       <span className="ml-1.5 text-[12px] text-ink-faint tabular-nums max-md:block max-md:ml-0">
-                        até {secs(time.p90Ms)}
+                        {`até ${secs(time.p90Ms)}`}
                       </span>
                       <Meter
                         value={pct(time.medianMs, scale)}
@@ -280,7 +280,14 @@ function Outcome({
           ) : null}
           {result.failure ? (
             <p className="mt-1.5 text-[12.5px] text-ink-soft">
-              {failureText(result.failure)}
+              {failureText(result.failure)
+                .split(", ")
+                .map((part, i) => (
+                  <span key={part}>
+                    {i ? ", " : ""}
+                    {part}
+                  </span>
+                ))}
             </p>
           ) : null}
         </>
@@ -426,7 +433,7 @@ export async function ModelsCompare({
                   size={14}
                   className="transition-transform group-open:rotate-90"
                 />
-                Ver as {changed} perguntas em que estas rodadas discordam
+                {`Ver as ${changed} perguntas em que estas rodadas discordam`}
               </summary>
               <div className="mt-4">
                 <ChangedQuestions data={data} label={modelRunLabel} />

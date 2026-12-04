@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "@/components/ui/icon";
+import { RulesDate } from "@/features/assistant/components/rules-date";
+import { useCorpus } from "@/features/assistant/hooks/use-search-stage";
 import { morph, navigateWithMorph } from "@/features/assistant/lib/morph";
 import { cn } from "@/lib/cn";
 
@@ -17,6 +19,8 @@ export function HeroAsk({ today }: { today: string }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [date, setDate] = useState(today);
+  const [dateOpen, setDateOpen] = useState(false);
+  const docs = useCorpus();
   const [flying, setFlying] = useState(false);
   const ready = q.trim().length >= 3;
 
@@ -72,7 +76,7 @@ export function HeroAsk({ today }: { today: string }) {
       <form
         onSubmit={submit}
         style={morph("lina-composer", "lina-part")}
-        className="relative rounded-[18px] bg-surface p-2 text-left shadow-[0_24px_60px_-24px_rgb(0_0_0/0.45)]"
+        className="relative z-10 rounded-[18px] bg-surface p-2 text-left shadow-[0_24px_60px_-24px_rgb(0_0_0/0.45)]"
       >
         {flying ? (
           <span
@@ -105,19 +109,16 @@ export function HeroAsk({ today }: { today: string }) {
           )}
         />
         <div className="mt-1 flex items-center gap-2 px-1 pb-0.5">
-          <label className="inline-flex h-9 items-center gap-2 rounded-full border border-border px-3 text-[13px] text-ink-soft transition-colors hover:bg-surface-2">
-            <Icon name="calendar" size={15} />
-            <span className="max-sm:hidden">Regras de</span>
-            <input
-              type="date"
-              value={date}
-              min="2026-01-01"
-              max="2027-12-31"
-              onChange={(e) => e.target.value && setDate(e.target.value)}
-              className="bg-transparent text-ink outline-none"
-              aria-label="Data das regras"
+          <div className="relative z-30 rounded-full border border-border">
+            <RulesDate
+              docs={docs}
+              date={date}
+              today={today}
+              onChange={setDate}
+              open={dateOpen}
+              onOpenChange={setDateOpen}
             />
-          </label>
+          </div>
           <button
             type="submit"
             disabled={!ready}

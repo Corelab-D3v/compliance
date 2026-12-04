@@ -52,11 +52,9 @@ export function ModelTimeline({ runs }: { runs: Evaluation[] }) {
   return (
     <div className="space-y-5">
       <p className="max-w-[68ch] text-[16px] text-ink leading-relaxed">
-        {scored.length} rodadas com {byModel.size}{" "}
-        {byModel.size === 1 ? "modelo" : "modelos"}. Cada ponto é uma prova
-        inteira; a linha mostra como cada modelo evoluiu com os ajustes de
-        prompt e de busca. O melhor até agora:{" "}
-        <span className="font-semibold">{top.model}</span>, com {top.best}%.
+        {`${scored.length} rodadas com ${byModel.size} ${byModel.size === 1 ? "modelo" : "modelos"}. Cada ponto é uma prova inteira; a linha mostra como cada modelo evoluiu com os ajustes de prompt e de busca. O melhor até agora:`}{" "}
+        <span className="font-semibold">{top.model}</span>
+        {`, com ${top.best}%.`}
       </p>
       <div className="rounded-[12px] border border-border px-4 pt-3 pb-2">
         <LineChart
@@ -95,7 +93,7 @@ export function ModelTimeline({ runs }: { runs: Evaluation[] }) {
                 </span>
               </p>
               <p className="text-[12.5px] text-ink-faint tabular-nums">
-                última {last}% · {l.runs} {l.runs === 1 ? "rodada" : "rodadas"}
+                {`última ${last}% · ${l.runs} ${l.runs === 1 ? "rodada" : "rodadas"}`}
               </p>
             </li>
           );

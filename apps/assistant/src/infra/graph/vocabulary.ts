@@ -107,6 +107,17 @@ export const CONCEPTS: Record<string, string[]> = {
 	encerramento: ["encerra*"],
 	assinatura: ["assin*"],
 	cota: ["cota"],
+	"menor de idade": [
+		"menor de idade",
+		"menos de 18",
+		"18 ano",
+		"represent*",
+		"responsavel legal",
+		"tutela",
+		"filh*",
+		"crianca",
+		"dependente",
+	],
 };
 
 const COMPILED = Object.entries(CONCEPTS).map(

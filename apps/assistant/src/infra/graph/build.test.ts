@@ -2,6 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { type Chunk, loadCorpus } from "@/infra/corpus/parse.js";
 import { buildGraph, type Edge, graphName } from "./build.js";
+import { conceptsIn, tokens } from "./vocabulary.js";
 
 const load = async (dir: string) => {
 	const { chunks } = await loadCorpus(path.resolve(dir));
@@ -144,6 +145,13 @@ describe("buildGraph (corpus oficial)", async () => {
 			titulo: true,
 		});
 		expect(trata(id("kyc-v1.md", "3.1"), "origem dos recursos")).toBeDefined();
+		expect(trata(id("kyc-v1.md", "3.10"), "menor de idade")).toMatchObject({
+			titulo: true,
+		});
+		// Do lado da pergunta: "filho" leva ao item do menor representado
+		expect(conceptsIn(tokens("Meu filho de 15 anos pode investir?"))).toContain(
+			"menor de idade",
+		);
 		// Item alterado entre versões trata de mudança de versão
 		expect(trata(id("regulamento-v2.md", "2.2"), "versao")).toBeDefined();
 		// Conceito raro pesa mais que o comum

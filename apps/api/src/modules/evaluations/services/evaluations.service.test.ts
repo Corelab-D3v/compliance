@@ -244,12 +244,14 @@ describe("EvaluationsService", () => {
 				withPass("d", "v5", "nemotron", 8),
 			];
 
-			it("só a mais recente de cada modo, por acerto desc (empate: a mais nova)", async () => {
+			it("só a mais recente de cada modo; prova maior primeiro, depois acerto desc", async () => {
 				const { service, repo } = setup({ storage: storage() });
 				repo.findAll.mockResolvedValue({ rows, total: 4 });
 				const out = await service.compareOptions();
-				expect(out.map((x) => x.id)).toEqual(["b", "a", "d"]);
-				expect(out[0]).toMatchObject({
+				// "d" não tem relatório: conta as 10 perguntas do resumo e vem antes das provas de 1 pergunta
+				expect(out.map((x) => x.id)).toEqual(["d", "b", "a"]);
+				expect(out[0].questionCount).toBe(10);
+				expect(out[1]).toMatchObject({
 					questionCount: 1,
 					pass: r(9, 10),
 				});

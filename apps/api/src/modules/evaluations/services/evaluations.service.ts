@@ -163,10 +163,13 @@ export class EvaluationsService implements IEvaluationsService {
 				);
 				const rate = (o: { pass: { ok: number; total: number } }) =>
 					o.pass.total ? o.pass.ok / o.pass.total : 0;
+				// Prova maior primeiro (25/25 de uma prova antiga não passa à frente de 53/55), depois o acerto;
 				// sort é estável e `latest` já vem da mais nova para a mais antiga
 				return latest
 					.map((row, i) => optionOf(row, reports[i]))
-					.sort((a, b) => rate(b) - rate(a));
+					.sort(
+						(a, b) => b.questionCount - a.questionCount || rate(b) - rate(a),
+					);
 			},
 		);
 	}

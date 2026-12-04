@@ -61,17 +61,31 @@ describe("POST /question", () => {
 	const REWRITTEN = "Qual a taxa fixa depois de 30 dias?";
 	// Como a API: só devolve trocas feitas pelo mesmo IP que pergunta agora
 	const OWNER_IP = "10.0.0.42";
+	// Mesma pessoa noutros IPs: os testes da citação não gastam o limite por IP do OWNER_IP
+	const REPLY_IPS = ["10.0.0.45", "10.0.0.46", "10.0.0.47", "10.0.0.48"];
+	// Troca citada que a API confirma (desta conversa e do mesmo IP); marcadores para seguir o texto
+	const QUOTED_ID = "7c2d3e4f-6a71-4b8c-9d0e-1f2a3b4c5d6e";
+	const quotedTurn = {
+		question: "Qual o prazo do resgate?",
+		answer: "MARCADOR_LINA o resgate leva 30 dias.",
+		action: "abster_e_encaminhar" as const,
+		teamReply: "MARCADOR_EQUIPE vale também para a previdência.",
+	};
 	const conversationContext = {
-		recent: vi.fn(async (_id: string, ip: string | undefined) =>
-			ip === OWNER_IP
-				? [
-						{
-							question: "Qual a taxa fixa?",
-							answer: "US$ 10.",
-							action: "responder" as const,
-						},
-					]
-				: [],
+		recent: vi.fn(
+			async (_id: string, ip: string | undefined, replyTo?: string) =>
+				ip === OWNER_IP || REPLY_IPS.includes(ip ?? "")
+					? {
+							turns: [
+								{
+									question: "Qual a taxa fixa?",
+									answer: "US$ 10.",
+									action: "responder" as const,
+								},
+							],
+							...(replyTo === QUOTED_ID && { quoted: quotedTurn }),
+						}
+					: { turns: [] },
 		),
 	};
 
@@ -262,7 +276,11 @@ describe("POST /question", () => {
 		expect(res.json()).not.toHaveProperty("standaloneQuestion");
 		// Quem pergunta vê como a pergunta foi entendida
 		expect(res.json().rewrittenQuestion).toBe(REWRITTEN);
-		expect(conversationContext.recent).toHaveBeenCalledWith(id, OWNER_IP);
+		expect(conversationContext.recent).toHaveBeenCalledWith(
+			id,
+			OWNER_IP,
+			undefined,
+		);
 		expect(recorder.record).toHaveBeenCalledWith(
 			expect.objectContaining({
 				question: "E depois de 30 dias?",
@@ -288,13 +306,122 @@ describe("POST /question", () => {
 			remoteAddress: "10.0.0.66",
 		});
 		expect(res.statusCode).toBe(200);
-		expect(conversationContext.recent).toHaveBeenCalledWith(id, "10.0.0.66");
+		expect(conversationContext.recent).toHaveBeenCalledWith(
+			id,
+			"10.0.0.66",
+			undefined,
+		);
 		const [recorded] = recorder.record.mock.calls[0] as unknown as [
 			Record<string, unknown>,
 		];
 		expect(recorded).not.toHaveProperty("rewrittenQuestion");
 		expect(recorded.conversationId).toBe(id);
 		expect(res.json().conversationId).toBe(id);
+	});
+
+	it("replyTo da mesma conversa: a reescrita usa a citada, a gravação leva o id e a citação nunca vira fonte", async () => {
+		recorder.record.mockClear();
+		conversationContext.recent.mockClear();
+		chat.calls.length = 0;
+		chat.systems.length = 0;
+		const id = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: {
+				question: "E isso vale para previdência?",
+				referenceDate: "2026-10-28",
+				conversationId: id,
+				replyTo: { interactionId: QUOTED_ID, kind: "equipe" },
+			},
+			remoteAddress: REPLY_IPS[0],
+		});
+		expect(res.statusCode).toBe(200);
+		expect(conversationContext.recent).toHaveBeenCalledWith(
+			id,
+			REPLY_IPS[0],
+			QUOTED_ID,
+		);
+		// Reescrita: o balão escolhido (a resposta da equipe) vai como mensagem citada
+		const rewrite = chat.calls[chat.systems.indexOf(REWRITE_PROMPT)];
+		expect(rewrite).toContain("<mensagem_citada>");
+		expect(rewrite).toContain("MARCADOR_EQUIPE");
+		expect(rewrite).toContain("equipe de compliance");
+		// Prompt de resposta: só a pergunta reescrita e os trechos recuperados, nada da citada
+		const answering = chat.calls.filter(
+			(_, i) => chat.systems[i] !== REWRITE_PROMPT,
+		);
+		expect(answering).toHaveLength(1);
+		expect(answering[0]).not.toContain("MARCADOR");
+		const body = res.json();
+		expect(body.sources.length).toBeGreaterThan(0);
+		for (const s of body.sources) {
+			expect(s.document).toMatch(/\.(md|pdf)$/);
+			expect(s.excerpt).not.toContain("MARCADOR");
+		}
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				conversationId: id,
+				replyToInteractionId: QUOTED_ID,
+				replyToKind: "equipe",
+			}),
+			undefined,
+		);
+	});
+
+	it("replyTo de outra conversa (a API não confirma) é ignorado em silêncio", async () => {
+		recorder.record.mockClear();
+		chat.calls.length = 0;
+		chat.systems.length = 0;
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: {
+				question: "E isso vale para previdência?",
+				referenceDate: "2026-10-28",
+				conversationId: "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d",
+				replyTo: {
+					interactionId: "0f0f0f0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+					kind: "lina",
+				},
+			},
+			remoteAddress: REPLY_IPS[1],
+		});
+		expect(res.statusCode).toBe(200);
+		const [recorded] = recorder.record.mock.calls[0] as unknown as [
+			Record<string, unknown>,
+		];
+		expect(recorded).not.toHaveProperty("replyToInteractionId");
+		expect(recorded).not.toHaveProperty("replyToKind");
+		expect(chat.calls.join()).not.toContain("<mensagem_citada>");
+	});
+
+	it("replyTo sem conversationId é ignorado (sem consultar a API); kind fora do vocabulário é 400", async () => {
+		recorder.record.mockClear();
+		conversationContext.recent.mockClear();
+		const replyTo = { interactionId: QUOTED_ID, kind: "lina" };
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: { question: "E isso?", referenceDate: "2026-10-28", replyTo },
+			remoteAddress: REPLY_IPS[2],
+		});
+		expect(res.statusCode).toBe(200);
+		expect(conversationContext.recent).not.toHaveBeenCalled();
+		const [recorded] = recorder.record.mock.calls[0] as unknown as [
+			Record<string, unknown>,
+		];
+		expect(recorded).not.toHaveProperty("replyToInteractionId");
+		const bad = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: {
+				question: "E isso?",
+				replyTo: { ...replyTo, kind: "outro" },
+			},
+			remoteAddress: REPLY_IPS[3],
+		});
+		expect(bad.statusCode).toBe(400);
 	});
 
 	it("conversationId que não é UUID é 400", async () => {

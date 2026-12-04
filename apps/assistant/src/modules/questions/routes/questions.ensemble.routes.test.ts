@@ -54,7 +54,7 @@ describe("POST /question com ensemble", () => {
 				new QuestionsController({
 					questionsService: service,
 					interactionsRecorder: recorder,
-					conversationContext: { recent: async () => [] },
+					conversationContext: { recent: async () => ({ turns: [] }) },
 				}),
 			),
 		});

@@ -10,10 +10,23 @@ import {
 	type AskBody,
 	AskResponseSchema,
 	type OnStep,
+	type Quote,
+	type Turn,
 } from "@/modules/questions/schemas/index.js";
 import { PROMPT_VERSION } from "@/modules/questions/services/prompt.js";
 
 const HEARTBEAT_MS = 10_000;
+
+/** Texto do balão citado; "equipe" sem resposta resolvida não tem o que citar. */
+const quoteOf = (kind: Quote["kind"], turn: Turn): Quote | undefined => {
+	const text =
+		kind === "lina"
+			? turn.answer
+			: kind === "pergunta"
+				? turn.question
+				: turn.teamReply;
+	return text ? { kind, text, question: turn.question } : undefined;
+};
 
 export class QuestionsController {
 	private service: IQuestionsService;
@@ -97,10 +110,13 @@ export class QuestionsController {
 		const { question } = request.body;
 		const conversationId = request.body.conversationId ?? randomUUID();
 		const ip = clientIp(request);
-		// Histórico só do que o próprio assistente gravou na API, e só do mesmo IP: nunca do navegador
-		const history = request.body.conversationId
-			? await this.context.recent(conversationId, ip)
-			: [];
+		const { replyTo } = request.body;
+		// Histórico só do que o próprio assistente gravou na API, e só do mesmo IP: nunca do navegador.
+		// A mensagem citada vem de lá também (o navegador só manda o id); de outra conversa → ignorada
+		const { turns: history, quoted: quotedTurn } = request.body.conversationId
+			? await this.context.recent(conversationId, ip, replyTo?.interactionId)
+			: { turns: [], quoted: undefined };
+		const quoted = replyTo && quotedTurn && quoteOf(replyTo.kind, quotedTurn);
 		const {
 			reason,
 			referenceDate,
@@ -114,6 +130,7 @@ export class QuestionsController {
 				question,
 				referenceDate: request.body.referenceDate,
 				history,
+				...(quoted && { quoted }),
 			},
 			onStep,
 		);
@@ -140,6 +157,7 @@ export class QuestionsController {
 				referenceDate,
 				conversationId,
 				turns: history.length,
+				...(quoted && { replyTo: quoted.kind }),
 				question: question.slice(0, 300),
 				rewritten: standaloneQuestion?.slice(0, 300),
 				action: answer.action,
@@ -168,6 +186,11 @@ export class QuestionsController {
 				clientIp: ip,
 				conversationId,
 				...(standaloneQuestion && { rewrittenQuestion: standaloneQuestion }),
+				...(quoted &&
+					replyTo && {
+						replyToInteractionId: replyTo.interactionId,
+						replyToKind: replyTo.kind,
+					}),
 			},
 			request.headers.authorization,
 		);

@@ -7,12 +7,22 @@ export const AnswerActionSchema = z.enum([
 	"manter_fontes",
 ]);
 
+/** Qual balão a pessoa citou: a resposta da Lina, a própria pergunta ou a resposta da equipe. */
+export const ReplyKindSchema = z.enum(["lina", "pergunta", "equipe"]);
+
 export const AskBodySchema = z.object({
 	question: z.string().trim().min(3).max(500),
 	/** Data a que a pergunta se refere (AAAA-MM-DD). Padrão: hoje em São Paulo. */
 	referenceDate: z.iso.date().optional(),
 	/** Conversa em andamento: o histórico vem da API, nunca do navegador. */
 	conversationId: z.uuid().optional(),
+	/**
+	 * Mensagem que a pessoa escolheu responder. Só vale se for da mesma conversa (conferido na API);
+	 * senão é ignorada em silêncio. Vira contexto da reescrita, nunca fonte.
+	 */
+	replyTo: z
+		.object({ interactionId: z.uuid(), kind: ReplyKindSchema })
+		.optional(),
 });
 
 export const SourceSchema = z.object({
@@ -71,6 +81,14 @@ export const TurnSchema = z.object({
 	/** Resposta da equipe ao encaminhamento desta troca: só contexto da reescrita, nunca fonte. */
 	teamReply: z.string().optional(),
 });
+
+/** A mensagem citada, já conferida: o texto do balão escolhido e a pergunta da troca dele. */
+export type Quote = {
+	kind: z.infer<typeof ReplyKindSchema>;
+	text: string;
+	/** Pergunta da troca citada (contexto de uma resposta da Lina ou da equipe). */
+	question: string;
+};
 
 /** O que o modelo devolve. Citações são os rótulos [S1], [S2]... dos trechos enviados a ele. */
 export const ModelReplySchema = z.object({

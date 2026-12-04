@@ -1214,4 +1214,17 @@ export const EN: Record<string, string> = {
     "When questions come in, you see here how many Lina answered, how many she forwarded to the team and how long she took.",
   Período: "Period",
   "Semana de {0}": "Week of {0}",
+  "Modo leitura": "Read-only mode",
+  "Você está vendo o console da equipe. Para responder encaminhamentos e mudar configurações, entre com uma conta da equipe.":
+    "You're viewing the team console. To answer forwarded questions and change settings, sign in with a team account.",
+  "Sua conta não é da equipe de compliance. Dá para ver tudo, mas as ações ficam travadas.":
+    "Your account isn't on the compliance team. You can see everything, but actions are locked.",
+  "Dispensar aviso": "Dismiss notice",
+  "Dispensar até fechar o navegador": "Dismiss until you close the browser",
+  "Só a equipe de compliance": "Compliance team only",
+  "Modo leitura: só a equipe de compliance responde.":
+    "Read-only mode: only the compliance team answers.",
+  "Só a equipe de compliance responde aqui. Entre com uma conta da equipe para escrever a resposta.":
+    "Only the compliance team answers here. Sign in with a team account to write the answer.",
+  "Anexar imagem ou PDF da equipe": "Attach a team image or PDF",
 };

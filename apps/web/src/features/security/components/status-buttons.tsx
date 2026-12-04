@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { LockedAction } from "@/components/ui/locked-action";
 import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import {
@@ -17,10 +18,13 @@ export function StatusButtons({
   id,
   status,
   back,
+  readOnly,
 }: {
   id: string;
   status: IncidentStatus;
   back: string;
+  /** Modo leitura: as mesmas ações, travadas. */
+  readOnly?: boolean;
 }) {
   const [state, action, pending] = useActionState<
     IncidentActionState,
@@ -28,6 +32,21 @@ export function StatusButtons({
   >((prev, form) => withSession(() => updateIncident(prev, form)), {
     status: "idle",
   });
+  if (readOnly)
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        {(status === "open"
+          ? ["Assumir análise", "Encerrar ocorrência"]
+          : status === "resolved"
+            ? ["Reabrir"]
+            : ["Encerrar ocorrência"]
+        ).map((label) => (
+          <LockedAction key={label} className="h-11 rounded-[6px] px-4">
+            <span className="placa text-[11.5px]">{label}</span>
+          </LockedAction>
+        ))}
+      </div>
+    );
   return (
     <form
       action={action}

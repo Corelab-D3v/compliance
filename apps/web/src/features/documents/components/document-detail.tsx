@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { NAV_BACK, NAV_TAB } from "@/components/motion/transition-types";
 import { Icon } from "@/components/ui/icon";
+import { LockedAction } from "@/components/ui/locked-action";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
 import { AdminOnly } from "@/features/auth/components/admin-only";
 import { nullIfNotFound } from "@/lib/api-client";
@@ -308,8 +309,14 @@ export async function DocumentDetail({
           <div className="border-border border-t pt-4 max-lg:hidden">
             <p className="text-[12px] text-ink-faint">Para a equipe</p>
             <AdminOnly
-              action="ativar ou desativar"
-              back={`/documentos/${doc.id}`}
+              fallback={
+                <LockedAction
+                  wrapperClassName="mt-2 w-full"
+                  className="h-10 w-full rounded-full text-[13.5px]"
+                >
+                  {doc.active ? "Desativar versão" : "Reativar versão"}
+                </LockedAction>
+              }
             >
               <DocumentStatus
                 key={String(doc.active)}

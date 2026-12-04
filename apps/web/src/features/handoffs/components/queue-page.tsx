@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
 import { LinaFace } from "@/components/ui/lina";
+import { LockedAction } from "@/components/ui/locked-action";
 import { VigenciaRuler } from "@/components/ui/vigencia-ruler";
-import { AdminOnly } from "@/features/auth/components/admin-only";
 import {
   getDocument,
   listDocuments,
@@ -337,14 +337,6 @@ function Detail({
           faqNextItem={faq.next}
           faqVersion={faq.version}
           canEdit={canEdit}
-          login={
-            <AdminOnly
-              action="responder e resolver"
-              back={`/equipe/fila?id=${handoff.id}`}
-            >
-              {null}
-            </AdminOnly>
-          }
         />
       </div>
 
@@ -398,12 +390,16 @@ function Detail({
         >
           <FileList files={attachments.filter((a) => !a.conversationId)} />
           <div className="mt-3">
-            <AdminOnly
-              action="anexar arquivos"
-              back={`/equipe/fila?id=${handoff.id}`}
-            >
+            {canEdit ? (
               <AttachmentUpload id={handoff.id} />
-            </AdminOnly>
+            ) : (
+              <LockedAction
+                wrapperClassName="w-full"
+                className="w-full justify-start rounded-[12px] px-3 py-2.5 text-left text-[13px]"
+              >
+                Anexar imagem ou PDF da equipe
+              </LockedAction>
+            )}
           </div>
         </Panel>
       </aside>

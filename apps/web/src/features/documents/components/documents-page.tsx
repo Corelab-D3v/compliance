@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { LockedAction } from "@/components/ui/locked-action";
 import { AdminOnly } from "@/features/auth/components/admin-only";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { byTitle, vigenciaOf } from "@/lib/vigencia";
@@ -55,7 +56,13 @@ export async function DocumentsPage({
             pergunta.
           </p>
         </div>
-        <AdminOnly action="enviar uma versão nova" back="/documentos">
+        <AdminOnly
+          fallback={
+            <LockedAction className="h-10 rounded-[8px] px-4 font-medium text-[13.5px]">
+              Enviar nova versão
+            </LockedAction>
+          }
+        >
           <UploadButton />
         </AdminOnly>
       </div>

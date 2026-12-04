@@ -188,7 +188,16 @@ function Detail({ incident, back }: { incident: Incident; back: string }) {
       </div>
 
       <footer className="border-border border-t bg-surface-2/50 px-5 py-4 sm:px-6">
-        <AdminOnly action="mudar o status" back={back}>
+        <AdminOnly
+          fallback={
+            <StatusButtons
+              id={incident.id}
+              status={incident.status}
+              back={back}
+              readOnly
+            />
+          }
+        >
           <StatusButtons
             key={`${incident.id}${incident.status}`}
             id={incident.id}

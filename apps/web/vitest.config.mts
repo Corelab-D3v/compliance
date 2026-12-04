@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     // lib/env.ts valida no import; os testes trocam o fetch, nada sai para a rede
     env: {
       API_URL: "http://api.test",

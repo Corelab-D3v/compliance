@@ -43,6 +43,30 @@ const hitSchema = z.object({
   titulo: z.string(),
 });
 
+// O grafo pode pontuar item sem trecho no banco vetorial: aí só o id é garantido
+const refHitSchema = hitSchema.partial().required({ id: true, score: true });
+
+export const graphReasonSchema = z.object({
+  tipo: z.enum([
+    "TRATA_DE",
+    "DOCUMENTO",
+    "ITEM",
+    "DATA",
+    "PREVALECE_SOBRE",
+    "CITA",
+    "ALTERA",
+  ]),
+  de: z.string(),
+  rotulo: z.string(),
+  pontos: z.number(),
+});
+
+const graphDetail = {
+  degree: z.number(),
+  damping: z.number(),
+  reasons: z.array(graphReasonSchema),
+};
+
 export const traceSchema = z.object({
   question: z.string(),
   referenceDate: z.string(),
@@ -54,11 +78,45 @@ export const traceSchema = z.object({
     ),
     dates: z.array(z.string()),
   }),
-  graph: z.array(hitSchema),
+  graph: z.array(refHitSchema.extend(graphDetail)),
   vector: z.array(hitSchema),
   fused: z.array(
-    hitSchema.extend({ via: z.enum(["vetor", "grafo"]), rank: z.number() }),
+    hitSchema.extend({
+      via: z.enum(["vetor", "grafo"]),
+      rank: z.number(),
+      origin: z.enum(["vetor", "grafo", "ambos"]),
+      vector: z
+        .object({ rank: z.number(), score: z.number(), rrf: z.number() })
+        .nullable(),
+      graph: z
+        .object({ rank: z.number(), points: z.number(), rrf: z.number() })
+        .extend(graphDetail)
+        .nullable(),
+      rrfScore: z.number(),
+      insertedByGraph: z.boolean(),
+    }),
   ),
+  graphDropped: z.array(
+    refHitSchema.extend({
+      ...graphDetail,
+      reason: z.enum([
+        "vigencia",
+        "minimo",
+        "top_k",
+        "sem_trecho",
+        "limite_de_insercoes",
+        "fusao",
+      ]),
+    }),
+  ),
+  fusion: z.object({
+    rrfK: z.number(),
+    vectorWeight: z.number(),
+    graphWeight: z.number(),
+    hubDamping: z.number(),
+    maxInserts: z.number().nullable(),
+    graphRag: z.boolean(),
+  }),
   mode: z.object({ graphRag: z.enum(["on", "off"]) }),
 });
 
@@ -73,6 +131,9 @@ export type Graph = z.infer<typeof graphSchema>;
 export type ItemDetail = z.infer<typeof itemDetailSchema>;
 export type Trace = z.infer<typeof traceSchema>;
 export type Hit = z.infer<typeof hitSchema>;
+export type GraphReason = z.infer<typeof graphReasonSchema>;
+export type FusedHit = Trace["fused"][number];
+export type DroppedHit = Trace["graphDropped"][number];
 
 export type PlacedNode = {
   id: string;

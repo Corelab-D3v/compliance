@@ -2,7 +2,7 @@ import { AIError, type ChatModel, send } from "./nvidia.js";
 
 /**
  * Adaptador do Gemini (API REST `generateContent`, fetch puro) atrás da mesma porta `ChatModel`.
- * Mesmo timeout e nova tentativa em 429 do adaptador da NVIDIA. A chave vai no header
+ * Mesmo timeout e nova tentativa em 429/503 do adaptador da NVIDIA. A chave vai no header
  * `x-goog-api-key`, nunca na URL; o corpo de um erro nunca é lido nem logado.
  */
 export function geminiChat(o: {

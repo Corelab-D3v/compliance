@@ -53,7 +53,7 @@ function retryWait(res: Response, fallbackMs: number) {
 		: fallbackMs;
 }
 
-/** Uma chamada com timeout e nova tentativa em 429/529. `label` vai na mensagem de erro, nunca o corpo. */
+/** Uma chamada com timeout e nova tentativa em 429/503/529. `label` vai na mensagem de erro, nunca o corpo. */
 export async function send(
 	o: Omit<NvidiaOptions, "baseUrl">,
 	url: string,
@@ -78,8 +78,8 @@ export async function send(
 		} catch (error) {
 			throw new AIError(`${vendor} ${label} request failed`, { cause: error });
 		}
-		// 529 é o "overloaded" da Anthropic: mesmo tratamento do 429
-		busy = res.status === 429 || res.status === 529;
+		// 529 (Anthropic) e 503 (Google) são "sobrecarregado": mesmo tratamento do 429
+		busy = res.status === 429 || res.status === 529 || res.status === 503;
 		if (!busy || attempt >= delays.length) break;
 		await sleep(retryWait(res, delays[attempt]));
 	}

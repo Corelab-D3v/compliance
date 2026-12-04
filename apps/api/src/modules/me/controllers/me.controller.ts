@@ -4,6 +4,7 @@ import type { IConversationsService } from "@/modules/conversations/interfaces/c
 import type {
 	ConversationParams,
 	ListConversationsQuery,
+	TeamRepliesQuery,
 } from "@/modules/conversations/schemas/index.js";
 import type { IMeService } from "@/modules/me/interfaces/me.service.interface.js";
 import { withMaskedClientIp as toPublic } from "@/shared/mask-ip.js";
@@ -43,6 +44,23 @@ export class MeController {
 			uidOf(request),
 		);
 		return reply.send({ ...c, turns: c.turns.map(toPublic) });
+	};
+
+	teamReplies = async (
+		request: FastifyRequest<{
+			Params: ConversationParams;
+			Querystring: TeamRepliesQuery;
+		}>,
+		reply: FastifyReply,
+	) => {
+		const { since } = request.query;
+		return reply.send(
+			await this.conversations.teamReplies(
+				request.params.id,
+				since ? new Date(since) : undefined,
+				uidOf(request),
+			),
+		);
 	};
 
 	exportData = async (request: FastifyRequest, reply: FastifyReply) =>

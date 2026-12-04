@@ -26,6 +26,25 @@ describe("ConversationsService", () => {
 		expect(turns[0].answer).toHaveLength(500);
 	});
 
+	it("context leva a resposta da equipe marcada (cortada em 500) só onde há uma", async () => {
+		const recentContext = vi.fn().mockResolvedValue([
+			{
+				question: "Posso resgatar antes?",
+				answer: "Vou encaminhar.",
+				action: "abster_e_encaminhar",
+				teamReply: "e".repeat(800),
+			},
+			{ question: "q2", answer: "a2", action: "responder", teamReply: null },
+		]);
+		const { turns } = await build({ recentContext }).context(id, "200.1.2.3");
+		expect(turns[0].teamReply).toHaveLength(500);
+		expect(turns[1]).toEqual({
+			question: "q2",
+			answer: "a2",
+			action: "responder",
+		});
+	});
+
 	it("context sem IP de quem pergunta é vazio, sem consultar o banco", async () => {
 		const recentContext = vi.fn();
 		expect(await build({ recentContext }).context(id, undefined)).toEqual({
@@ -36,13 +55,17 @@ describe("ConversationsService", () => {
 
 	it("getById sem trocas é NotFound; com trocas traz início e fim", async () => {
 		await expect(
-			build({ getTurns: vi.fn().mockResolvedValue([]) }).getById(id),
+			build({
+				getTurns: vi.fn().mockResolvedValue([]),
+				handoffsOf: vi.fn().mockResolvedValue([]),
+			}).getById(id),
 		).rejects.toBeInstanceOf(NotFoundError);
 
-		const a = { createdAt: new Date("2026-11-28T12:00:00Z") };
-		const b = { createdAt: new Date("2026-11-28T12:05:00Z") };
+		const a = { id: "a", createdAt: new Date("2026-11-28T12:00:00Z") };
+		const b = { id: "b", createdAt: new Date("2026-11-28T12:05:00Z") };
 		const conv = await build({
 			getTurns: vi.fn().mockResolvedValue([a, b]),
+			handoffsOf: vi.fn().mockResolvedValue([]),
 		}).getById(id);
 		expect(conv).toMatchObject({
 			id,
@@ -50,6 +73,86 @@ describe("ConversationsService", () => {
 			lastAt: b.createdAt,
 		});
 		expect(conv.turns).toEqual([a, b]);
+	});
+
+	const t1 = new Date("2026-11-28T12:00:00Z");
+	const t2 = new Date("2026-11-28T13:00:00Z");
+	const resolved = {
+		interactionId: "a",
+		status: "resolved",
+		resolution: "Sim, com carência de 60 dias.",
+		resolvedAt: t2,
+		updatedAt: t2,
+	};
+	const open = {
+		interactionId: "c",
+		status: "pending",
+		resolution: null,
+		resolvedAt: null,
+		updatedAt: t1,
+	};
+
+	it("getById põe a resposta da equipe na ordem das trocas; aberta aguarda sem texto", async () => {
+		const turns = ["a", "b", "c"].map((tid) => ({ id: tid, createdAt: t1 }));
+		const handoffsOf = vi.fn().mockResolvedValue([
+			resolved,
+			// Troca fora das 100 mostradas: não aparece
+			{ ...open, interactionId: "antiga" },
+			open,
+		]);
+		const conv = await build({
+			getTurns: vi.fn().mockResolvedValue(turns),
+			handoffsOf,
+		}).getById(id, "user-1");
+		expect(handoffsOf).toHaveBeenCalledWith(id, "user-1");
+		expect(conv.teamReplies).toEqual([
+			{
+				type: "equipe",
+				interactionId: "a",
+				status: "respondida",
+				text: "Sim, com carência de 60 dias.",
+				resolvedAt: t2,
+				updatedAt: t2,
+			},
+			{
+				type: "equipe",
+				interactionId: "c",
+				status: "aguardando_equipe",
+				text: null,
+				resolvedAt: null,
+				updatedAt: t1,
+			},
+		]);
+	});
+
+	it("encaminhamento reaberto volta a aguardar e esconde a resolução antiga", async () => {
+		const handoffsOf = vi
+			.fn()
+			.mockResolvedValue([{ ...resolved, status: "in_progress" }]);
+		const { data } = await build({ handoffsOf }).teamReplies(id);
+		expect(data[0]).toMatchObject({
+			status: "aguardando_equipe",
+			text: null,
+			resolvedAt: null,
+		});
+	});
+
+	it("teamReplies com since traz só o que mudou e conta os abertos", async () => {
+		const handoffsOf = vi.fn().mockResolvedValue([resolved, open]);
+		const before = Date.now();
+		const res = await build({ handoffsOf }).teamReplies(
+			id,
+			new Date("2026-11-28T12:30:00Z"),
+		);
+		expect(handoffsOf).toHaveBeenCalledWith(id, undefined);
+		expect(res.waiting).toBe(1);
+		expect(res.data.map((r) => r.interactionId)).toEqual(["a"]);
+		expect(res.checkedAt.getTime()).toBeGreaterThanOrEqual(before);
+		// since inclusivo; sem since, todos
+		expect((await build({ handoffsOf }).teamReplies(id, t2)).data).toHaveLength(
+			1,
+		);
+		expect((await build({ handoffsOf }).teamReplies(id)).data).toHaveLength(2);
 	});
 
 	it("list monta o meta da paginação", async () => {

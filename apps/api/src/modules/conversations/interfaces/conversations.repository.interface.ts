@@ -1,5 +1,13 @@
-import type { Interaction } from "@/infra/db/schema/index.js";
+import type { Handoff, Interaction } from "@/infra/db/schema/index.js";
 import type { ContextTurn } from "@/modules/conversations/schemas/index.js";
+
+export type ContextTurnRow = Omit<ContextTurn, "teamReply"> & {
+	teamReply: string | null;
+};
+export type HandoffRow = Pick<
+	Handoff,
+	"interactionId" | "status" | "resolution" | "resolvedAt" | "updatedAt"
+>;
 
 export type ConversationRow = {
 	id: string;
@@ -28,5 +36,7 @@ export interface IConversationsRepository {
 		id: string,
 		clientIp: string,
 		opts: { limit: number; minutes: number },
-	): Promise<ContextTurn[]>;
+	): Promise<ContextTurnRow[]>;
+	/** Encaminhamentos das 100 trocas mais recentes (só as de `userId`, se vier), em ordem cronológica. */
+	handoffsOf(id: string, userId?: string): Promise<HandoffRow[]>;
 }

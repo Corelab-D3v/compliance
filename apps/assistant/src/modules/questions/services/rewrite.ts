@@ -35,6 +35,7 @@ export const renderRewriteMessage = (question: string, history: Turn[]) =>
 			pergunta: t.question,
 			resposta: t.answer,
 			acao: t.action,
+			...(t.teamReply && { resposta_equipe: t.teamReply }),
 		})),
 	)}\n${block("pergunta", question)}`;
 

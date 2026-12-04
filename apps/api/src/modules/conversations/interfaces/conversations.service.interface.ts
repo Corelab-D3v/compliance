@@ -3,6 +3,7 @@ import type { ConversationRow } from "@/modules/conversations/interfaces/convers
 import type {
 	ContextTurn,
 	ListConversationsQuery,
+	TeamReply,
 } from "@/modules/conversations/schemas/index.js";
 
 export interface IConversationsService {
@@ -22,7 +23,14 @@ export interface IConversationsService {
 		startedAt: Date;
 		lastAt: Date;
 		turns: Interaction[];
+		teamReplies: TeamReply[];
 	}>;
+	/** Encaminhamentos da conversa alterados desde `since` (todos sem ele) e quantos seguem abertos. */
+	teamReplies(
+		id: string,
+		since?: Date,
+		userId?: string,
+	): Promise<{ checkedAt: Date; waiting: number; data: TeamReply[] }>;
 	/** Nunca lança NotFound: sem IP ou sem trocas recentes desse IP → `{ turns: [] }`. */
 	context(
 		id: string,

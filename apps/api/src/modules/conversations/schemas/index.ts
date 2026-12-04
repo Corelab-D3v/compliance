@@ -34,17 +34,48 @@ export const PaginatedConversationsSchema = PaginatedResponse(
 	ConversationSummarySchema,
 );
 
+/**
+ * Resposta da equipe a um encaminhamento da conversa. Vai logo depois da troca `interactionId`.
+ * Aberto → `aguardando_equipe`, sem texto. Nunca traz quem resolveu.
+ */
+export const TeamReplySchema = z.object({
+	type: z.literal("equipe"),
+	interactionId: UuidSchema,
+	status: z.enum(["aguardando_equipe", "respondida"]),
+	text: z.string().nullable(),
+	resolvedAt: DateTimeSchema.nullable(),
+	/** Última mudança do encaminhamento; base do `since` em /team-reply. */
+	updatedAt: DateTimeSchema,
+});
+
 export const ConversationSchema = z.object({
 	id: UuidSchema,
 	startedAt: DateTimeSchema,
 	lastAt: DateTimeSchema,
 	turns: z.array(InteractionSchema),
+	/** Encaminhamentos das trocas acima, na ordem delas. */
+	teamReplies: z.array(TeamReplySchema),
+});
+
+export const TeamRepliesQuerySchema = z.object({
+	/** Só o que mudou desde então (use o `checkedAt` da consulta anterior). */
+	since: z.iso.datetime({ offset: true }).optional(),
+});
+
+export const TeamRepliesSchema = z.object({
+	/** Hora desta consulta: mande como `since` na próxima. */
+	checkedAt: DateTimeSchema,
+	/** Encaminhamentos ainda abertos na conversa: 0 → pode parar de consultar. */
+	waiting: z.number().int(),
+	data: z.array(TeamReplySchema),
 });
 
 export const ContextTurnSchema = z.object({
 	question: z.string(),
 	answer: z.string(),
 	action: AnswerActionSchema,
+	/** Resposta da equipe a esta troca (encaminhamento resolvido). Contexto, nunca fonte. */
+	teamReply: z.string().optional(),
 });
 
 export const ConversationContextSchema = z.object({
@@ -60,3 +91,5 @@ export type ListConversationsQuery = z.infer<
 >;
 export type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
 export type ContextTurn = z.infer<typeof ContextTurnSchema>;
+export type TeamReply = z.infer<typeof TeamReplySchema>;
+export type TeamRepliesQuery = z.infer<typeof TeamRepliesQuerySchema>;

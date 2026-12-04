@@ -24,9 +24,9 @@ describe("ConversationsRepository.recentContext", () => {
 	it("filtra pelo IP de quem pergunta, sem manter_fontes, limite 3 e janela de 30 min, do mais antigo ao mais novo", async () => {
 		// O banco devolve do mais novo ao mais antigo (ORDER BY created_at DESC)
 		const { db, queries } = fakeDb(() => [
-			["terceira", "r3", "responder"],
-			["segunda", "r2", "responder"],
-			["primeira", "r1", "manter_fontes"],
+			["terceira", "r3", "responder", null],
+			["segunda", "r2", "abster_e_encaminhar", "Resposta da equipe"],
+			["primeira", "r1", "manter_fontes", null],
 		]);
 		const turns = await new ConversationsRepository({ db }).recentContext(
 			id,
@@ -40,18 +40,45 @@ describe("ConversationsRepository.recentContext", () => {
 		// Igualdade exclui client_ip nulo
 		expect(q.text).toMatch(/"client_ip" = \$2/);
 		expect(q.text).toMatch(/"action" <> \$3/);
+		// Resposta da equipe só de encaminhamento resolvido, pela troca (left join)
 		expect(q.text).toMatch(
-			/"created_at" > now\(\) - make_interval\(mins => \$4\)/,
+			/case when "handoffs"\."status" = 'resolved' then "handoffs"\."resolution" end/,
 		);
 		expect(q.text).toMatch(
-			/order by "interactions"\."created_at" desc limit \$5/,
+			/left join "handoffs" on "handoffs"\."interaction_id" = "interactions"\."id"/,
 		);
-		expect(q.values).toEqual([id, "200.1.2.3", "manter_fontes", 30, 3]);
+		// Janela: troca recente ou resposta da equipe recente
+		expect(q.text).toMatch(
+			/\("interactions"\."created_at" > now\(\) - make_interval\(mins => \$4\) or "handoffs"\."resolved_at" > now\(\) - make_interval\(mins => \$5\)\)/,
+		);
+		expect(q.text).toMatch(
+			/order by "interactions"\."created_at" desc limit \$6/,
+		);
+		expect(q.values).toEqual([id, "200.1.2.3", "manter_fontes", 30, 30, 3]);
+		expect(turns[1].teamReply).toBe("Resposta da equipe");
 		expect(turns.map((t) => t.question)).toEqual([
 			"primeira",
 			"segunda",
 			"terceira",
 		]);
+	});
+});
+
+describe("ConversationsRepository.handoffsOf", () => {
+	it("só encaminhamentos de trocas desta conversa (e da pessoa, com uid), sem quem resolveu", async () => {
+		const { db, queries } = fakeDb(() => []);
+		const repo = new ConversationsRepository({ db });
+		await repo.handoffsOf(id);
+		await repo.handoffsOf(id, "user-1");
+		const [anon, mine] = queries;
+		expect(anon.text).toMatch(
+			/inner join "interactions" on "handoffs"\."interaction_id" = "interactions"\."id"/,
+		);
+		expect(anon.text).toMatch(/where "interactions"\."conversation_id" = \$1 /);
+		expect(anon.text).not.toContain("resolved_by");
+		expect(anon.values).toEqual([id, 100]);
+		expect(mine.text).toMatch(/"interactions"\."user_id" = \$2/);
+		expect(mine.values).toEqual([id, "user-1", 100]);
 	});
 });
 

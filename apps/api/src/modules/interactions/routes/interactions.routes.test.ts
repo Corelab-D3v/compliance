@@ -103,10 +103,12 @@ describe("interactions routes", () => {
 				list: vi.fn(),
 				getById: vi.fn(),
 				context: vi.fn(),
+				teamReplies: vi.fn(),
 			}),
 			meController: asValue({
 				listConversations: vi.fn(),
 				conversation: vi.fn(),
+				teamReplies: vi.fn(),
 				exportData: vi.fn(),
 				remove: vi.fn(),
 			}),

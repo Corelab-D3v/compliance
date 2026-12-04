@@ -68,6 +68,8 @@ export const TurnSchema = z.object({
 	question: z.string(),
 	answer: z.string(),
 	action: AnswerActionSchema,
+	/** Resposta da equipe ao encaminhamento desta troca: só contexto da reescrita, nunca fonte. */
+	teamReply: z.string().optional(),
 });
 
 /** O que o modelo devolve. Citações são os rótulos [S1], [S2]... dos trechos enviados a ele. */

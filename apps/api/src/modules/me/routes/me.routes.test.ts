@@ -49,7 +49,12 @@ const turn = {
 
 describe("me routes", () => {
 	let fastify: FastifyInstance;
-	const conversations = { list: vi.fn(), getById: vi.fn(), context: vi.fn() };
+	const conversations = {
+		list: vi.fn(),
+		getById: vi.fn(),
+		context: vi.fn(),
+		teamReplies: vi.fn(),
+	};
 	const me = { exportData: vi.fn(), deleteAll: vi.fn() };
 
 	const build = async (
@@ -124,6 +129,7 @@ describe("me routes", () => {
 			startedAt: at,
 			lastAt: at,
 			turns: [turn],
+			teamReplies: [],
 		});
 		const res = await fastify.inject({
 			url: `/me/conversation/${id}`,
@@ -141,6 +147,29 @@ describe("me routes", () => {
 			headers: bearer("user2-token"),
 		});
 		expect(other.statusCode).toBe(404);
+	});
+
+	it("respostas da equipe só das minhas trocas, com since", async () => {
+		conversations.teamReplies.mockResolvedValue({
+			checkedAt: at,
+			waiting: 0,
+			data: [],
+		});
+		const since = "2026-11-28T12:00:00.000Z";
+		const res = await fastify.inject({
+			url: `/me/conversation/${id}/team-reply?since=${since}`,
+			headers: USER,
+		});
+		expect(res.statusCode).toBe(200);
+		expect(conversations.teamReplies).toHaveBeenCalledWith(
+			id,
+			new Date(since),
+			"user-1",
+		);
+		expect(
+			(await fastify.inject({ url: `/me/conversation/${id}/team-reply` }))
+				.statusCode,
+		).toBe(401);
 	});
 
 	it("export e exclusão usam o uid do token", async () => {

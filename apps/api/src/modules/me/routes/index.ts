@@ -7,6 +7,8 @@ import {
 	ConversationSchema,
 	ListConversationsQuerySchema,
 	PaginatedConversationsSchema,
+	TeamRepliesQuerySchema,
+	TeamRepliesSchema,
 } from "@/modules/conversations/schemas/index.js";
 import type { MeController } from "@/modules/me/controllers/me.controller.js";
 import { MeDeletedSchema, MeExportSchema } from "@/modules/me/schemas/index.js";
@@ -55,6 +57,21 @@ export async function meRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.conversation,
+	);
+
+	fastify.get(
+		"/conversation/:id/team-reply",
+		{
+			schema: {
+				tags: ["Me"],
+				summary: "Respostas da equipe às minhas trocas numa conversa",
+				description: `Mesmo formato de GET /conversation/:id/team-reply, só dos encaminhamentos das minhas trocas. ${AUTH}`,
+				params: ConversationParamsSchema,
+				querystring: TeamRepliesQuerySchema,
+				response: { 200: TeamRepliesSchema, ...errors },
+			},
+		},
+		controller.teamReplies,
 	);
 
 	fastify.get(

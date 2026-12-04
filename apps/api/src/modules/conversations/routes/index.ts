@@ -10,6 +10,8 @@ import {
 	ConversationSchema,
 	ListConversationsQuerySchema,
 	PaginatedConversationsSchema,
+	TeamRepliesQuerySchema,
+	TeamRepliesSchema,
 } from "@/modules/conversations/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
@@ -61,6 +63,24 @@ export async function conversationsRoutes(app: FastifyInstance) {
 	);
 
 	fastify.get(
+		"/:id/team-reply",
+		{
+			preValidation: requireInternalKey,
+			schema: {
+				tags: ["Conversations"],
+				summary:
+					"Respostas da equipe na conversa (consulta leve do chat aberto)",
+				description:
+					"Mesmos itens de `teamReplies` em GET /conversation/:id, só os alterados desde `since` (inclusivo; sem ele, todos). `waiting` = encaminhamentos ainda abertos (0 → pare de consultar); `checkedAt` vai como `since` na próxima. Conversa sem trocas → lista vazia (não 404). Exige o header x-internal-key.",
+				params: ConversationParamsSchema,
+				querystring: TeamRepliesQuerySchema,
+				response: { 200: TeamRepliesSchema, 401: ErrorResponseSchema },
+			},
+		},
+		controller.teamReplies,
+	);
+
+	fastify.get(
 		"/:id/context",
 		{
 			// Só o assistente lê (x-internal-key). Todo tráfego vem do IP dele, então sem rate limit por IP.
@@ -70,7 +90,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
 				tags: ["Conversations"],
 				summary: "Contexto recente da conversa (uso interno)",
 				description:
-					"Últimas 3 trocas dos últimos 30 minutos feitas pelo IP `clientIp` (sem as `manter_fontes`), da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem `clientIp` ou sem trocas → { turns: [] }. Exige o header x-internal-key.",
+					"Últimas 3 trocas dos últimos 30 minutos (ou com resposta da equipe nesse intervalo) feitas pelo IP `clientIp`, com `teamReply` quando o encaminhamento da troca foi resolvido (contexto, nunca fonte) (sem as `manter_fontes`), da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem `clientIp` ou sem trocas → { turns: [] }. Exige o header x-internal-key.",
 				params: ConversationParamsSchema,
 				querystring: ConversationContextQuerySchema,
 				response: { 200: ConversationContextSchema, 401: ErrorResponseSchema },

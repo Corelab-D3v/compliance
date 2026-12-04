@@ -263,6 +263,28 @@ describe("QuestionsService.ask com histórico", () => {
 		expect(chat.calls[1]).not.toContain("Zebralunar");
 		expect(chat.calls[1]).not.toContain(history[0].question);
 	});
+
+	it("resposta da equipe só entra na reescrita, nunca no prompt de resposta nem nas fontes", async () => {
+		const chat = chatWith({ pergunta: FULL });
+		const res = await service(chat).ask({
+			question: "E se for previdência?",
+			referenceDate: "2026-10-28",
+			history: [
+				{
+					question: "Posso resgatar antes de 30 dias?",
+					answer: "Vou encaminhar para a equipe.",
+					action: "abster_e_encaminhar",
+					teamReply: "Equipe: Quokkalaranja, só com carência.",
+				},
+			],
+		});
+		expect(chat.calls[0]).toContain(
+			'"resposta_equipe": "Equipe: Quokkalaranja, só com carência."',
+		);
+		expect(chat.calls[1]).not.toContain("Quokkalaranja");
+		// Fontes só dos trechos recuperados do corpus
+		expect(JSON.stringify(res.sources)).not.toContain("Quokkalaranja");
+	});
 });
 
 describe("QuestionsService.ask com onStep (stream)", () => {

@@ -4,6 +4,7 @@ import type {
 	ConversationContextQuery,
 	ConversationParams,
 	ListConversationsQuery,
+	TeamRepliesQuery,
 } from "@/modules/conversations/schemas/index.js";
 import { withMaskedClientIp as toPublic } from "@/shared/mask-ip.js";
 
@@ -34,6 +35,22 @@ export class ConversationsController {
 			...conversation,
 			turns: conversation.turns.map(toPublic),
 		});
+	};
+
+	teamReplies = async (
+		request: FastifyRequest<{
+			Params: ConversationParams;
+			Querystring: TeamRepliesQuery;
+		}>,
+		reply: FastifyReply,
+	) => {
+		const { since } = request.query;
+		return reply.send(
+			await this.service.teamReplies(
+				request.params.id,
+				since ? new Date(since) : undefined,
+			),
+		);
 	};
 
 	context = async (

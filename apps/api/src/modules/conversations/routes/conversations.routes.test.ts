@@ -42,9 +42,24 @@ const turn = {
 	createdAt: at,
 };
 
+const reply = {
+	type: "equipe",
+	interactionId: turn.id,
+	status: "respondida",
+	text: "Sim, com a carência de 60 dias.",
+	resolvedAt: new Date("2026-11-28T13:00:00Z"),
+	updatedAt: new Date("2026-11-28T13:00:00Z"),
+	resolvedBy: "admin-uid",
+};
+
 describe("conversations routes", () => {
 	let fastify: FastifyInstance;
-	const service = { list: vi.fn(), getById: vi.fn(), context: vi.fn() };
+	const service = {
+		list: vi.fn(),
+		getById: vi.fn(),
+		context: vi.fn(),
+		teamReplies: vi.fn(),
+	};
 
 	beforeAll(async () => {
 		container.register({
@@ -146,6 +161,7 @@ describe("conversations routes", () => {
 			startedAt: at,
 			lastAt: at,
 			turns: [turn],
+			teamReplies: [reply],
 		});
 		const res = await fastify.inject({
 			url: `/conversation/${id}`,
@@ -154,6 +170,48 @@ describe("conversations routes", () => {
 		expect(res.statusCode).toBe(200);
 		expect(res.json().turns[0].clientIp).toBe("200.1.2.x");
 		expect(res.body).not.toContain("200.1.2.3");
+		expect(res.json().teamReplies).toEqual([
+			{
+				type: "equipe",
+				interactionId: turn.id,
+				status: "respondida",
+				text: "Sim, com a carência de 60 dias.",
+				resolvedAt: "2026-11-28T13:00:00.000Z",
+				updatedAt: "2026-11-28T13:00:00.000Z",
+			},
+		]);
+		// Campos internos que vazassem do service ficam fora da resposta
+		expect(res.body).not.toContain("admin-uid");
+	});
+
+	it("team-reply exige a chave, valida o since e repassa como Date", async () => {
+		const url = `/conversation/${id}/team-reply`;
+		expect((await fastify.inject({ url })).statusCode).toBe(401);
+		expect(
+			(await fastify.inject({ url: `${url}?since=ontem`, headers: AUTH }))
+				.statusCode,
+		).toBe(400);
+		expect(service.teamReplies).not.toHaveBeenCalled();
+
+		service.teamReplies.mockResolvedValue({
+			checkedAt: at,
+			waiting: 1,
+			data: [
+				{ ...reply, status: "aguardando_equipe", text: null, resolvedAt: null },
+			],
+		});
+		const since = "2026-11-28T12:00:00.000Z";
+		const res = await fastify.inject({
+			url: `${url}?since=${since}`,
+			headers: AUTH,
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.teamReplies).toHaveBeenCalledWith(id, new Date(since));
+		expect(res.json()).toMatchObject({
+			checkedAt: "2026-11-28T12:00:00.000Z",
+			waiting: 1,
+			data: [{ type: "equipe", status: "aguardando_equipe", text: null }],
+		});
 	});
 
 	it("lista mascara o IP", async () => {
@@ -190,6 +248,7 @@ describe("conversations routes", () => {
 				"/conversation",
 				"/conversation/{id}",
 				"/conversation/{id}/context",
+				"/conversation/{id}/team-reply",
 			]),
 		);
 	});

@@ -7,10 +7,11 @@ import {
 	gt,
 	isNotNull,
 	ne,
+	or,
 	sql,
 } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
-import { interactions } from "@/infra/db/schema/index.js";
+import { handoffs, interactions } from "@/infra/db/schema/index.js";
 import type {
 	ConversationRow,
 	IConversationsRepository,
@@ -84,6 +85,29 @@ export class ConversationsRepository implements IConversationsRepository {
 		return rows.reverse();
 	}
 
+	async handoffsOf(id: string, userId?: string) {
+		// Sem resolvedBy: quem resolveu nunca sai para o visitante
+		const rows = await this.db
+			.select({
+				interactionId: handoffs.interactionId,
+				status: handoffs.status,
+				resolution: handoffs.resolution,
+				resolvedAt: handoffs.resolvedAt,
+				updatedAt: handoffs.updatedAt,
+			})
+			.from(handoffs)
+			.innerJoin(interactions, eq(handoffs.interactionId, interactions.id))
+			.where(
+				and(
+					eq(conversationId, id),
+					userId ? eq(interactions.userId, userId) : undefined,
+				),
+			)
+			.orderBy(desc(createdAt))
+			.limit(MAX_TURNS);
+		return rows.reverse();
+	}
+
 	async recentContext(
 		id: string,
 		clientIp: string,
@@ -94,15 +118,27 @@ export class ConversationsRepository implements IConversationsRepository {
 				question: interactions.question,
 				answer: interactions.answer,
 				action: interactions.action,
+				// Só a resposta final da equipe; aberto (ou reaberto) não tem texto
+				teamReply: sql<
+					string | null
+				>`case when ${handoffs.status} = 'resolved' then ${handoffs.resolution} end`,
 			})
 			.from(interactions)
+			.leftJoin(handoffs, eq(handoffs.interactionId, interactions.id))
 			.where(
 				and(
 					eq(conversationId, id),
 					// Só trocas do mesmo IP (nulo nunca casa) e sem tentativa de manipulação
 					eq(interactions.clientIp, clientIp),
 					ne(interactions.action, "manter_fontes"),
-					gt(createdAt, sql`now() - make_interval(mins => ${minutes})`),
+					// A troca é recente, ou a equipe respondeu há pouco (a resposta pode vir horas depois)
+					or(
+						gt(createdAt, sql`now() - make_interval(mins => ${minutes})`),
+						gt(
+							handoffs.resolvedAt,
+							sql`now() - make_interval(mins => ${minutes})`,
+						),
+					),
 				),
 			)
 			.orderBy(desc(createdAt))

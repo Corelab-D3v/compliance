@@ -1,12 +1,31 @@
 import { NotFoundError } from "@/core/errors/index.js";
-import type { IConversationsRepository } from "@/modules/conversations/interfaces/conversations.repository.interface.js";
+import type {
+	HandoffRow,
+	IConversationsRepository,
+} from "@/modules/conversations/interfaces/conversations.repository.interface.js";
 import type { IConversationsService } from "@/modules/conversations/interfaces/conversations.service.interface.js";
-import type { ListConversationsQuery } from "@/modules/conversations/schemas/index.js";
+import type {
+	ListConversationsQuery,
+	TeamReply,
+} from "@/modules/conversations/schemas/index.js";
 
 // Janela do contexto que o assistente usa para reescrever a pergunta de continuação
 const CONTEXT_TURNS = 3;
 const CONTEXT_MINUTES = 30;
 const CONTEXT_ANSWER_CHARS = 500;
+
+const toTeamReply = (h: HandoffRow): TeamReply => {
+	// Reaberto depois de resolvido volta a "aguardando": a resolução antiga não vale mais
+	const done = h.status === "resolved";
+	return {
+		type: "equipe",
+		interactionId: h.interactionId,
+		status: done ? "respondida" : "aguardando_equipe",
+		text: done ? h.resolution : null,
+		resolvedAt: done ? h.resolvedAt : null,
+		updatedAt: h.updatedAt,
+	};
+};
 
 export class ConversationsService implements IConversationsService {
 	private repo: IConversationsRepository;
@@ -28,13 +47,33 @@ export class ConversationsService implements IConversationsService {
 	}
 
 	async getById(id: string, userId?: string) {
-		const turns = await this.repo.getTurns(id, userId);
+		const [turns, handoffs] = await Promise.all([
+			this.repo.getTurns(id, userId),
+			this.repo.handoffsOf(id, userId),
+		]);
 		if (!turns.length) throw new NotFoundError("Conversation", id);
+		const shown = new Set(turns.map((t) => t.id));
 		return {
 			id,
 			startedAt: turns[0].createdAt,
 			lastAt: turns[turns.length - 1].createdAt,
 			turns,
+			teamReplies: handoffs
+				.filter((h) => shown.has(h.interactionId))
+				.map(toTeamReply),
+		};
+	}
+
+	async teamReplies(id: string, since?: Date, userId?: string) {
+		// Antes da consulta: o que mudar durante ela volta na próxima (since inclusivo)
+		const checkedAt = new Date();
+		const handoffs = await this.repo.handoffsOf(id, userId);
+		return {
+			checkedAt,
+			waiting: handoffs.filter((h) => h.status !== "resolved").length,
+			data: handoffs
+				.filter((h) => !since || h.updatedAt >= since)
+				.map(toTeamReply),
 		};
 	}
 
@@ -46,9 +85,12 @@ export class ConversationsService implements IConversationsService {
 			minutes: CONTEXT_MINUTES,
 		});
 		return {
-			turns: turns.map((t) => ({
+			turns: turns.map(({ teamReply, ...t }) => ({
 				...t,
 				answer: t.answer.slice(0, CONTEXT_ANSWER_CHARS),
+				...(teamReply && {
+					teamReply: teamReply.slice(0, CONTEXT_ANSWER_CHARS),
+				}),
 			})),
 		};
 	}

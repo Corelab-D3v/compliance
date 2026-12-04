@@ -94,6 +94,15 @@ npm run generate:module products
 Depois, adicione a tabela Drizzle em `src/infra/db/schema/` e implemente as queries
 do repositório (os métodos vêm como stub).
 
+## Resposta da equipe no chat
+
+Quando a equipe resolve um encaminhamento (`PATCH /handoff/:id`, só admin), a resposta aparece na conversa em que a pergunta foi feita:
+
+- `GET /conversation/:id` (e `GET /me/conversation/:id`) traz `teamReplies`: um item `{ type: "equipe", interactionId, status, text, resolvedAt, updatedAt }` por encaminhamento das trocas mostradas, na ordem delas. O front põe cada um logo depois da troca `interactionId`. Aberto = `aguardando_equipe` sem texto; resolvido = `respondida` com o texto. Quem resolveu nunca sai.
+- `GET /conversation/:id/team-reply?since=<ISO>` (e `GET /me/conversation/:id/team-reply`) é a consulta leve do chat aberto: só os itens alterados desde `since` (inclusivo), `waiting` (abertos) e `checkedAt` (mande como `since` na próxima). Consultar a cada 15 s enquanto `waiting > 0` **ou** algum `interactionId` de resposta `abster_e_encaminhar` do chat ainda não apareceu em `data` (o assistente grava sem esperar, então o encaminhamento pode ainda não existir na primeira consulta), com teto de ~2 min para essa espera; parar quando nada estiver aberto. Junte por `interactionId` (com `since` inclusivo o mesmo item pode voltar). Mande `checkedAt` como veio (em `Z`) e, pelo servidor do site, também `x-client-ip`, senão todos os chats caem no limite do IP do Next.
+- Mesmo acesso da conversa: `x-internal-key` (servidor do site, pelo id que o navegador guarda) ou login (só as trocas do uid). A conversa encerrada continua legível.
+- `GET /conversation/:id/context` leva `teamReply` na troca encaminhada e resolvida (e conta a troca como recente se a resposta da equipe for recente). O assistente usa só para reescrever a continuação; nunca vai ao prompt de resposta nem vira fonte.
+
 ## Acesso
 
 Leitura aberta, sem login. As ações da equipe (resolver encaminhamento, anexar, mudar incidente, escrever

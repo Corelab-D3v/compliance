@@ -1,15 +1,12 @@
-import Form from "next/form";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { type Decision, DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
-import { outlineButton } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import { dateBR, pct, shortDay, timeBR } from "@/lib/format";
+import { dateBR, pct, timeBR } from "@/lib/format";
 import {
   CALIBRATION_IDS,
-  DEFAULT_MODEL_IDS,
   failureText,
   fusionText,
   membersLabel,
@@ -24,7 +21,6 @@ import type {
   ComparedQuestion,
   ComparedRun,
   Comparison,
-  Evaluation,
   Ratio,
 } from "../types";
 
@@ -400,70 +396,11 @@ const modelRunLabel: Label = (r) => ({
   sub: `${modeLabel(r)} · ${dateBR(r.createdAt)}`,
 });
 
-const optionLabel = (e: Evaluation) =>
-  `${shortDay(e.createdAt)} ${timeBR(e.createdAt)} · ${e.promptVersion.replace(/^compliance-/, "")}`;
-
-function RunPicker({ ids, history }: { ids: string[]; history: Evaluation[] }) {
-  const isDefault = ids.join() === DEFAULT_MODEL_IDS.join();
-  return (
-    <Form
-      action="/avaliacoes"
-      scroll={false}
-      className="rounded-[12px] border border-border p-4"
-    >
-      <fieldset>
-        <legend className="font-medium text-[14px] text-ink">
-          Escolher outras rodadas
-        </legend>
-        <p className="mt-0.5 text-[12.5px] text-ink-faint">
-          De 2 a 4. Rodadas antigas podem ter outra prova (menos perguntas).
-        </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {[0, 1, 2, 3].map((slot) => (
-            <label key={slot} className="block min-w-0 text-[12.5px]">
-              <span className="text-ink-soft">Rodada {slot + 1}</span>
-              <select
-                name="rodada"
-                defaultValue={ids[slot] ?? ""}
-                className="mt-1 h-10 w-full min-w-0 truncate rounded-[8px] border border-border-strong bg-surface px-2.5 text-[13px] text-ink"
-              >
-                {slot >= 2 ? <option value="">Nenhuma</option> : null}
-                {history.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {optionLabel(e)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="submit" className={outlineButton}>
-          <Icon name="refresh" size={15} />
-          Comparar
-        </button>
-        {!isDefault ? (
-          <Link
-            href="/avaliacoes#modelos"
-            scroll={false}
-            className="text-[13.5px] text-ink-soft underline underline-offset-2 hover:text-ink"
-          >
-            Voltar à comparação padrão
-          </Link>
-        ) : null}
-      </div>
-    </Form>
-  );
-}
-
 /** Até 4 rodadas lado a lado, escolhidas pela URL (`?rodada=…`), com acerto e tempo juntos. */
 export async function ModelsCompare({
   searchParams,
-  history,
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
-  history: Evaluation[];
 }) {
   const ids = parseIds((await searchParams)?.rodada);
   const { data, missing } = await load(ids);
@@ -498,7 +435,6 @@ export async function ModelsCompare({
           ) : null}
         </>
       )}
-      <RunPicker ids={ids} history={history} />
     </div>
   );
 }

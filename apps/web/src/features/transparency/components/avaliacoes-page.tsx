@@ -278,7 +278,7 @@ export async function AvaliacoesPage({
 
           <Section id="modelos" title="Comparar modelos">
             <Suspense fallback={<CompareSkeleton />}>
-              <ModelsCompare searchParams={searchParams} history={history} />
+              <ModelsCompare searchParams={searchParams} />
             </Suspense>
           </Section>
 

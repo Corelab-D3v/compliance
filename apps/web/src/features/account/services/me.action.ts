@@ -17,7 +17,7 @@ export async function loadMyConversation(id: string) {
 
 export async function deleteMyData(): Promise<
   | { ok: true; interactions: number; files: number }
-  | { ok: false; message: string }
+  | { ok: false; message: string; login?: true }
 > {
   if (!(await hasSession()))
     return { ok: false, message: "Sua sessão expirou. Entre de novo." };
@@ -30,13 +30,17 @@ export async function deleteMyData(): Promise<
     return { ok: true, ...r };
   } catch (e) {
     const status = e instanceof ApiError ? e.status : 0;
-    return {
-      ok: false,
-      message:
-        status === 401
-          ? "Sua sessão expirou. Entre de novo para apagar."
-          : "Não consegui apagar agora. Nada foi apagado; tente em instantes.",
-    };
+    return status === 401
+      ? {
+          ok: false,
+          message: "Sua sessão expirou. Entre de novo para apagar.",
+          login: true,
+        }
+      : {
+          ok: false,
+          message:
+            "Não consegui apagar agora. Nada foi apagado; tente em instantes.",
+        };
   }
 }
 

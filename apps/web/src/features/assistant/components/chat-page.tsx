@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Icon } from "@/components/ui/icon";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
@@ -220,7 +221,7 @@ export function ChatPage() {
     const c = params.get("c");
     if (c && !asked.current) {
       asked.current = true;
-      loadConversation(c).then((conv) => conv && open(conv));
+      withSession(() => loadConversation(c)).then((conv) => conv && open(conv));
       return;
     }
     const q = params.get("q");

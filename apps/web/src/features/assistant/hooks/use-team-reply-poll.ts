@@ -15,13 +15,19 @@ const documentVisibility: Visibility = {
   hidden: () => document.hidden,
   subscribe: (fn) => {
     document.addEventListener("visibilitychange", fn);
-    return () => document.removeEventListener("visibilitychange", fn);
+    window.addEventListener("focus", fn);
+    return () => {
+      document.removeEventListener("visibilitychange", fn);
+      window.removeEventListener("focus", fn);
+    };
   },
 };
 
 /**
- * Enquanto a conversa tiver encaminhamento aberto, pergunta à equipe a cada 15 s (teto de ~2 min,
- * recomeça a cada novo encaminhamento ou quando a aba volta). Devolve o texto para o aria-live.
+ * Enquanto a conversa tiver encaminhamento aberto e a aba estiver visível, pergunta à equipe: a cada
+ * 15 s nos primeiros 2 min, depois com intervalo crescente até 60 s, por até 30 min (a equipe leva
+ * minutos para responder). Recomeça a cada novo encaminhamento e quando a aba volta (consulta na
+ * hora). Devolve o texto para o aria-live.
  */
 export function useTeamReplyPoll() {
   const { turns, conversationId, applyTeamReplies } = useLinaChat();
@@ -35,7 +41,7 @@ export function useTeamReplyPoll() {
     latest.current = turns;
   }, [turns]);
 
-  // count nas dependências: um encaminhamento novo reabre a janela de 2 min
+  // count nas dependências: um encaminhamento novo reabre a janela de 30 min
   useEffect(() => {
     if (!conversationId || !open || !count) return;
     if (since.current.id !== conversationId)

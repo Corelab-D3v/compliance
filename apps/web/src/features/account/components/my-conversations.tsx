@@ -7,6 +7,7 @@ import {
   TeamWaiting,
 } from "@/features/assistant/components/team-reply";
 import type { ConversationSummary } from "@/features/assistant/types";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { dateBR, timeBR } from "@/lib/format";
 import { loadMyConversation, type MyConversation } from "../services/me.action";
@@ -26,7 +27,9 @@ function Row({ c }: { c: ConversationSummary }) {
     const next = !open;
     setOpen(next);
     if (next && data === undefined)
-      start(async () => setData(await loadMyConversation(c.id)));
+      start(async () =>
+        setData(await withSession(() => loadMyConversation(c.id))),
+      );
   }
 
   return (

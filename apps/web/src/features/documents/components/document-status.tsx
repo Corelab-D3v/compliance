@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton } from "@/components/ui/page-header";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { setDocumentActive } from "../services/document-status.action";
 
@@ -23,7 +24,7 @@ export function DocumentStatus({
   const run = (next: boolean) =>
     start(async () => {
       setError(null);
-      const res = await setDocumentActive(id, next);
+      const res = await withSession(() => setDocumentActive(id, next));
       if (!res.ok) return setError(res.message);
       setConfirm(false);
       router.refresh();

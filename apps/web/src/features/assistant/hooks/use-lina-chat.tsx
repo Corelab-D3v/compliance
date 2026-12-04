@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { withSession } from "@/features/auth/lib/firebase";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
 import { forgetConversation, rememberConversation } from "../lib/local-history";
@@ -126,7 +127,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
           (data): AskResult => ({ ok: true, data }),
           (e: unknown): AskResult | Promise<AskResult> =>
             e instanceof StreamUnavailable
-              ? askLina(input)
+              ? withSession(() => askLina(input))
               : {
                   ok: false,
                   message:

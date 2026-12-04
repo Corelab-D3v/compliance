@@ -42,43 +42,55 @@ export type Visibility = {
 };
 
 /**
- * Consulta a cada `every` ms até `window` ms depois de começar (ou de a aba voltar a ficar visível).
- * Para com a aba oculta e ao chamar o retorno. `setTimeout` encadeado: nunca duas consultas juntas.
+ * Consulta a equipe a cada `every` ms nos primeiros `fast` ms; depois o intervalo dobra até `max`,
+ * por até `window` ms. Para com a aba oculta; ao voltar (visível ou foco) consulta na hora e o ciclo
+ * recomeça. Para ao chamar o retorno. `setTimeout` encadeado e uma consulta por vez: a aba que volta
+ * avisa duas vezes (visibilitychange e focus), e a segunda não abre outra consulta em voo.
  */
 export function pollTeamReplies({
   check,
   onData,
   visibility,
   every = 15_000,
-  window = 120_000,
+  fast = 120_000,
+  max = 60_000,
+  window = 30 * 60_000,
 }: {
   check: () => Promise<TeamReplies | null>;
   onData: (r: TeamReplies) => void;
   visibility: Visibility;
   every?: number;
+  fast?: number;
+  max?: number;
   window?: number;
 }) {
   let stopped = false;
+  let busy = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let deadline = Date.now() + window;
+  let start = Date.now();
+  let wait = every;
 
   const schedule = (ms: number) => {
     clearTimeout(timer);
-    if (!stopped && !visibility.hidden() && Date.now() + ms <= deadline)
+    if (!stopped && !visibility.hidden() && Date.now() + ms - start <= window)
       timer = setTimeout(tick, ms);
   };
   async function tick() {
-    if (stopped || visibility.hidden()) return;
+    if (stopped || busy || visibility.hidden()) return;
+    busy = true;
     const r = await check().catch(() => null);
+    busy = false;
     if (stopped) return;
     if (r) onData(r);
-    schedule(every);
+    wait = Date.now() - start < fast ? every : Math.min(wait * 2, max);
+    schedule(wait);
   }
 
   const unsubscribe = visibility.subscribe(() => {
     if (visibility.hidden()) return clearTimeout(timer);
-    deadline = Date.now() + window;
-    schedule(0);
+    start = Date.now();
+    wait = every;
+    if (!busy) schedule(0); // em voo: a consulta atual já reagenda com o ciclo novo
   });
   schedule(every);
 

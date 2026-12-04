@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
+import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { dateBR, timeBR } from "@/lib/format";
 import { saveAssistantSettings } from "../services/settings.action";
@@ -140,7 +141,7 @@ export function SettingsForm({
   function save() {
     if (!draft) return;
     start(async () => {
-      const r = await saveAssistantSettings(draft);
+      const r = await withSession(() => saveAssistantSettings(draft));
       if (r.ok) {
         setData(r.data);
         setDraft(r.data.settings ?? r.data.defaults);

@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
-import { loadAuth, pushSession } from "@/features/auth/lib/firebase";
+import {
+  loadAuth,
+  pushSession,
+  withSession,
+} from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { deleteMyData } from "../services/me.action";
 
@@ -20,7 +24,7 @@ export function MyData() {
   function erase() {
     setError(null);
     start(async () => {
-      const r = await deleteMyData();
+      const r = await withSession(deleteMyData);
       if (!r.ok) {
         setError(r.message);
         return;

@@ -11,7 +11,7 @@ import {
 
 export type SaveResult =
   | { ok: true; data: SettingsResponse }
-  | { ok: false; message: string };
+  | { ok: false; message: string; login?: true };
 
 const MESSAGES: Record<number, string> = {
   503: "O login ou o assistente está fora do ar agora. Tente em instantes.",
@@ -33,10 +33,11 @@ export async function saveAssistantSettings(
     if (e instanceof ApiError)
       return {
         ok: false,
-        message:
-          teamActionError(e.status, "salvar")?.message ??
-          MESSAGES[e.status] ??
-          (e.status === 400 ? e.message : "Não consegui salvar agora."),
+        ...(teamActionError(e.status, "salvar") ?? {
+          message:
+            MESSAGES[e.status] ??
+            (e.status === 400 ? e.message : "Não consegui salvar agora."),
+        }),
       };
     return { ok: false, message: "Não consegui salvar agora." };
   }

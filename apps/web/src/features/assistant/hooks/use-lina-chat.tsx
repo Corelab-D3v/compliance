@@ -118,6 +118,10 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
         referenceDate: ref,
         conversationId: ensureId(),
         replyTo,
+        language:
+          document.documentElement.dataset.lang === "en"
+            ? ("en" as const)
+            : undefined,
       };
       askStream(input, {
         rewrite: (rewritten) => patch({ rewritten }),

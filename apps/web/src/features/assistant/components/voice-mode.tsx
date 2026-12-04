@@ -161,8 +161,8 @@ export function VoiceMode({
   if (phase === "unsupported")
     caption = (
       <span className="text-ink-soft">
-        Este navegador não transcreve voz. Use o Chrome ou o Edge, ou digite a
-        pergunta.
+        Este navegador não transcreve voz. Use o Chrome, o Edge ou o Safari, ou
+        digite a pergunta.
       </span>
     );
   else if (phase === "denied")

@@ -281,6 +281,7 @@ export function ChatPage() {
       <button
         type="button"
         onClick={voice.start}
+        disabled={tour}
         title="Conversar por voz"
         aria-label="Conversar por voz"
         className="grid size-9 shrink-0 place-items-center rounded-full text-ink-soft transition-colors pointer-coarse:size-11 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2"
@@ -362,8 +363,16 @@ export function ChatPage() {
           <button
             type="button"
             onClick={() => setTour(true)}
-            title="Modo apresentação"
-            className={sideBtn}
+            disabled={voiceOn}
+            title={
+              voiceOn
+                ? "Encerre a conversa por voz para apresentar"
+                : "Modo apresentação"
+            }
+            className={cn(
+              sideBtn,
+              "disabled:pointer-events-none disabled:opacity-40",
+            )}
           >
             <Icon name="play" size={18} className="shrink-0" />
             <span className="side-label">Modo apresentação</span>
@@ -426,9 +435,10 @@ export function ChatPage() {
             <button
               type="button"
               onClick={() => setTour(true)}
+              disabled={voiceOn}
               aria-label="Modo apresentação"
               title="Modo apresentação"
-              className={cn(mobileBtn, "ml-auto")}
+              className={cn(mobileBtn, "ml-auto disabled:opacity-40")}
             >
               <Icon name="play" size={18} />
             </button>

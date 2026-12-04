@@ -32,6 +32,7 @@ export const askInputSchema = z.object({
   conversationId: z.preprocess((v) => v || undefined, z.uuid().optional()),
   // Só o id e o tipo: o texto citado o assistente lê na API (e ignora se não for desta conversa)
   replyTo: replyToSchema.optional(),
+  language: z.enum(["pt", "en"]).optional(),
 });
 
 export const sourceSchema = z.object({

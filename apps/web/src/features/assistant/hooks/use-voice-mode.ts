@@ -94,18 +94,20 @@ export function useVoiceMode({
     r.interimResults = true;
     r.continuous = false;
     let text = "";
+    let failed = false;
     r.onresult = (e) => {
       text = Array.from(e.results, (x) => x[0].transcript).join("");
       setHeard(text);
     };
     r.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed")
-        setPhase("denied");
+      failed = e.error !== "no-speech" && e.error !== "aborted";
+      if (e.error === "not-allowed") setPhase("denied");
+      else if (failed) setPhase("unsupported");
     };
     r.onend = () => {
       if (rec.current !== r) return;
       rec.current = null;
-      if (phaseRef.current !== "listening") return;
+      if (failed || phaseRef.current !== "listening") return;
       const q = text.trim();
       if (q.length >= 2) {
         waitFrom.current = -1;

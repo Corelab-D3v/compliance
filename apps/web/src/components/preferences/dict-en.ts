@@ -278,6 +278,7 @@ export const EN: Record<string, string> = {
   "Encerrar a conversa por voz": "End the voice conversation",
   "Encerrar conversa": "End conversation",
   "Encerrar ocorrência": "Close incident",
+  "Encerre a conversa por voz para apresentar": "End the voice conversation to present",
   "Entendi como:": "Understood as:",
   "Entendi como: {0}": "Understood as: {0}",
   "Entrando, o que você perguntar fica guardado para ver de novo em qualquer aparelho. Não é preciso conta para conversar.":
@@ -324,8 +325,8 @@ export const EN: Record<string, string> = {
     "This version was deactivated and is no longer used in answers.",
   "Esta versão valeu {0}{1}.": "This version applied {0}{1}.",
   "Esta é a versão em vigor {0}.": "This is the version in force {0}.",
-  "Este navegador não transcreve voz. Use o Chrome ou o Edge, ou digite a pergunta.":
-    "This browser can't transcribe speech. Use Chrome or Edge, or type your question.",
+  "Este navegador não transcreve voz. Use o Chrome, o Edge ou o Safari, ou digite a pergunta.":
+    "This browser can't transcribe speech. Use Chrome, Edge or Safari, or type your question.",
   "Estrutura inventada exclusivamente para testes. Os documentos não descrevem a Glina nem um produto":
     "A structure made up only for testing. The documents don't describe Glina or any real",
   "Está levando um pouco mais que o normal":

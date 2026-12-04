@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { cn } from "@/lib/cn";
 import {
@@ -14,9 +15,11 @@ const fisico =
 export function StatusButtons({
   id,
   status,
+  back,
 }: {
   id: string;
   status: IncidentStatus;
+  back: string;
 }) {
   const [state, action, pending] = useActionState<
     IncidentActionState,
@@ -37,6 +40,17 @@ export function StatusButtons({
           )}
         >
           {state.message}
+          {state.status === "error" && state.login ? (
+            <>
+              {" "}
+              <Link
+                href={`/equipe/entrar?volta=${encodeURIComponent(back)}`}
+                className="font-medium text-teal underline-offset-2 hover:underline"
+              >
+                Entrar
+              </Link>
+            </>
+          ) : null}
         </p>
       ) : null}
       {status === "open" ? (

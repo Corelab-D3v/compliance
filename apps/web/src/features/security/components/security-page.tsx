@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { z } from "zod";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { Pager, pageParam } from "@/components/ui/pager";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { AdminOnly } from "@/features/auth/components/admin-only";
 import { getStats } from "@/features/handoffs/services/handoffs.service";
+import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { ago, dateBR, timeBR } from "@/lib/format";
-import { listIncidents } from "../services/incidents.service";
+import {
+  countIncidents,
+  getIncident,
+  listIncidentPage,
+  listIncidents,
+} from "../services/incidents.service";
 import {
   type Incident,
   type IncidentRule,
@@ -40,16 +48,24 @@ const seg = (iso: string) =>
     second: "2-digit",
   }).format(new Date(iso));
 
-function href(p: { status?: string; rule?: string; id?: string }) {
+const LIMIT = 20;
+
+function href(p: {
+  status?: string;
+  rule?: string;
+  page?: number;
+  id?: string;
+}) {
   const q = new URLSearchParams();
   if (p.status) q.set("status", p.status);
   if (p.rule) q.set("rule", p.rule);
+  if (p.page && p.page > 1) q.set("page", String(p.page));
   if (p.id) q.set("id", p.id);
   const s = q.toString();
   return `/equipe/seguranca${s ? `?${s}` : ""}`;
 }
 
-function Detail({ incident }: { incident: Incident }) {
+function Detail({ incident, back }: { incident: Incident; back: string }) {
   const rule = RULES[incident.rule];
   const blocos = [
     { k: "O que aconteceu", v: incident.summary, icon: "eye" as const },
@@ -172,14 +188,12 @@ function Detail({ incident }: { incident: Incident }) {
       </div>
 
       <footer className="border-border border-t bg-surface-2/50 px-5 py-4 sm:px-6">
-        <AdminOnly
-          action="mudar o status"
-          back={`/equipe/seguranca?id=${incident.id}`}
-        >
+        <AdminOnly action="mudar o status" back={back}>
           <StatusButtons
             key={`${incident.id}${incident.status}`}
             id={incident.id}
             status={incident.status}
+            back={back}
           />
         </AdminOnly>
       </footer>
@@ -194,28 +208,38 @@ export async function SecurityPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const [incidents, stats] = await Promise.all([listIncidents(), getStats()]);
-  const all = incidents;
-  const status = (Object.keys(SITUACAO) as IncidentStatus[]).includes(
-    sp.status as IncidentStatus,
-  )
+  const statuses = Object.keys(SITUACAO) as IncidentStatus[];
+  const status = statuses.includes(sp.status as IncidentStatus)
     ? (sp.status as IncidentStatus)
     : "open";
   const rule =
     typeof sp.rule === "string" && sp.rule in RULES
       ? (sp.rule as IncidentRule)
       : undefined;
-  const list = all.filter(
-    (x) => x.status === status && (!rule || x.rule === rule),
-  );
-  const selectedId = typeof sp.id === "string" ? sp.id : list[0]?.id;
-  const selected = all.find((x) => x.id === selectedId);
+  const page = pageParam(sp.page);
+  const askedId = typeof sp.id === "string" ? sp.id : undefined;
+  const id = z.uuid().safeParse(askedId).data;
+
+  // Lista e contagens filtradas na API; os 50 recentes só alimentam a visão geral
+  const [all, list, counts, stats] = await Promise.all([
+    listIncidents(),
+    listIncidentPage({ status, page, limit: LIMIT }),
+    Promise.all(statuses.map(countIncidents)).then(
+      (n) =>
+        Object.fromEntries(statuses.map((st, i) => [st, n[i]])) as Record<
+          IncidentStatus,
+          number
+        >,
+    ),
+    getStats(),
+  ]);
+  const selectedId = askedId ? id : list.data[0]?.id;
+  const selected = selectedId
+    ? await getIncident(selectedId).catch(nullIfNotFound)
+    : null;
   await connection();
   const now = Date.now();
-  const open = all.filter((x) => x.status === "open");
-  const last = open.toSorted((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  )[0];
+  const last = all.find((x) => x.status === "open");
 
   const DAYS = 14;
   const dayMs = 86_400_000;
@@ -265,9 +289,10 @@ export async function SecurityPage({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[13px] text-ink-faint">
-            {incidents
-              ? `${open.length} incidentes abertos${last ? ` · o último ${ago(last.createdAt, now)}` : ""}`
-              : "Segurança"}
+            {counts.open === 1
+              ? "1 incidente aberto"
+              : `${counts.open} incidentes abertos`}
+            {last ? ` · o último ${ago(last.createdAt, now)}` : ""}
           </p>
           <h1 className="display mt-1.5 text-[clamp(26px,2.6vw,34px)] text-ink leading-[1.1]">
             Segurança
@@ -308,10 +333,10 @@ export async function SecurityPage({
               <dd
                 className={cn(
                   "font-medium tabular-nums",
-                  open.length ? "text-orange-strong" : "text-ink",
+                  counts.open ? "text-orange-strong" : "text-ink",
                 )}
               >
-                {open.length}
+                {counts.open}
               </dd>
             </div>
           </dl>
@@ -352,7 +377,8 @@ export async function SecurityPage({
           <div className="p-5">
             <div className="flex items-baseline justify-between gap-3 text-[12.5px] text-ink-faint">
               <span>
-                Eventos por dia{rule ? ` · ${RULES[rule].label}` : ""}
+                Eventos por dia{rule ? ` · ${RULES[rule].label}` : ""} · 50
+                incidentes mais recentes
               </span>
               <span className="tabular-nums">{totalEvents} em 14 dias</span>
             </div>
@@ -393,130 +419,148 @@ export async function SecurityPage({
         </div>
       </section>
 
-      {incidents === null ? (
-        <p className="card mt-6 p-6 text-ink-soft">
-          Não consegui carregar os incidentes agora. Tente de novo em alguns
-          segundos.
-        </p>
-      ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
-          <section
-            aria-labelledby="alertas"
-            className="flex max-h-[460px] flex-col self-start overflow-hidden rounded-[14px] border border-border bg-surface lg:sticky lg:top-[76px] lg:max-h-[calc(100dvh/var(--zoom,1)-92px)]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-border border-b px-4 py-3">
-              <h2 id="alertas" className="font-medium text-[14px] text-ink">
-                Alertas
-              </h2>
-              <nav aria-label="Situação" className="flex gap-1">
-                {(Object.keys(SITUACAO) as IncidentStatus[]).map((st) => {
-                  const on = st === status;
-                  const n = all.filter(
-                    (x) => x.status === st && (!rule || x.rule === rule),
-                  ).length;
-                  return (
+      <div className="mt-5 grid gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
+        <section
+          aria-labelledby="alertas"
+          className="flex max-h-[520px] flex-col self-start overflow-hidden rounded-[14px] border border-border bg-surface lg:sticky lg:top-[76px] lg:max-h-[calc(100dvh/var(--zoom,1)-92px)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-border border-b px-4 py-3">
+            <h2 id="alertas" className="font-medium text-[14px] text-ink">
+              Alertas
+            </h2>
+            <nav aria-label="Situação" className="flex gap-1">
+              {statuses.map((st) => {
+                const on = st === status;
+                return (
+                  <Link
+                    key={st}
+                    href={href({ status: st, rule })}
+                    scroll={false}
+                    aria-current={on ? "page" : undefined}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] transition-colors",
+                      on
+                        ? "bg-ink text-on-accent"
+                        : "text-ink-soft hover:bg-surface-2 hover:text-ink",
+                    )}
+                  >
+                    {SITUACAO[st].tab}
+                    <span className="tabular-nums opacity-70">
+                      {counts[st]}
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+          {list.data.length === 0 ? (
+            <div className="flex flex-col items-center px-6 py-10 text-center">
+              <span className="grid size-12 place-items-center rounded-[12px] bg-surface-2 text-ink-soft">
+                <Icon name="shield" size={22} />
+              </span>
+              <p className="mt-4 font-medium text-[14.5px] text-ink">
+                {page > 1
+                  ? "Esta página está vazia"
+                  : status === "open"
+                    ? "Nada aberto agora"
+                    : `Nenhum incidente ${SITUACAO[status].label.toLowerCase()}`}
+              </p>
+              <p className="mt-1 text-[13px] text-ink-soft">
+                {page > 1
+                  ? "A lista encolheu desde que você abriu."
+                  : status === "open"
+                    ? "Novas detecções chegam sozinhas, com e-mail para a equipe."
+                    : "Mude a situação para ver os outros."}
+              </p>
+              {page > 1 ? (
+                <Link
+                  href={href({ status, rule })}
+                  scroll={false}
+                  className="mt-4 inline-flex h-8 items-center rounded-full border border-border px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
+                >
+                  Voltar à primeira página
+                </Link>
+              ) : null}
+            </div>
+          ) : (
+            <ol className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+              {list.data.map((x) => {
+                const on = x.id === selectedId;
+                return (
+                  <li key={x.id}>
                     <Link
-                      key={st}
-                      href={href({ status: st, rule })}
+                      href={href({ status, rule, page, id: x.id })}
                       scroll={false}
-                      aria-current={on ? "page" : undefined}
+                      aria-current={on ? "true" : undefined}
                       className={cn(
-                        "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] transition-colors",
-                        on
-                          ? "bg-ink text-on-accent"
-                          : "text-ink-soft hover:bg-surface-2 hover:text-ink",
+                        "grid grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-3 px-4 py-3 transition-colors",
+                        on ? "bg-surface-2" : "hover:bg-surface-2/60",
                       )}
                     >
-                      {SITUACAO[st].tab}
-                      <span className="tabular-nums opacity-70">{n}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-            {list.length === 0 ? (
-              <div className="px-6 py-10 text-center">
-                <Icon
-                  name="shield"
-                  size={20}
-                  className="mx-auto text-ink-faint"
-                />
-                <p className="mt-3 font-medium text-[14px] text-ink">
-                  Nenhum incidente aqui
-                </p>
-                <p className="mt-1 text-[13px] text-ink-soft">
-                  {status === "open"
-                    ? "Nada aberto agora. Novas detecções chegam sozinhas."
-                    : "Mude a situação para ver os outros."}
-                </p>
-              </div>
-            ) : (
-              <ol className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-                {list.map((x) => {
-                  const on = x.id === selectedId;
-                  return (
-                    <li key={x.id}>
-                      <Link
-                        href={href({ status, rule, id: x.id })}
-                        scroll={false}
-                        aria-current={on ? "true" : undefined}
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13.5px] text-ink">
+                          {RULES[x.rule].label}
+                        </span>
+                        <span className="block truncate text-[12px] text-ink-faint">
+                          <span className="font-mono">{x.ip}</span> ·{" "}
+                          {ago(x.createdAt, now)}
+                        </span>
+                      </span>
+                      <span
                         className={cn(
-                          "grid grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-3 px-4 py-3 transition-colors",
-                          on ? "bg-surface-2" : "hover:bg-surface-2/60",
+                          "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11.5px]",
+                          x.status === "open"
+                            ? "bg-orange-soft text-orange-strong"
+                            : x.status === "acknowledged"
+                              ? "bg-teal-soft text-teal-strong"
+                              : "bg-surface-3 text-ink-soft",
                         )}
                       >
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13.5px] text-ink">
-                            {RULES[x.rule].label}
-                          </span>
-                          <span className="block truncate text-[12px] text-ink-faint">
-                            <span className="font-mono">{x.ip}</span> ·{" "}
-                            {ago(x.createdAt, now)}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11.5px]",
+                        <Icon
+                          name={
                             x.status === "open"
-                              ? "bg-orange-soft text-orange-strong"
+                              ? "alert"
                               : x.status === "acknowledged"
-                                ? "bg-teal-soft text-teal-strong"
-                                : "bg-surface-3 text-ink-soft",
-                          )}
-                        >
-                          <Icon
-                            name={
-                              x.status === "open"
-                                ? "alert"
-                                : x.status === "acknowledged"
-                                  ? "eye"
-                                  : "checkCircle"
-                            }
-                            size={12}
-                          />
-                          {SITUACAO[x.status].label}
-                        </span>
-                        <span className="text-right text-[12.5px] text-ink-soft tabular-nums">
-                          {x.eventCount}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
-          <section aria-label="Detalhe" className="min-w-0">
-            {selected ? (
-              <Detail incident={selected} />
-            ) : (
-              <div className="grid h-64 place-items-center rounded-[14px] border border-border text-[14px] text-ink-soft">
-                Escolha um incidente na lista.
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+                                ? "eye"
+                                : "checkCircle"
+                          }
+                          size={12}
+                        />
+                        {SITUACAO[x.status].label}
+                      </span>
+                      <span className="text-right text-[12.5px] text-ink-soft tabular-nums">
+                        <span className="sr-only">eventos: </span>
+                        {x.eventCount}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <Pager
+            page={page}
+            totalPages={list.meta.totalPages}
+            href={(p) => href({ status, rule, page: p })}
+            label="Páginas de alertas"
+            className="border-border border-t px-2 py-1.5"
+          />
+        </section>
+        <section aria-label="Detalhe" className="min-w-0">
+          {selected ? (
+            <Detail
+              incident={selected}
+              back={href({ status, rule, page, id: selected.id })}
+            />
+          ) : (
+            <div className="grid h-64 place-items-center rounded-[14px] border border-border bg-surface px-6 text-center text-[14px] text-ink-soft">
+              {askedId
+                ? "Não achei esse incidente. Confira o link."
+                : "Escolha um incidente na lista."}
+            </div>
+          )}
+        </section>
+      </div>
 
       <section aria-labelledby="regras" className="mt-8">
         <h2 id="regras" className="font-medium text-[14px] text-ink">
@@ -530,7 +574,9 @@ export async function SecurityPage({
                 <th className="px-4 py-2 font-normal max-sm:hidden">
                   Quando dispara
                 </th>
-                <th className="px-4 py-2 text-right font-normal">Incidentes</th>
+                <th className="px-4 py-2 text-right font-normal">
+                  Nos 50 recentes
+                </th>
               </tr>
             </thead>
             <tbody>

@@ -5,20 +5,31 @@ import {
   listHandoffs,
   listInteractions,
 } from "@/features/handoffs/services/handoffs.service";
-import { listIncidents } from "@/features/security/services/incidents.service";
+import {
+  countIncidents,
+  listIncidents,
+} from "@/features/security/services/incidents.service";
 import { evaluationHistory } from "@/features/transparency/services/transparency.service";
 
 /** Tudo que o início mostra, buscado em paralelo. Falha (429, queda) vai para a tela de erro: nunca vira zero. */
 export async function loadDashboard() {
-  const [docs, interactions, stats, history, pending, incidents] =
-    await Promise.all([
-      listDocuments(),
-      listInteractions(100),
-      getStats(),
-      evaluationHistory(),
-      listHandoffs("pending").then((r) => r.data),
-      listIncidents(),
-    ]);
+  const [
+    docs,
+    interactions,
+    stats,
+    history,
+    pending,
+    incidents,
+    openIncidents,
+  ] = await Promise.all([
+    listDocuments(),
+    listInteractions(100),
+    getStats(),
+    evaluationHistory(),
+    listHandoffs("pending").then((r) => r.data),
+    listIncidents(),
+    countIncidents("open"),
+  ]);
   return {
     docs,
     interactions,
@@ -26,6 +37,7 @@ export async function loadDashboard() {
     history: history.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
     pending,
     incidents,
+    openIncidents,
   };
 }
 

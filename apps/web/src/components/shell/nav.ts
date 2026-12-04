@@ -22,6 +22,7 @@ export const NAV: NavGroup[] = [
         icon: "inbox",
         count: "pending",
       },
+      { href: "/equipe/respostas", label: "Respostas", icon: "history" },
       {
         href: "/equipe/seguranca",
         label: "Segurança",

@@ -43,6 +43,23 @@ export function nullIfNotFound(error: unknown): null {
   throw error;
 }
 
+/**
+ * Recusa das ações da equipe (rotas de admin), com o mesmo texto em toda tela:
+ * 401 pede login de novo, 403 repete a regra da API. Outros status: undefined (quem chama decide).
+ */
+export function teamActionError(
+  status: number,
+  action: string,
+): { message: string; login?: true } | undefined {
+  if (status === 401)
+    return {
+      message: `Sua sessão expirou. Entre de novo para ${action}.`,
+      login: true,
+    };
+  if (status === 403)
+    return { message: "Ação restrita à equipe de compliance." };
+}
+
 // Toda resposta da API passa pelo schema zod: o tipo vem do schema, não de um cast.
 export async function apiFetch<T extends z.ZodType>(
   path: string,

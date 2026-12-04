@@ -16,7 +16,9 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-const { ApiError, apiFetch, nullIfNotFound } = await import("./api-client");
+const { ApiError, apiFetch, nullIfNotFound, teamActionError } = await import(
+  "./api-client"
+);
 const { loadDashboard } = await import(
   "@/features/dashboard/services/dashboard.service"
 );
@@ -89,6 +91,19 @@ describe("nullIfNotFound", () => {
     expect(nullIfNotFound(new ApiError(400, "x"))).toBeNull();
     expect(() => nullIfNotFound(new ApiError(429, "x"))).toThrow(ApiError);
     expect(() => nullIfNotFound(new ApiError(503, "x"))).toThrow(ApiError);
+  });
+});
+
+describe("teamActionError", () => {
+  it("401 pede login, 403 é a regra da API, o resto fica com quem chama", () => {
+    expect(teamActionError(401, "salvar")).toEqual({
+      message: "Sua sessão expirou. Entre de novo para salvar.",
+      login: true,
+    });
+    expect(teamActionError(403, "salvar")).toEqual({
+      message: "Ação restrita à equipe de compliance.",
+    });
+    expect(teamActionError(429, "salvar")).toBeUndefined();
   });
 });
 

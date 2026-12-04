@@ -67,11 +67,21 @@ function Panel({
   );
 }
 
-function Prop({ label, children }: { label: string; children: ReactNode }) {
+function Prop({
+  label,
+  wrap,
+  children,
+}: {
+  label: string;
+  wrap?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="grid grid-cols-[110px_minmax(0,1fr)] items-baseline gap-3">
       <dt className="text-ink-faint">{label}</dt>
-      <dd className="min-w-0 truncate text-ink">{children}</dd>
+      <dd className={cn("min-w-0 text-ink", !wrap && "truncate")}>
+        {children}
+      </dd>
     </div>
   );
 }
@@ -138,7 +148,7 @@ export async function HomePage() {
   const late = pending.filter(
     (h) => now - Date.parse(h.createdAt) > SLA_HOURS * 3_600_000,
   ).length;
-  const attentionTotal = pending.length + openIncidents.length;
+  const attentionTotal = pending.length + d.openIncidents;
   const recent = d.interactions.slice(0, 6);
   const groups = byTitle(activeDocs).toSorted((a, b) => b.length - a.length);
 
@@ -216,7 +226,7 @@ export async function HomePage() {
                 {openIncidents.slice(0, 2).map((i) => (
                   <li key={i.id}>
                     <Link
-                      href="/equipe/seguranca"
+                      href={`/equipe/seguranca?status=open&id=${i.id}`}
                       className="group flex gap-3.5 rounded-[12px] border border-border bg-surface px-4 py-3.5 transition-colors hover:border-border-strong"
                     >
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-danger/10 text-danger">
@@ -298,9 +308,12 @@ export async function HomePage() {
               <h2 id="ultimas" className="font-medium text-[14px] text-ink">
                 Últimas perguntas
               </h2>
-              <span className="text-[12.5px] text-ink-faint">
-                o que os cotistas perguntaram
-              </span>
+              <Link
+                href="/equipe/respostas"
+                className="text-[13px] text-ink-soft hover:text-ink"
+              >
+                Todas as respostas →
+              </Link>
             </div>
             {recent.length === 0 ? (
               <p className="mt-3 text-[13.5px] text-ink-soft">
@@ -311,11 +324,7 @@ export async function HomePage() {
                 {recent.map((it) => (
                   <li key={it.id}>
                     <Link
-                      href={
-                        it.conversationId
-                          ? `/chat?c=${it.conversationId}`
-                          : `/chat?q=${encodeURIComponent(it.question)}`
-                      }
+                      href={`/equipe/respostas?id=${it.id}`}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_150px_72px] sm:px-2"
                     >
                       <span className="truncate text-[14px] text-ink">
@@ -366,18 +375,33 @@ export async function HomePage() {
           ) : null}
         </Panel>
 
-        <Panel title="A Lina até agora">
+        <Panel title="A Lina até agora" href="/equipe/respostas">
           <Prop label="Perguntas">{num(answered)}</Prop>
+          {d.stats && d.stats.abstentionRate !== null ? (
+            <Prop label="Abstenção" wrap>
+              <Link
+                href="/equipe/respostas?action=abster_e_encaminhar"
+                className="hover:underline"
+              >
+                <Dot className="bg-orange" />
+                {num(d.stats.byAction.abster_e_encaminhar)} de{" "}
+                {num(d.stats.total)} perguntas encaminhadas
+              </Link>
+              <span className="text-ink-faint">
+                {" "}
+                · {num(d.stats.abstentionRate * 100)}%
+              </span>
+            </Prop>
+          ) : (
+            <Prop label="Abstenção">
+              <span className="text-ink-faint">nenhuma pergunta ainda</span>
+            </Prop>
+          )}
           {by && answered ? (
             <>
               <Prop label="Responderam">
                 <Dot className="bg-success" />
                 {num(by.responder)} · {Math.round(pct(by.responder, answered))}%
-              </Prop>
-              <Prop label="Encaminhadas">
-                <Dot className="bg-orange" />
-                {num(by.abster_e_encaminhar)} ·{" "}
-                {Math.round(pct(by.abster_e_encaminhar, answered))}%
               </Prop>
               <Prop label="Recusadas">
                 <Dot className="bg-danger" />
@@ -423,10 +447,8 @@ export async function HomePage() {
 
         <Panel title="Segurança" href="/equipe/seguranca">
           <Prop label="Abertos">
-            <Dot
-              className={openIncidents.length ? "bg-danger" : "bg-success"}
-            />
-            {num(openIncidents.length)}
+            <Dot className={d.openIncidents ? "bg-danger" : "bg-success"} />
+            {num(d.openIncidents)}
           </Prop>
           {topRule ? (
             <Prop label="Mais comum">

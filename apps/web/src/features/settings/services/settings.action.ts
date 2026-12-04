@@ -1,7 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { ApiError, apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch, teamActionError } from "@/lib/api-client";
 import {
   type AssistantSettings,
   assistantSettingsSchema,
@@ -14,8 +14,6 @@ export type SaveResult =
   | { ok: false; message: string };
 
 const MESSAGES: Record<number, string> = {
-  401: "Sua sessão expirou. Entre de novo para salvar.",
-  403: "Só quem tem acesso de administrador pode mudar a configuração.",
   503: "O login ou o assistente está fora do ar agora. Tente em instantes.",
 };
 
@@ -36,6 +34,7 @@ export async function saveAssistantSettings(
       return {
         ok: false,
         message:
+          teamActionError(e.status, "salvar")?.message ??
           MESSAGES[e.status] ??
           (e.status === 400 ? e.message : "Não consegui salvar agora."),
       };

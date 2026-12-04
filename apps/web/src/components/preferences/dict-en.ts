@@ -1171,4 +1171,47 @@ export const EN: Record<string, string> = {
     "Left out because they weren't read: {0}.",
   "Arquivo do cliente com instrução suspeita":
     "Client file with a suspicious instruction",
+  // Métricas da Lina ("Hoje" da equipe)
+  "A Lina nas últimas 8 semanas": "Lina over the last 8 weeks",
+  "{0} a {1}": "{0} to {1}",
+  "Ninguém perguntou nada nestas 8 semanas":
+    "No one asked anything in these 8 weeks",
+  "Quando chegarem perguntas, você vê aqui quantas a Lina respondeu, quantas vieram para a equipe e quanto ela demorou.":
+    "When questions come in, you see here how many Lina answered, how many came to the team and how long she took.",
+  Respondidas: "Answered",
+  "Foram para a equipe": "Went to the team",
+  "Tentativas barradas": "Blocked attempts",
+  Barradas: "Blocked",
+  "Tempo de resposta": "Response time",
+  "de {0} · {1}": "of {0} · {1}",
+  "mediana · 9 em 10 em até {0}": "median · 9 in 10 within {0}",
+  "sem respostas": "no answers",
+  "Perguntas por semana": "Questions per week",
+  "Perguntas por semana: respondidas, que foram para a equipe e barradas":
+    "Questions per week: answered, sent to the team and blocked",
+  "1 conversa social (oi, obrigado) fica fora dessas contas.":
+    "1 small-talk message (hi, thanks) is left out of these numbers.",
+  "{0} conversas sociais (oi, obrigado) ficam fora dessas contas.":
+    "{0} small-talk messages (hi, thanks) are left out of these numbers.",
+  "Conversa social (oi, obrigado) fica fora dessas contas.":
+    "Small talk (hi, thanks) is left out of these numbers.",
+  "Modelo:": "Model:",
+  "O que mais vai para a equipe": "What goes to the team most",
+  "Pergunta repetida é candidata ao FAQ":
+    "A repeated question is an FAQ candidate",
+  "Nenhuma pergunta foi para a equipe nestas 8 semanas":
+    "No question went to the team in these 8 weeks",
+  "Quando a Lina encaminhar, as perguntas que se repetem aparecem aqui, da mais pedida para a menos.":
+    "When Lina forwards, repeated questions show up here, most asked first.",
+  vez: "time",
+  vezes: "times",
+  "Não deu para carregar as métricas agora":
+    "Couldn't load the metrics right now",
+  "O resto da página segue atualizado. Em geral volta em alguns segundos.":
+    "The rest of the page is still up to date. It usually comes back in a few seconds.",
+  Recarregar: "Reload",
+  "Carregando métricas": "Loading metrics",
+  "Ver em tabela": "View as table",
+  Período: "Period",
+  "Semana de {0}": "Week of {0}",
 };

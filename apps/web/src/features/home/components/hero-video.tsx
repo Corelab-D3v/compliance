@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "@/components/preferences/use-theme";
 import { cn } from "@/lib/cn";
 
 type Connection = { saveData?: boolean; effectiveType?: string };
@@ -9,7 +10,9 @@ type Connection = { saveData?: boolean; effectiveType?: string };
 export function HeroVideo({ className }: { className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [load, setLoad] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const theme = useTheme();
+  const [playing, setPlaying] = useState<string | null>(null);
+  const clip = theme === "dark" ? "hero-night" : "hero";
 
   useEffect(() => {
     const conn = (navigator as Navigator & { connection?: Connection })
@@ -31,14 +34,14 @@ export function HeroVideo({ className }: { className?: string }) {
 
   useEffect(() => {
     const v = ref.current;
-    if (!load || !v) return;
+    if (!load || !v || v.dataset.clip !== clip) return;
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) v.play().catch(() => {});
       else v.pause();
     });
     io.observe(v);
     return () => io.disconnect();
-  }, [load]);
+  }, [load, clip]);
 
   return (
     <>
@@ -48,25 +51,35 @@ export function HeroVideo({ className }: { className?: string }) {
         fill
         priority
         sizes="100vw"
-        className={cn("object-cover", className)}
+        className={cn("hero-day object-cover", className)}
+      />
+      <Image
+        src="/home/hero-night-poster.webp"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className={cn("hero-night object-cover", className)}
       />
       {load ? (
         <video
+          key={clip}
           ref={ref}
+          data-clip={clip}
           muted
           loop
           playsInline
           autoPlay
           preload="auto"
-          onPlaying={() => setPlaying(true)}
+          onPlaying={() => setPlaying(clip)}
           className={cn(
             "absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-out",
-            playing ? "opacity-100" : "opacity-0",
+            playing === clip ? "opacity-100" : "opacity-0",
             className,
           )}
         >
-          <source src="/home/hero.webm" type="video/webm" />
-          <source src="/home/hero.mp4" type="video/mp4" />
+          <source src={`/home/${clip}.webm`} type="video/webm" />
+          <source src={`/home/${clip}.mp4`} type="video/mp4" />
         </video>
       ) : null}
     </>

@@ -472,7 +472,9 @@ export async function QueuePage({
 
   const DAYS = 14;
   const dayMs = 86_400_000;
-  const startDay = Math.floor(now / dayMs) - (DAYS - 1);
+  // Com período, o gráfico termina no último dia dele
+  const end = range ? Date.parse(`${range.to}T12:00:00Z`) : now;
+  const startDay = Math.floor(end / dayMs) - (DAYS - 1);
   const arrivals = Array.from({ length: DAYS }, () => 0);
   for (const h of items) {
     const i = Math.floor(Date.parse(h.createdAt) / dayMs) - startDay;
@@ -577,8 +579,10 @@ export async function QueuePage({
             ))}
           </div>
           <p className="mt-2 flex justify-between text-[12px] text-ink-faint">
-            <span>chegadas nos últimos 14 dias</span>
-            <span>hoje</span>
+            <span>
+              {range ? "chegadas em 14 dias" : "chegadas nos últimos 14 dias"}
+            </span>
+            <span>{range ? dmy(range.to) : "hoje"}</span>
           </p>
         </section>
 

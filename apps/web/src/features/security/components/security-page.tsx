@@ -321,6 +321,13 @@ export async function SecurityPage({
             fazer agora.
           </p>
         </div>
+        {/* O período vale para a página toda: visão geral, regras e alertas */}
+        <PeriodFilter
+          path="/equipe/seguranca"
+          params={{ status, rule }}
+          value={range}
+          today={today}
+        />
       </header>
 
       <section
@@ -470,12 +477,6 @@ export async function SecurityPage({
                 );
               })}
             </nav>
-            <PeriodFilter
-              path="/equipe/seguranca"
-              params={{ status, rule }}
-              value={range}
-              today={today}
-            />
           </div>
           {list.data.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-10 text-center">
@@ -605,7 +606,7 @@ export async function SecurityPage({
                   Quando dispara
                 </th>
                 <th className="px-4 py-2 text-right font-normal">
-                  Nos 50 recentes
+                  {range ? "No período" : "Nos 50 recentes"}
                 </th>
               </tr>
             </thead>

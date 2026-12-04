@@ -1320,4 +1320,6 @@ export const EN: Record<string, string> = {
     "Pick other dates or see every incident.",
   "no período": "in this period",
   "50 incidentes mais recentes": "50 most recent incidents",
+  "No período": "In this period",
+  "chegadas em 14 dias": "arrivals over 14 days",
 };

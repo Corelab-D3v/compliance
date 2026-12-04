@@ -127,6 +127,13 @@
 			"when": 1796419265031,
 			"tag": "0017_faq_drafts",
 			"breakpoints": true
+		},
+		{
+			"idx": 18,
+			"version": "7",
+			"when": 1796423671293,
+			"tag": "0018_memory_consents",
+			"breakpoints": true
 		}
 	]
 }

@@ -112,6 +112,11 @@ describe("interactions routes", () => {
 				teamReplies: vi.fn(),
 				exportData: vi.fn(),
 				remove: vi.fn(),
+				memory: vi.fn(),
+				setMemory: vi.fn(),
+				deleteMemories: vi.fn(),
+				deleteMemory: vi.fn(),
+				memoryConsent: vi.fn(),
 			}),
 			settingsController: asValue({
 				getAssistant: vi.fn(),

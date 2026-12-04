@@ -7,6 +7,11 @@ import type {
 	TeamRepliesQuery,
 } from "@/modules/conversations/schemas/index.js";
 import type { IMeService } from "@/modules/me/interfaces/me.service.interface.js";
+import type {
+	MemoryConsentParams,
+	MemoryParams,
+	MemorySettingBody,
+} from "@/modules/me/schemas/index.js";
 import { withMaskedClientIp as toPublic } from "@/shared/mask-ip.js";
 
 /** Rotas da própria pessoa logada: tudo filtrado pelo uid do token, nunca por parâmetro. */
@@ -68,4 +73,32 @@ export class MeController {
 
 	remove = async (request: FastifyRequest, reply: FastifyReply) =>
 		reply.send(await this.service.deleteAll(uidOf(request)));
+
+	memory = async (request: FastifyRequest, reply: FastifyReply) =>
+		reply.send(await this.service.memory(uidOf(request)));
+
+	setMemory = async (
+		request: FastifyRequest<{ Body: MemorySettingBody }>,
+		reply: FastifyReply,
+	) =>
+		reply.send(
+			await this.service.setMemory(uidOf(request), request.body.enabled),
+		);
+
+	deleteMemories = async (request: FastifyRequest, reply: FastifyReply) =>
+		reply.send(await this.service.deleteMemories(uidOf(request)));
+
+	deleteMemory = async (
+		request: FastifyRequest<{ Params: MemoryParams }>,
+		reply: FastifyReply,
+	) =>
+		reply.send(
+			await this.service.deleteMemory(uidOf(request), request.params.id),
+		);
+
+	/** Só o assistente (chave interna): o uid vem dele, que verificou o token. */
+	memoryConsent = async (
+		request: FastifyRequest<{ Params: MemoryConsentParams }>,
+		reply: FastifyReply,
+	) => reply.send(await this.service.memoryConsent(request.params.uid));
 }

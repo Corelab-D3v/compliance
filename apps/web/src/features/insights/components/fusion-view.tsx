@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import {
   dropText,
@@ -500,6 +501,21 @@ function FusedRow({
   );
 }
 
+// Os motivos raros primeiro e abertos; vigência e mínimo costumam ser longos e ficam recolhidos
+const DROP_ORDER = [
+  "limite_de_insercoes",
+  "fusao",
+  "sem_trecho",
+  "top_k",
+  "vigencia",
+  "minimo",
+] as const;
+const DROP_OPEN = new Set<string>([
+  "limite_de_insercoes",
+  "fusao",
+  "sem_trecho",
+]);
+
 function LeftOut({
   trace,
   nodes,
@@ -512,7 +528,10 @@ function LeftOut({
   onPick: Pick;
 }) {
   const on = trace.mode.graphRag === "on";
-  const list = trace.graphDropped;
+  const groups = DROP_ORDER.map((reason) => ({
+    reason,
+    list: trace.graphDropped.filter((h) => h.reason === reason),
+  })).filter((g) => g.list.length);
   return (
     <section
       aria-labelledby="fora-t"
@@ -525,44 +544,62 @@ function LeftOut({
         <p className="mt-2 text-[13px] text-ink-soft leading-relaxed">
           Com o GraphRAG desligado, o grafo não sugere nada.
         </p>
-      ) : !list.length ? (
+      ) : !groups.length ? (
         <p className="mt-2 text-[13px] text-ink-soft leading-relaxed">
           Tudo o que o grafo sugeriu para esta pergunta entrou na lista final.
         </p>
       ) : (
-        <ul className="-mx-2 mt-2">
-          {list.map((h) => {
-            const w = where(h, nodes, byId);
-            const why = topReasons(h.reasons)[0];
-            return (
-              <li key={h.id}>
-                <button
-                  type="button"
-                  disabled={w.i == null}
-                  onClick={() => w.i != null && onPick(w.i)}
-                  className="flex w-full flex-col gap-1 rounded-[8px] px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-teal disabled:hover:bg-transparent"
-                >
-                  <span className="text-[13px] text-ink leading-snug">
-                    {w.title}
-                    {w.doc ? (
-                      <span className="text-ink-faint"> · {w.doc}</span>
-                    ) : null}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-                    <span className="rounded-full bg-pill-gray px-2 py-0.5 font-medium text-pill-gray-ink">
-                      {dropText(h.reason, trace.fusion.maxInserts)}
-                    </span>
-                    {why ? (
-                      <span className="text-ink-faint">
-                        sugerido porque {reasonText(why)}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-2 divide-y divide-border">
+          {groups.map((g) => (
+            <details
+              key={g.reason}
+              open={DROP_OPEN.has(g.reason)}
+              className="group py-1"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-[8px] py-2 text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-teal [&::-webkit-details-marker]:hidden">
+                <Icon
+                  name="chevronDown"
+                  size={14}
+                  className="-rotate-90 shrink-0 text-ink-faint transition-transform duration-200 ease-[var(--ease-out)] group-open:rotate-0"
+                />
+                <span className="min-w-0 flex-1 first-letter:uppercase">
+                  {dropText(g.reason, trace.fusion.maxInserts)}
+                </span>
+                <span className="shrink-0 rounded-full bg-pill-gray px-2 py-0.5 font-medium text-[12px] text-pill-gray-ink tabular-nums">
+                  {g.list.length}
+                </span>
+              </summary>
+              <ul className="-mx-2 pb-1">
+                {g.list.map((h) => {
+                  const w = where(h, nodes, byId);
+                  const why = topReasons(h.reasons)[0];
+                  return (
+                    <li key={h.id}>
+                      <button
+                        type="button"
+                        disabled={w.i == null}
+                        onClick={() => w.i != null && onPick(w.i)}
+                        className="flex w-full flex-col gap-0.5 rounded-[8px] px-2 py-1.5 pl-8 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-teal disabled:hover:bg-transparent"
+                      >
+                        <span className="text-[13px] text-ink leading-snug">
+                          {w.title}
+                          {w.doc ? (
+                            <span className="text-ink-faint"> · {w.doc}</span>
+                          ) : null}
+                        </span>
+                        {why ? (
+                          <span className="text-[12px] text-ink-faint">
+                            sugerido porque {reasonText(why)}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          ))}
+        </div>
       )}
     </section>
   );

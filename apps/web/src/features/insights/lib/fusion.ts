@@ -117,8 +117,10 @@ export function fusionParams(t: Trace) {
     },
     {
       k: "Item muito citado",
-      v: `Amortece ${num(f.hubDamping)}`,
-      d: "Quanto mais citado, menos pontos: evita que o mesmo item apareça em tudo.",
+      v: f.hubDamping ? `Amortece ${num(f.hubDamping)}` : "Sem desconto",
+      d: f.hubDamping
+        ? "Quanto mais citado, menos pontos: evita que o mesmo item apareça em tudo."
+        : "Item citado por muitos outros não perde pontos por isso.",
     },
   ];
 }

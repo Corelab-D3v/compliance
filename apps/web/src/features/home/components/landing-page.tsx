@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
@@ -15,6 +14,7 @@ import { type Change, changedSections, parseSections } from "@/lib/sections";
 import { byTitle, dmy } from "@/lib/vigencia";
 import { HeroAsk } from "./hero-ask";
 import { type HeroFrame, HeroProduct } from "./hero-product";
+import { HeroVideo } from "./hero-video";
 import { RulerDemo } from "./ruler-demo";
 
 const TRAPS = [
@@ -211,17 +211,12 @@ export async function LandingPage() {
         aria-labelledby="hero-titulo"
         className="relative isolate flex min-h-[92svh] items-center justify-center overflow-hidden px-4 pt-24 pb-16 sm:px-8"
       >
-        <Image
-          src="/home/hero.webp"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="hero-photo -z-20 object-cover object-[40%_60%]"
-        />
+        <div aria-hidden="true" className="hero-photo -z-20 absolute inset-0">
+          <HeroVideo className="object-[50%_60%]" />
+        </div>
         <div
           aria-hidden="true"
-          className="hero-photo -z-10 absolute inset-0 bg-[linear-gradient(180deg,rgb(20_16_10/0.55)_0%,rgb(20_16_10/0.18)_38%,rgb(20_16_10/0.22)_70%,rgb(20_16_10/0.6)_100%)]"
+          className="hero-photo -z-10 absolute inset-0 bg-[radial-gradient(ellipse_58%_52%_at_50%_56%,rgb(20_16_10/0.5),transparent_78%),linear-gradient(180deg,rgb(20_16_10/0.55)_0%,rgb(20_16_10/0.26)_38%,rgb(20_16_10/0.3)_70%,rgb(20_16_10/0.62)_100%)] max-sm:bg-[linear-gradient(180deg,rgb(20_16_10/0.55)_0%,rgb(20_16_10/0.42)_40%,rgb(20_16_10/0.45)_70%,rgb(20_16_10/0.62)_100%)]"
         />
         <div className="flex w-full max-w-[920px] animate-rise flex-col items-center text-center">
           <p className="hero-copy inline-flex h-8 items-center gap-2 rounded-full border border-on-accent/30 bg-on-accent/15 px-3.5 text-[13px] text-on-accent backdrop-blur-md">

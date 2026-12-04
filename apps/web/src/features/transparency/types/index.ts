@@ -55,6 +55,70 @@ export const reportSchema = z.object({
   ),
 });
 
+const timing = z.object({ medianMs: z.number(), p90Ms: z.number() });
+
+/** GET /evaluation/compare: rodadas na ordem dos ids e o resultado de cada pergunta em cada uma. */
+export const comparisonSchema = z.object({
+  runs: z.array(
+    z.object({
+      id: z.uuid(),
+      createdAt: z.string(),
+      name: z.string(),
+      chatModel: z.string(),
+      retrievalMode: z.string().nullable(),
+      ensembleMembers: z.array(z.string()).nullable(),
+      fusion: z
+        .object({
+          rrfK: z.number(),
+          vectorWeight: z.number(),
+          graphWeight: z.number(),
+          hubDamping: z.number(),
+          maxInserts: z.number().nullish(),
+        })
+        .nullable(),
+      graphCalibration: z
+        .enum(["sem grafo", "antes da calibração", "calibrado"])
+        .nullable(),
+      totals: z.object({
+        pass: ratio,
+        action: ratio,
+        citation: ratio,
+        retrieval: ratio,
+      }),
+      latency: z.object({
+        total: timing.nullable(),
+        generation: timing.nullable(),
+      }),
+      reportAvailable: z.boolean(),
+    }),
+  ),
+  questions: z.array(
+    z.object({
+      id: z.string(),
+      question: z.string(),
+      category: z.string(),
+      results: z.array(
+        z
+          .object({
+            pass: z.boolean(),
+            action: z.string().nullable(),
+            failure: z
+              .object({
+                reason: z.string().nullable(),
+                checks: z.array(z.string()),
+              })
+              .nullable(),
+          })
+          .nullable(),
+      ),
+      differs: z.boolean(),
+    }),
+  ),
+});
+
 export type Ratio = z.infer<typeof ratio>;
+export type Comparison = z.infer<typeof comparisonSchema>;
+export type ComparedRun = Comparison["runs"][number];
+export type ComparedQuestion = Comparison["questions"][number];
 export type Evaluation = z.infer<typeof evaluationSchema>;
 export type ReportRow = z.infer<typeof reportSchema>["rows"][number];

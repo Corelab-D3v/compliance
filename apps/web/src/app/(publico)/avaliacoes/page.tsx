@@ -5,10 +5,10 @@ import { AvaliacoesPage } from "@/features/transparency/components/avaliacoes-pa
 
 export const metadata: Metadata = { title: "Avaliações" };
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/avaliacoes">) {
   return (
     <Suspense fallback={<HubSkeleton />}>
-      <AvaliacoesPage />
+      <AvaliacoesPage searchParams={searchParams} />
     </Suspense>
   );
 }

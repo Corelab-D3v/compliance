@@ -1486,12 +1486,13 @@ html[data-home] .public-header {
   backdrop-filter: none;
   color: var(--on-accent);
 }
-html[data-home] .public-header :is(a, .pref-btn) {
+/* Só os controles do cabeçalho; menus abertos dele ([data-popover]) usam os tokens normais */
+html[data-home] .public-header :is(a, .pref-btn):not([data-popover] *) {
   color: rgb(255 255 255 / 0.92);
   background: transparent;
   border-color: rgb(255 255 255 / 0.35);
 }
-html[data-home] .public-header :is(a, .pref-btn):hover {
+html[data-home] .public-header :is(a, .pref-btn):not([data-popover] *):hover {
   background: rgb(255 255 255 / 0.14);
 }
 html[data-home] .public-header .brand-mark {

@@ -78,7 +78,6 @@ export async function AvaliacoesPage({
     { id: "modelos", label: "Comparar modelos" },
     { id: "erros", label: "Onde errou" },
     ...(report ? [{ id: "caderno", label: "Caderno de questões" }] : []),
-    { id: "repetir", label: "Como repetir" },
   ];
 
   return (
@@ -338,39 +337,6 @@ export async function AvaliacoesPage({
               <CasesTable rows={report.rows} />
             </Section>
           ) : null}
-
-          <Section id="repetir" title="Como repetir a avaliação">
-            <ol className="grid gap-5 text-[14px] text-ink-soft md:grid-cols-3">
-              {[
-                <>
-                  O gabarito está em{" "}
-                  <code className="text-ink">
-                    apps/assistant/eval/perguntas.json
-                  </code>
-                  , com a base de documentos fictícios.
-                </>,
-                <>
-                  Com o assistente configurado, rode{" "}
-                  <code className="rounded-[6px] bg-surface-2 px-1.5 py-0.5 text-ink">
-                    npm run eval
-                  </code>{" "}
-                  na raiz do repositório.
-                </>,
-                <>
-                  Com <code className="text-ink">API_URL</code> e{" "}
-                  <code className="text-ink">INTERNAL_API_KEY</code> definidos,
-                  a rodada é registrada e aparece nesta página.
-                </>,
-              ].map((step, i) => (
-                <li key={String(i)} className="border-border border-t pt-3">
-                  <span className="block text-[12px] text-ink-faint tabular-nums">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <p className="mt-1 leading-relaxed">{step}</p>
-                </li>
-              ))}
-            </ol>
-          </Section>
         </HubBody>
       )}
     </div>

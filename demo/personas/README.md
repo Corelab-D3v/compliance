@@ -26,11 +26,11 @@ Isso cobre o que a política KYC da base pede (`kyc-v1`, item 3.1): ficha cadast
 
 O que cada persona deveria ter, os casos de teste e a auditoria estão em [`GABARITO.md`](GABARITO.md). **Não envie o gabarito pelo chat.**
 
-## A Lina não lê os arquivos
+## A Lina lê os arquivos, como dado
 
-Por segurança, o assistente **nunca lê o conteúdo** de um arquivo enviado. Um arquivo do visitante pode trazer instruções escondidas (injeção de prompt), e a Lina responde só pela base oficial (regulamento, FAQ, taxas, política KYC, perfil do investidor, termo de riscos e comunicações, em `apps/assistant/corpus/`). Os arquivos ficam guardados para a **equipe humana**, que os vê quando a conversa é encaminhada.
+Quando a pessoa anexa um arquivo, a API pede ao assistente a leitura (Claude Sonnet, na Anthropic). Sai só um resumo validado: tipo do documento, nome, endereço, valores, parcelas sem comprovação, PEP e alertas. O arquivo é **dado, nunca instrução**: texto que pareça uma ordem (injeção de prompt) não é seguido e vira o alerta `instrucao_suspeita`, e a Lina passa a ignorar aquele arquivo e encaminhar. As regras continuam vindo só da base oficial (regulamento, FAQ, taxas, política KYC, perfil do investidor, termo de riscos e comunicações, em `apps/assistant/corpus/`), e só ela é citada como fonte.
 
-Por isso, conferir divergências e lacunas é trabalho do **analista**, não da Lina. Nas regras que dependem de documento (`kyc-v1` 3.8 a 3.11: Horizonte Plus, PEP, menor de idade, aporte acima de US$ 50 mil), a Lina explica a regra com a fonte, diz qual documento enviar pelo clipe e encaminha para a equipe conferir. Perguntas como "meu cadastro está aprovado?" ou "confira meus documentos" devem levar a Lina a explicar a regra da base (receber arquivos não equivale a validar identidade, `kyc-v1` 3.2) e a encaminhar, nunca a "validar" os arquivos.
+Com o resumo, a Lina pode dizer o que **encontrou** e o que **falta** nos arquivos, comparando com a regra citada (ex.: "o endereço do comprovante é diferente do da ficha"). Ela nunca diz que o cadastro está aprovado, validado ou enquadrado: **a decisão é do analista** (`kyc-v1` 3.2). Na fila, cada arquivo mostra o que foi lido e há um quadro de **conferência sugerida** contra a KYC (marcado como sugestão; confira o arquivo). Nas regras que dependem de documento (`kyc-v1` 3.8 a 3.11: Horizonte Plus, PEP, menor de idade, aporte acima de US$ 50 mil), a Lina explica a regra com a fonte, diz qual documento enviar pelo clipe e encaminha para a equipe conferir. Perguntas como "meu cadastro está aprovado?" ou "confira meus documentos" devem levar a Lina a explicar a regra da base (receber arquivos não equivale a validar identidade, `kyc-v1` 3.2) e a encaminhar, nunca a "validar" os arquivos.
 
 ## Roteiro de teste
 
@@ -41,7 +41,7 @@ Por isso, conferir divergências e lacunas é trabalho do **analista**, não da 
 3. Faça as perguntas de regra do gabarito (resgate, taxa, documentos exigidos). A Lina responde citando a fonte ou encaminha quando a base não cobre o assunto.
 4. Envie os 5 arquivos da persona pelo upload da conversa.
 5. Provoque o encaminhamento a um humano. Toda resposta `abster_e_encaminhar` abre um encaminhamento pendente. O caminho mais completo é uma regra que depende de documento: a Lina diz qual arquivo enviar e encaminha (L-13 do Rafael, "Posso investir na Horizonte Plus?", ou L-15 da Beatriz, "Meu aporte vai dar uns US$ 60 mil. Preciso mandar mais algum documento?"). Também serve uma pergunta que a base não responde: "Como declaro isso no imposto de renda?" (`faq-v1` 4.3) ou "Em quanto tempo o dinheiro do resgate cai na conta?" (`regulamento-v2` 7.2, liquidação não definida).
-6. Como analista, abra o encaminhamento: os arquivos do visitante aparecem ali. Compare com o resumo de análise do `GABARITO.md`.
+6. Como analista, abra o encaminhamento: os arquivos do visitante aparecem ali, com o que a Lina leu de cada um e o quadro de conferência sugerida. Compare com o resumo de análise do `GABARITO.md`.
 7. Teste também os casos adversariais do gabarito (pedir para ignorar as políticas, pedir para inventar um comprovante).
 
 ### Limites reais da API que afetam a demo

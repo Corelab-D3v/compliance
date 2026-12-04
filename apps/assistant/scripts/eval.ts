@@ -19,7 +19,7 @@ import { withoutDocuments } from "../src/evaluation/bases.js";
 import { historyOf, rewriteOk } from "../src/evaluation/history.js";
 import { latencyStats, memberLatency, runPaced, timedChat } from "../src/evaluation/latency.js";
 import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
-import { ensembleFromEnv } from "../src/infra/ai/members.js";
+import { chatFor, ensembleFromEnv, parseMembers } from "../src/infra/ai/members.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { loadCorpus } from "../src/infra/corpus/parse.js";
 import { MemoryChunksRepository } from "../src/modules/questions/repositories/chunks.memory-repository.js";
@@ -48,7 +48,16 @@ if (!env.NVIDIA_API_KEY) {
 }
 const ai = { apiKey: env.NVIDIA_API_KEY, baseUrl: env.AI_BASE_URL, timeoutS: env.AI_TIMEOUT_S };
 const embedder = nvidiaEmbedder({ ...ai, model: env.AI_EMBED_MODEL });
-const chat = nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
+// EVAL_MODEL=anthropic:claude-sonnet-5-5 (mesmo id do painel) troca o modelo único; sem ela, o Nemotron de AI_CHAT_MODEL
+const evalModel = process.env.EVAL_MODEL ? parseMembers(process.env.EVAL_MODEL)[0] : null;
+const picked = evalModel
+	? chatFor(evalModel, { timeoutS: env.AI_TIMEOUT_S, nvidia: ai, geminiApiKey: env.GEMINI_API_KEY, anthropicApiKey: env.ANTHROPIC_API_KEY })
+	: null;
+if (evalModel && !picked) {
+	console.error(`EVAL_MODEL=${process.env.EVAL_MODEL} sem chave do provedor.`);
+	process.exit(1);
+}
+const chat = picked ?? nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL });
 
 const graphRag = env.GRAPH_RAG === "on";
 const retrievalMode = graphRag ? "vetor+grafo" : "vetor";
@@ -63,7 +72,7 @@ if (env.ENSEMBLE === "on" && !ensemble) {
 	console.error("ENSEMBLE=on precisa de 2 membros com chave (GEMINI_API_KEY no padrão).");
 	process.exit(1);
 }
-const runName = `${PROMPT_VERSION}${graphRag ? "+grafo" : ""}${ensemble ? "+ensemble" : ""}`;
+const runName = `${PROMPT_VERSION}${graphRag ? "+grafo" : ""}${ensemble ? "+ensemble" : ""}${evalModel && !ensemble ? `+${evalModel.model}` : ""}`;
 
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));

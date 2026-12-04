@@ -11,7 +11,7 @@ A Lina responde com modelos de IA, usados por API. Nenhum peso de modelo está n
 | Nemotron 3 Ultra | NVIDIA | Responder às perguntas, a partir dos trechos recuperados; reescrever perguntas de continuação; resumir incidentes de segurança para a equipe | Sempre (modelo padrão) |
 | Nemotron 3.5 Embed | NVIDIA | Transformar trechos e perguntas em vetores para a busca | Sempre |
 | Magpie TTS Multilingual | NVIDIA | Ler a resposta em voz alta | Quando a pessoa pede a leitura |
-| Gemini 2.5 Flash | Google | Votar com os outros modelos no ensemble | Opcional, desligado por padrão; ligado pelo painel de admin |
+| Gemini 2.5 Flash | Google | Votar com os outros modelos no ensemble | Opcional, desligado por padrão; ligado pelo painel de admin. Inviável no plano gratuito: 503 (modelo sobrecarregado) frequente, a resposta vira "tente de novo" |
 | Claude Sonnet 5.5 | Anthropic | (1) Ler os arquivos que o cliente anexa no chat; (2) modelo de resposta selecionável, como modelo único ou membro do ensemble | (1) Quando há arquivo anexado e chave configurada; (2) opcional pelo painel, desligado por padrão |
 
 Licenças e termos de cada modelo estão na seção "Uso de IA e licenças" do [README](../README.md).

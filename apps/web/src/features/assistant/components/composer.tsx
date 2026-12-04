@@ -1,8 +1,15 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
+import { COMPOSER_QUOTE_ID, ComposerQuote, type Quote } from "./reply-quote";
 
 function Attach({ onAttach }: { onAttach: (file: File) => void }) {
   return (
@@ -51,9 +58,12 @@ export function Composer({
   onAttach,
   tools,
   typed,
+  reply,
   placeholder = "Digite sua pergunta…",
   className,
 }: {
+  /** Respondendo a uma mensagem: o bloco da citação aparece acima do campo (X ou Esc cancela). */
+  reply?: { quote: Quote | null; onCancel: () => void };
   placeholder?: string;
   onSend: (q: string) => void;
   busy: boolean;
@@ -65,6 +75,11 @@ export function Composer({
   className?: string;
 }) {
   const [value, setValue] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const cancelReply = () => {
+    reply?.onCancel();
+    field.current?.focus();
+  };
   useEffect(() => {
     if (typed !== undefined) setValue(typed);
   }, [typed]);
@@ -88,11 +103,16 @@ export function Composer({
           className,
         )}
       >
+        {reply ? (
+          <ComposerQuote quote={reply.quote} onCancel={cancelReply} />
+        ) : null}
         <label htmlFor="pergunta" className="sr-only">
-          Sua pergunta
+          {reply ? "Sua resposta" : "Sua pergunta"}
         </label>
         <textarea
+          ref={field}
           id="pergunta"
+          aria-describedby={reply ? COMPOSER_QUOTE_ID : undefined}
           data-tour="composer"
           rows={1}
           value={value}
@@ -101,6 +121,9 @@ export function Composer({
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               send();
+            } else if (e.key === "Escape" && reply) {
+              e.preventDefault();
+              cancelReply();
             }
           }}
           placeholder={placeholder}

@@ -61,6 +61,10 @@ export class ConversationsController {
 		reply: FastifyReply,
 	) =>
 		reply.send(
-			await this.service.context(request.params.id, request.query.clientIp),
+			await this.service.context(
+				request.params.id,
+				request.query.clientIp,
+				request.query.replyTo,
+			),
 		);
 }

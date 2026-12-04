@@ -92,7 +92,7 @@ export async function conversationsRoutes(app: FastifyInstance) {
 				tags: ["Conversations"],
 				summary: "Contexto recente da conversa (uso interno)",
 				description:
-					"Últimas 3 trocas dos últimos 30 minutos (ou com resposta da equipe nesse intervalo) feitas pelo IP `clientIp`, com `teamReply` quando o encaminhamento da troca foi resolvido (contexto, nunca fonte) (sem as `manter_fontes`), da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem `clientIp` ou sem trocas → { turns: [] }. Exige o header x-internal-key.",
+					"Com `replyTo`, a troca citada volta em `quoted` (sem janela de tempo) só se for desta conversa, do mesmo IP e não `manter_fontes`. Últimas 3 trocas dos últimos 30 minutos (ou com resposta da equipe nesse intervalo) feitas pelo IP `clientIp`, com `teamReply` quando o encaminhamento da troca foi resolvido (contexto, nunca fonte) (sem as `manter_fontes`), da mais antiga para a mais nova, com a resposta cortada em 500 caracteres. Sem `clientIp` ou sem trocas → { turns: [] }. Exige o header x-internal-key.",
 				params: ConversationParamsSchema,
 				querystring: ConversationContextQuerySchema,
 				response: { 200: ConversationContextSchema, 401: ErrorResponseSchema },

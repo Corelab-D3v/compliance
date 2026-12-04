@@ -64,6 +64,40 @@ describe("ConversationsRepository.recentContext", () => {
 	});
 });
 
+describe("ConversationsRepository.quotedTurn", () => {
+	it("só a troca pedida, se for desta conversa, do mesmo IP e não manter_fontes, sem janela de tempo", async () => {
+		const quoted = "6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f";
+		const { db, queries } = fakeDb(() => [
+			["Qual o prazo?", "30 dias.", "responder", null],
+		]);
+		const turn = await new ConversationsRepository({ db }).quotedTurn(
+			id,
+			"200.1.2.3",
+			quoted,
+		);
+		const [q] = queries;
+		expect(q.text).toMatch(/"conversation_id" = \$1/);
+		expect(q.text).toMatch(/"client_ip" = \$2/);
+		expect(q.text).toMatch(/"action" <> \$3/);
+		expect(q.text).toMatch(/"interactions"\."id" = \$4/);
+		expect(q.text).not.toMatch(/make_interval/);
+		expect(q.values).toEqual([id, "200.1.2.3", "manter_fontes", quoted, 1]);
+		expect(turn).toEqual({
+			question: "Qual o prazo?",
+			answer: "30 dias.",
+			action: "responder",
+			teamReply: null,
+		});
+	});
+
+	it("troca de outra conversa ou IP não volta (null)", async () => {
+		const { db } = fakeDb(() => []);
+		expect(
+			await new ConversationsRepository({ db }).quotedTurn(id, "200.1.2.3", id),
+		).toBeNull();
+	});
+});
+
 describe("ConversationsRepository.handoffsOf", () => {
 	it("só encaminhamentos de trocas desta conversa (e da pessoa, com uid), sem quem resolveu", async () => {
 		const { db, queries } = fakeDb(() => []);

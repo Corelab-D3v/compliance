@@ -296,6 +296,7 @@ export class QuestionsService implements IQuestionsService {
 			question,
 			referenceDate = todayInSaoPaulo(),
 			history = [],
+			quoted,
 			models = this.activeModels(),
 		}: AskInput,
 		onStep?: OnStep,
@@ -327,14 +328,15 @@ export class QuestionsService implements IQuestionsService {
 
 		if (!this.embedder || !chat) return abstain("ai_disabled");
 
-		// Continuação: o histórico só serve para completar a pergunta; o prompt de resposta nunca o vê
-		if (history.length > 0)
+		// Continuação: histórico e mensagem citada só servem para completar a pergunta; o prompt de resposta nunca os vê
+		if (history.length > 0 || quoted)
 			standaloneQuestion = await rewriteQuestion(
 				this.chat ?? chat,
 				question,
 				history,
 				{
 					logger: this.log,
+					quoted,
 				},
 			);
 		if (standaloneQuestion)

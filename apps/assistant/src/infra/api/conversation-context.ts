@@ -2,20 +2,31 @@ import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import { type Turn, TurnSchema } from "@/modules/questions/schemas/index.js";
 
-const ContextSchema = z.object({ turns: z.array(TurnSchema) });
+const ContextSchema = z.object({
+	turns: z.array(TurnSchema),
+	quoted: TurnSchema.optional(),
+});
+
+export type ConversationContext = { turns: Turn[]; quoted?: Turn };
+const EMPTY: ConversationContext = { turns: [] };
 
 /**
  * Últimas trocas da conversa feitas pelo mesmo IP de quem pergunta agora, lidas na API
- * (GET /conversation/:id/context?clientIp=). Sem IP → []. Nunca lança: sem contexto a
+ * (GET /conversation/:id/context?clientIp=&replyTo=). `quoted`: a troca citada, só se a API
+ * confirmar que é desta conversa e do mesmo IP. Sem IP → vazio. Nunca lança: sem contexto a
  * pergunta é tratada sozinha.
  */
 export interface IConversationContext {
-	recent(conversationId: string, clientIp: string | undefined): Promise<Turn[]>;
+	recent(
+		conversationId: string,
+		clientIp: string | undefined,
+		replyTo?: string,
+	): Promise<ConversationContext>;
 }
 
 export const noopConversationContext: IConversationContext = {
 	async recent() {
-		return [];
+		return EMPTY;
 	},
 };
 
@@ -27,11 +38,11 @@ export function apiConversationContext(o: {
 	logger: FastifyBaseLogger;
 }): IConversationContext {
 	return {
-		async recent(conversationId, clientIp) {
-			if (!clientIp) return [];
+		async recent(conversationId, clientIp, replyTo) {
+			if (!clientIp) return EMPTY;
 			try {
 				const res = await (o.fetchImpl ?? fetch)(
-					`${o.apiUrl}/conversation/${encodeURIComponent(conversationId)}/context?${new URLSearchParams({ clientIp })}`,
+					`${o.apiUrl}/conversation/${encodeURIComponent(conversationId)}/context?${new URLSearchParams({ clientIp, ...(replyTo && { replyTo }) })}`,
 					{
 						headers: { "x-internal-key": o.internalKey },
 						signal: AbortSignal.timeout(o.timeoutMs ?? 2000),
@@ -42,10 +53,10 @@ export function apiConversationContext(o: {
 						{ status: res.status },
 						"falha ao ler o contexto da conversa",
 					);
-					return [];
+					return EMPTY;
 				}
 				const parsed = ContextSchema.safeParse(await res.json());
-				if (parsed.success) return parsed.data.turns;
+				if (parsed.success) return parsed.data;
 				o.logger.warn("contexto da conversa fora do formato");
 			} catch (error) {
 				o.logger.warn(
@@ -53,7 +64,7 @@ export function apiConversationContext(o: {
 					"falha ao ler o contexto da conversa",
 				);
 			}
-			return [];
+			return EMPTY;
 		},
 	};
 }

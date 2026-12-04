@@ -37,6 +37,15 @@ export interface IConversationsRepository {
 		clientIp: string,
 		opts: { limit: number; minutes: number },
 	): Promise<ContextTurnRow[]>;
+	/**
+	 * A troca `interactionId` se for da conversa `id`, do IP `clientIp` e não for `manter_fontes`;
+	 * sem janela de tempo (a pessoa pode citar uma mensagem antiga). Senão, null.
+	 */
+	quotedTurn(
+		id: string,
+		clientIp: string,
+		interactionId: string,
+	): Promise<ContextTurnRow | null>;
 	/** Encaminhamentos das 100 trocas mais recentes (só as de `userId`, se vier), em ordem cronológica. */
 	handoffsOf(id: string, userId?: string): Promise<HandoffRow[]>;
 }

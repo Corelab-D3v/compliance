@@ -113,24 +113,10 @@ export class ConversationsRepository implements IConversationsRepository {
 		clientIp: string,
 		{ limit, minutes }: { limit: number; minutes: number },
 	) {
-		const rows = await this.db
-			.select({
-				question: interactions.question,
-				answer: interactions.answer,
-				action: interactions.action,
-				// Só a resposta final da equipe; aberto (ou reaberto) não tem texto
-				teamReply: sql<
-					string | null
-				>`case when ${handoffs.status} = 'resolved' then ${handoffs.resolution} end`,
-			})
-			.from(interactions)
-			.leftJoin(handoffs, eq(handoffs.interactionId, interactions.id))
+		const rows = await this.contextTurns()
 			.where(
 				and(
-					eq(conversationId, id),
-					// Só trocas do mesmo IP (nulo nunca casa) e sem tentativa de manipulação
-					eq(interactions.clientIp, clientIp),
-					ne(interactions.action, "manter_fontes"),
+					sameAsker(id, clientIp),
 					// A troca é recente, ou a equipe respondeu há pouco (a resposta pode vir horas depois)
 					or(
 						gt(createdAt, sql`now() - make_interval(mins => ${minutes})`),
@@ -145,4 +131,35 @@ export class ConversationsRepository implements IConversationsRepository {
 			.limit(limit);
 		return rows.reverse();
 	}
+
+	async quotedTurn(id: string, clientIp: string, interactionId: string) {
+		const [row] = await this.contextTurns()
+			.where(and(sameAsker(id, clientIp), eq(interactions.id, interactionId)))
+			.limit(1);
+		return row ?? null;
+	}
+
+	private contextTurns() {
+		return this.db
+			.select({
+				question: interactions.question,
+				answer: interactions.answer,
+				action: interactions.action,
+				// Só a resposta final da equipe; aberto (ou reaberto) não tem texto
+				teamReply: sql<
+					string | null
+				>`case when ${handoffs.status} = 'resolved' then ${handoffs.resolution} end`,
+			})
+			.from(interactions)
+			.leftJoin(handoffs, eq(handoffs.interactionId, interactions.id))
+			.$dynamic();
+	}
 }
+
+/** Trocas desta conversa feitas pelo mesmo IP (nulo nunca casa) e sem tentativa de manipulação. */
+const sameAsker = (id: string, clientIp: string) =>
+	and(
+		eq(conversationId, id),
+		eq(interactions.clientIp, clientIp),
+		ne(interactions.action, "manter_fontes"),
+	);

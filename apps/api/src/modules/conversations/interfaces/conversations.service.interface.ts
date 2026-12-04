@@ -31,9 +31,13 @@ export interface IConversationsService {
 		since?: Date,
 		userId?: string,
 	): Promise<{ checkedAt: Date; waiting: number; data: TeamReply[] }>;
-	/** Nunca lança NotFound: sem IP ou sem trocas recentes desse IP → `{ turns: [] }`. */
+	/**
+	 * Nunca lança NotFound: sem IP ou sem trocas recentes desse IP → `{ turns: [] }`.
+	 * `replyTo`: a troca citada volta em `quoted` só se for desta conversa e do mesmo IP.
+	 */
 	context(
 		id: string,
 		clientIp: string | undefined,
-	): Promise<{ turns: ContextTurn[] }>;
+		replyTo?: string,
+	): Promise<{ turns: ContextTurn[]; quoted?: ContextTurn }>;
 }

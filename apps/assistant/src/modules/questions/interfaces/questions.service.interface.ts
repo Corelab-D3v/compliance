@@ -4,6 +4,7 @@ import type { CorpusSnapshot } from "@/infra/corpus/source.js";
 import type {
 	Answer,
 	OnStep,
+	Quote,
 	Turn,
 } from "@/modules/questions/schemas/index.js";
 
@@ -18,6 +19,8 @@ export type AskInput = {
 	referenceDate?: string;
 	/** Últimas trocas da conversa (da API). Vazio: a pergunta é tratada sozinha. */
 	history?: Turn[];
+	/** Mensagem que a pessoa citou (já conferida): contexto principal da reescrita, nunca fonte. */
+	quoted?: Quote;
 	/** Modelos deste pedido (o cache tira o retrato antes de montar a chave); padrão: os ativos agora. */
 	models?: ActiveModels;
 };

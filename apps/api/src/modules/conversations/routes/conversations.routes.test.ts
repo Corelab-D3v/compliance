@@ -40,6 +40,8 @@ const turn = {
 	clientIp: "200.1.2.3",
 	conversationId: id,
 	rewrittenQuestion: null,
+	replyToInteractionId: null,
+	replyToKind: null,
 	createdAt: at,
 };
 
@@ -101,7 +103,7 @@ describe("conversations routes", () => {
 		});
 		expect(res.statusCode).toBe(200);
 		expect(res.json()).toEqual({ turns: [] });
-		expect(service.context).toHaveBeenCalledWith(id, "200.1.2.3");
+		expect(service.context).toHaveBeenCalledWith(id, "200.1.2.3", undefined);
 	});
 
 	it("context sem clientIp devolve turns vazio (não 400); IP inválido é 400", async () => {
@@ -112,7 +114,7 @@ describe("conversations routes", () => {
 		});
 		expect(res.statusCode).toBe(200);
 		expect(res.json()).toEqual({ turns: [] });
-		expect(service.context).toHaveBeenCalledWith(id, undefined);
+		expect(service.context).toHaveBeenCalledWith(id, undefined, undefined);
 		const bad = await fastify.inject({
 			url: `/conversation/${id}/context?clientIp=nao-e-ip`,
 			headers: { "x-internal-key": KEY },
@@ -131,6 +133,64 @@ describe("conversations routes", () => {
 		expect(res.json()).toEqual({
 			turns: [{ question: "q", answer: "a", action: "responder" }],
 		});
+	});
+
+	it("context repassa o replyTo e devolve a troca citada em quoted; replyTo inválido é 400", async () => {
+		const quoted = {
+			question: "Qual o prazo?",
+			answer: "30 dias.",
+			action: "responder",
+		};
+		service.context.mockResolvedValue({
+			turns: [],
+			quoted: { ...quoted, clientIp: "200.1.2.3" },
+		});
+		const res = await fastify.inject({
+			url: `/conversation/${id}/context?clientIp=200.1.2.3&replyTo=${turn.id}`,
+			headers: AUTH,
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.json()).toEqual({ turns: [], quoted });
+		expect(service.context).toHaveBeenCalledWith(id, "200.1.2.3", turn.id);
+		const bad = await fastify.inject({
+			url: `/conversation/${id}/context?clientIp=200.1.2.3&replyTo=abc`,
+			headers: AUTH,
+		});
+		expect(bad.statusCode).toBe(400);
+	});
+
+	it("detalhe devolve a mensagem citada em cada troca, para a citação reaparecer", async () => {
+		service.getById.mockResolvedValue({
+			id,
+			startedAt: at,
+			lastAt: at,
+			turns: [
+				{ ...turn, replyToInteractionId: null, replyToKind: null },
+				{
+					...turn,
+					id: "6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f",
+					replyToInteractionId: turn.id,
+					replyToKind: "equipe",
+				},
+			],
+			teamReplies: [],
+		});
+		const res = await fastify.inject({
+			url: `/conversation/${id}`,
+			headers: AUTH,
+		});
+		expect(res.statusCode).toBe(200);
+		expect(
+			res
+				.json()
+				.turns.map((t: Record<string, unknown>) => [
+					t.replyToInteractionId,
+					t.replyToKind,
+				]),
+		).toEqual([
+			[null, null],
+			[turn.id, "equipe"],
+		]);
 	});
 
 	it("listagem e detalhe exigem a chave interna: sem ela ou errada é 401 e nada é lido", async () => {

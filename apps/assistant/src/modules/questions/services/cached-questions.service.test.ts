@@ -242,6 +242,19 @@ describe("CachedQuestionsService", () => {
 		expect(fake.ask).toHaveBeenCalledTimes(2);
 	});
 
+	it("não usa o cache com mensagem citada, mesmo sem histórico (citada antiga)", async () => {
+		const fake = inner("answered", { standaloneQuestion: "Qual a taxa?" });
+		const service = cached(fake);
+		const quoted = {
+			kind: "lina" as const,
+			text: "A taxa é de US$ 10.",
+			question: "Qual a taxa?",
+		};
+		await service.ask({ ...ASK, quoted });
+		await service.ask({ ...ASK, quoted });
+		expect(fake.ask).toHaveBeenCalledTimes(2);
+	});
+
 	it("sem coleção ativa, não cacheia", async () => {
 		const fake = inner();
 		fake.collection = null;

@@ -22,6 +22,9 @@ export type InteractionRecord = {
 	conversationId?: string;
 	/** Só quando a reescrita foi usada (a API não aceita null). */
 	rewrittenQuestion?: string;
+	/** Só quando a mensagem citada foi conferida (mesma conversa e IP). */
+	replyToInteractionId?: string;
+	replyToKind?: "lina" | "pergunta" | "equipe";
 };
 
 /**

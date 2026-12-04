@@ -44,6 +44,12 @@ export const interactions = pgTable(
 		/** Conversa (gerada pelo assistente) e pergunta completa usada na busca, quando houve reescrita. */
 		conversationId: uuid("conversation_id"),
 		rewrittenQuestion: text("rewritten_question"),
+		/** Mensagem que a pessoa citou ao perguntar (mesma conversa, conferida pelo assistente). Sem FK: a gravação é assíncrona. */
+		replyToInteractionId: uuid("reply_to_interaction_id"),
+		/** Qual balão da troca citada: a resposta da Lina, a pergunta ou a resposta da equipe. */
+		replyToKind: varchar("reply_to_kind", { length: 10 }).$type<
+			"lina" | "pergunta" | "equipe"
+		>(),
 		/** uid do Firebase de quem perguntou logado (nunca o e-mail); null = anônimo. */
 		userId: varchar("user_id", { length: 128 }),
 		createdAt: timestamp("created_at").notNull().defaultNow(),

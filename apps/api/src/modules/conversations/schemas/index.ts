@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
 	AnswerActionSchema,
 	InteractionSchema,
+	ReplyKindSchema,
 } from "@/modules/interactions/schemas/index.js";
 import {
 	DateTimeSchema,
@@ -15,6 +16,8 @@ export const ConversationParamsSchema = z.object({ id: UuidSchema });
 /** IP de quem pergunta agora: só trocas dele entram no contexto. Ausente → contexto vazio. */
 export const ConversationContextQuerySchema = z.object({
 	clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
+	/** Troca que a pessoa citou: volta em `quoted` só se for desta conversa e do mesmo IP. */
+	replyTo: UuidSchema.optional(),
 });
 
 export const ListConversationsQuerySchema = PaginationQuerySchema;
@@ -48,11 +51,17 @@ export const TeamReplySchema = z.object({
 	updatedAt: DateTimeSchema,
 });
 
+/** Troca na conversa: a interação e a mensagem que ela citou (fora do /interaction público). */
+export const ConversationTurnSchema = InteractionSchema.extend({
+	replyToInteractionId: UuidSchema.nullable(),
+	replyToKind: ReplyKindSchema.nullable(),
+});
+
 export const ConversationSchema = z.object({
 	id: UuidSchema,
 	startedAt: DateTimeSchema,
 	lastAt: DateTimeSchema,
-	turns: z.array(InteractionSchema),
+	turns: z.array(ConversationTurnSchema),
 	/** Encaminhamentos das trocas acima, na ordem delas. */
 	teamReplies: z.array(TeamReplySchema),
 });
@@ -80,6 +89,8 @@ export const ContextTurnSchema = z.object({
 
 export const ConversationContextSchema = z.object({
 	turns: z.array(ContextTurnSchema),
+	/** A troca citada (`replyTo`), fora da janela de tempo; ausente se não for desta conversa e IP. */
+	quoted: ContextTurnSchema.optional(),
 });
 
 export type ConversationParams = z.infer<typeof ConversationParamsSchema>;

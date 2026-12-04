@@ -13,12 +13,14 @@ import {
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
 import { forgetConversation, rememberConversation } from "../lib/local-history";
+import { replyFromApi } from "../lib/reply";
 import { mergeTeamReplies } from "../lib/team-reply";
 import { askLina } from "../services/ask.action";
 import type {
   AskResult,
   Conversation,
   EndConversation,
+  ReplyTo,
   TeamReply,
   Turn,
 } from "../types";
@@ -33,7 +35,8 @@ export type SentFile = {
 
 type LinaChat = {
   turns: Turn[];
-  ask: (raw: string, referenceDate?: string) => boolean;
+  /** `replyTo`: a mensagem que a pergunta cita ("responder a mensagem"). */
+  ask: (raw: string, referenceDate?: string, replyTo?: ReplyTo) => boolean;
   /** Encerra a conversa atual (exclui os arquivos na API) e começa outra. */
   reset: () => void;
   /** Como reset, e a conversa sai do histórico local (botão "Encerrar conversa"). */
@@ -93,7 +96,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const ask = useCallback(
-    (raw: string, referenceDate?: string) => {
+    (raw: string, referenceDate?: string, replyTo?: ReplyTo) => {
       const question = raw.trim();
       if (question.length < 3 || busy) return false;
       const ref = referenceDate || date || todayInSaoPaulo();
@@ -101,7 +104,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       setNotice(null);
       setTurns((t) => [
         ...t,
-        { id, question, referenceDate: ref, status: "pending" },
+        { id, question, referenceDate: ref, status: "pending", replyTo },
       ]);
       // Fora de startTransition: senão a navegação para o chat espera a resposta chegar
       setBusy(true);
@@ -113,6 +116,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
         question,
         referenceDate: ref,
         conversationId: ensureId(),
+        replyTo,
       };
       askStream(input, {
         rewrite: (rewritten) => patch({ rewritten }),
@@ -238,6 +242,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
           interactionId: t.id,
           rewrittenQuestion: t.rewrittenQuestion,
         },
+        replyTo: replyFromApi(t),
       }));
       setTurns(mergeTeamReplies(mapped, c.teamReplies).turns);
       idRef.current = c.id;

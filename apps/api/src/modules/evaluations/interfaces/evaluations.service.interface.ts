@@ -1,5 +1,6 @@
 import type { EvaluationRow } from "@/infra/db/schema/index.js";
 import type {
+	CompareOption,
 	Comparison,
 	CreateEvaluationBody,
 	ListEvaluationsQuery,
@@ -14,4 +15,5 @@ export interface IEvaluationsService {
 	latest(): Promise<EvaluationRow>;
 	reportUrl(id: string): Promise<string>;
 	compare(ids?: string[]): Promise<Comparison>;
+	compareOptions(): Promise<CompareOption[]>;
 }

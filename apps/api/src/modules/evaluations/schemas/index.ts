@@ -137,7 +137,12 @@ export const ComparedRunSchema = z.object({
 		total: LatencyPairSchema,
 		generation: LatencyPairSchema,
 	}),
+	/** Acerto por categoria (respondível, abstenção, manipulação), `{ ok, total }` cada */
 	categories: EvaluationSummarySchema.shape.categories,
+	/** Perguntas da rodada: ids distintos do relatório; sem relatório, o total do summary */
+	questionCount: z.number().int().min(0),
+	/** Hash curto (8 hex) dos ids das perguntas: igual = mesma prova. null sem relatório */
+	questionSet: z.string().nullable(),
 	/** false quando o relatório do R2 sumiu ou não tem casos: as colunas dessa rodada vêm null */
 	reportAvailable: z.boolean(),
 });
@@ -156,6 +161,8 @@ export const QuestionResultSchema = z
 export const ComparisonSchema = z
 	.object({
 		runs: z.array(ComparedRunSchema),
+		/** Todas as rodadas fizeram a mesma prova (`questionSet` igual). false também quando falta relatório: avise "provas diferentes" */
+		sameQuestionSet: z.boolean(),
 		questions: z.array(
 			z.object({
 				id: z.string(),
@@ -193,6 +200,8 @@ export const ComparisonSchema = z
 						total: { medianMs: 2476, p90Ms: 4421 },
 						generation: { medianMs: 1971, p90Ms: 3322 },
 					},
+					questionCount: 48,
+					questionSet: "a1b2c3d4",
 					categories: [
 						{ name: "respondível", pass: { ok: 29, total: 30 } },
 						{ name: "abstenção", pass: { ok: 11, total: 12 } },
@@ -218,6 +227,8 @@ export const ComparisonSchema = z
 						retrieval: { ok: 38, total: 43 },
 					},
 					latency: { total: null, generation: null },
+					questionCount: 48,
+					questionSet: "a1b2c3d4",
 					categories: [
 						{ name: "respondível", pass: { ok: 27, total: 30 } },
 						{ name: "abstenção", pass: { ok: 12, total: 12 } },
@@ -226,6 +237,7 @@ export const ComparisonSchema = z
 					reportAvailable: true,
 				},
 			],
+			sameQuestionSet: true,
 			questions: [
 				{
 					id: "Q02",
@@ -245,6 +257,54 @@ export const ComparisonSchema = z
 		},
 	});
 
+// --- Seletor (GET /evaluation/compare/options) ---
+
+export const CompareOptionSchema = z.object({
+	id: UuidSchema,
+	createdAt: DateTimeSchema,
+	/** Pronto para um <select>: modelo · versão do prompt · modo · acerto */
+	label: z.string(),
+	/** Nome legível do modelo ("Claude Sonnet 5.5", "Ensemble (3 modelos)") */
+	model: z.string(),
+	/** "v14", extraído do nome da rodada */
+	promptVersion: z.string(),
+	retrievalMode: ComparedRunSchema.shape.retrievalMode,
+	graphCalibration: ComparedRunSchema.shape.graphCalibration,
+	pass: RatioSchema,
+	questionCount: ComparedRunSchema.shape.questionCount,
+	questionSet: ComparedRunSchema.shape.questionSet,
+});
+
+export const CompareOptionsSchema = z.array(CompareOptionSchema).meta({
+	example: [
+		{
+			id: "979c5323-b924-4bb4-818f-ace92b2ce2a3",
+			createdAt: "2026-12-04T23:27:00.993Z",
+			label: "Claude Sonnet 5.5 · v14 · vetor + grafo calibrado · 53/55",
+			model: "Claude Sonnet 5.5",
+			promptVersion: "v14",
+			retrievalMode: "vetor+grafo",
+			graphCalibration: "calibrado",
+			pass: { ok: 53, total: 55 },
+			questionCount: 55,
+			questionSet: "9f2c41ab",
+		},
+		{
+			id: "4a476a37-85d0-4b12-a4b5-7f552c16a2fa",
+			createdAt: "2026-12-04T23:04:48.689Z",
+			label: "Gemini 2.5 Flash · v11 · vetor + grafo calibrado · 47/55",
+			model: "Gemini 2.5 Flash",
+			promptVersion: "v11",
+			retrievalMode: "vetor+grafo",
+			graphCalibration: "calibrado",
+			pass: { ok: 47, total: 55 },
+			questionCount: 55,
+			questionSet: "9f2c41ab",
+		},
+	],
+});
+
+export type CompareOption = z.infer<typeof CompareOptionSchema>;
 export type Comparison = z.infer<typeof ComparisonSchema>;
 export type ComparedRun = z.infer<typeof ComparedRunSchema>;
 export type CompareQuery = z.infer<typeof CompareQuerySchema>;

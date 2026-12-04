@@ -229,6 +229,56 @@ describe("EvaluationsService", () => {
 			expect(out.runs.map((x) => x.id)).toEqual(["a", "b", "d", "e"]);
 		});
 
+		describe("compareOptions", () => {
+			const withPass = (id: string, pv: string, model: string, ok: number) => ({
+				...evalRow(id, pv, model),
+				summary: {
+					...body.summary,
+					sets: body.summary.sets.map((s) => ({ ...s, pass: r(ok, 10) })),
+				},
+			});
+			const rows = [
+				withPass("a", "v5+claude", "claude", 8),
+				withPass("b", "v5+gemini", "gemini", 9),
+				withPass("c", "v5+claude", "claude", 10), // antiga do mesmo modo: some
+				withPass("d", "v5", "nemotron", 8),
+			];
+
+			it("só a mais recente de cada modo, por acerto desc (empate: a mais nova)", async () => {
+				const { service, repo } = setup({ storage: storage() });
+				repo.findAll.mockResolvedValue({ rows, total: 4 });
+				const out = await service.compareOptions();
+				expect(out.map((x) => x.id)).toEqual(["b", "a", "d"]);
+				expect(out[0]).toMatchObject({
+					questionCount: 1,
+					pass: r(9, 10),
+				});
+			});
+
+			it("cache invalidado por rodada nova", async () => {
+				const st = storage();
+				const ctx = setup({
+					storage: { ...st, put: vi.fn().mockResolvedValue(undefined) },
+					cache: new CacheService({ redis: fakeRedis() }),
+				});
+				ctx.repo.findAll.mockResolvedValue({ rows, total: 4 });
+				await ctx.service.compareOptions();
+				await ctx.service.compareOptions();
+				expect(ctx.repo.findAll).toHaveBeenCalledTimes(1);
+				await ctx.service.create(body);
+				await ctx.service.compareOptions();
+				expect(ctx.repo.findAll).toHaveBeenCalledTimes(2);
+			});
+
+			it("sem rodadas é 404", async () => {
+				const { service, repo } = setup({ storage: storage() });
+				repo.findAll.mockResolvedValue({ rows: [], total: 0 });
+				await expect(service.compareOptions()).rejects.toMatchObject({
+					statusCode: 404,
+				});
+			});
+		});
+
 		it("sem ids e sem rodadas é 404; sem R2 é 503", async () => {
 			const { service, repo } = setup({ storage: storage() });
 			repo.findAll.mockResolvedValue({ rows: [], total: 0 });

@@ -39,4 +39,7 @@ export class EvaluationsController {
 		request: FastifyRequest<{ Querystring: CompareQuery }>,
 		reply: FastifyReply,
 	) => reply.send(await this.service.compare(request.query.ids));
+
+	compareOptions = async (_request: FastifyRequest, reply: FastifyReply) =>
+		reply.send(await this.service.compareOptions());
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
@@ -33,7 +33,7 @@ function Send({ ready, busy }: { ready: boolean; busy: boolean }) {
       type="submit"
       disabled={!ready}
       aria-label="Enviar pergunta"
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-teal text-on-accent transition-[transform,opacity] duration-150 active:scale-95 disabled:cursor-default disabled:opacity-35"
+      className="grid size-9 shrink-0 place-items-center rounded-full bg-teal text-on-accent transition-[scale,opacity] duration-150 active:scale-95 disabled:cursor-default disabled:opacity-35"
     >
       {busy ? (
         <span className="size-4 animate-spin rounded-full border-2 border-on-accent/30 border-t-on-accent" />
@@ -50,6 +50,7 @@ export function Composer({
   autoFocus,
   onAttach,
   tools,
+  typed,
   placeholder = "Digite sua pergunta…",
   className,
 }: {
@@ -60,9 +61,13 @@ export function Composer({
   /** Liga o clipe: imagem ou PDF que vai para a conversa (a Lina não lê). */
   onAttach?: (file: File) => void;
   tools?: ReactNode;
+  typed?: string;
   className?: string;
 }) {
   const [value, setValue] = useState("");
+  useEffect(() => {
+    if (typed !== undefined) setValue(typed);
+  }, [typed]);
   const ready = value.trim().length >= 3 && !busy;
   const send = () => {
     if (!ready) return;
@@ -88,6 +93,7 @@ export function Composer({
         </label>
         <textarea
           id="pergunta"
+          data-tour="composer"
           rows={1}
           value={value}
           onChange={(e) => setValue(e.target.value.slice(0, 500))}

@@ -365,6 +365,7 @@ export function ChatThread({
       {turns.map((t, i) => (
         <li
           key={t.id}
+          data-turn={t.id}
           className={cn("space-y-6", i >= initial.current && "animate-rise")}
         >
           <Question
@@ -406,7 +407,7 @@ export function Sugestoes({
             type="button"
             disabled={disabled}
             onClick={() => onPick(q)}
-            className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-border-strong bg-surface px-4 py-2 text-left text-[13.5px] text-ink transition-[transform,background-color] duration-150 hover:bg-surface-2 active:scale-[0.98] disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-border-strong bg-surface px-4 py-2 text-left text-[13.5px] text-ink transition-[scale,background-color] duration-150 hover:bg-surface-2 active:scale-[0.98] disabled:opacity-50"
           >
             {icon ? <Icon name="arrowUpRight" size={15} /> : null}
             {q}

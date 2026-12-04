@@ -77,6 +77,20 @@ function Empty({ action }: { action?: AnswerAction }) {
   );
 }
 
+function CollapseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Recolher a prévia (Ctrl+.)"
+      className="grid size-8 shrink-0 place-items-center rounded-[8px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink"
+    >
+      <Icon name="panelRight" size={17} />
+      <span className="sr-only">Recolher a prévia do documento</span>
+    </button>
+  );
+}
+
 export function SourceBrowser({
   source,
   action,
@@ -84,9 +98,11 @@ export function SourceBrowser({
   date,
   onOpenFull,
   searching,
+  onCollapse,
   className,
 }: {
   searching?: boolean;
+  onCollapse?: () => void;
   source?: Source;
   action?: AnswerAction;
   corpus: CorpusDoc[];
@@ -133,13 +149,18 @@ export function SourceBrowser({
   return (
     <aside
       aria-label="Documento citado"
-      className={cn("flex min-h-0 flex-col bg-surface-2", className)}
+      className={cn("relative flex min-h-0 flex-col bg-surface-2", className)}
     >
+      {onCollapse && !(source && doc) ? (
+        <span className="absolute top-3 right-3 z-10">
+          <CollapseButton onClick={onCollapse} />
+        </span>
+      ) : null}
       {source && doc ? (
         <div key={docId} className="doc-in flex min-h-0 flex-1 flex-col">
           <header className="border-border border-b bg-surface px-5 pt-4 pb-3.5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex items-start justify-between gap-1">
+              <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate font-semibold text-[15px] text-ink">
                   <Icon name="docs" size={16} className="shrink-0 text-teal" />
                   {shortTitle(doc.title)}
@@ -154,6 +175,7 @@ export function SourceBrowser({
                 <Icon name="external" size={16} />
                 <span className="sr-only">Abrir o documento</span>
               </button>
+              {onCollapse ? <CollapseButton onClick={onCollapse} /> : null}
             </div>
             <p className="mt-1 text-[13px] text-ink-soft">
               Versão {doc.version} · em vigor de {dmyDate(doc.validFrom)}{" "}

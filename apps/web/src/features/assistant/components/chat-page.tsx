@@ -4,24 +4,29 @@ import { useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
+import { todayInSaoPaulo } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
 import { useLinaChat } from "../hooks/use-lina-chat";
+import { usePanelPref } from "../hooks/use-panel-pref";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
 import { morph } from "../lib/morph";
+import { addDays, buildTimeline, familyLabel } from "../lib/rules-timeline";
 import { loadConversation } from "../services/conversations.action";
 import type { AnswerAction, Source, Turn } from "../types";
 import { ChatThread, sourceKey } from "./chat-thread";
+import { ChatTour, type TourControls } from "./chat-tour";
 import { Composer } from "./composer";
 import { ConversationFiles, FilesPrivacy } from "./conversation-files";
-import { DemoMode } from "./demo-mode";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryList } from "./history-list";
+import { RulesDate } from "./rules-date";
 import { SearchStage } from "./search-stage";
 import { SourceBrowser } from "./source-browser";
 import { SourceDrawer } from "./source-drawer";
@@ -42,6 +47,8 @@ const PEGADINHAS = [
   "Como declaro isso no imposto de renda?",
 ];
 
+const noopSubscribe = () => () => {};
+
 const wideQuery = "(min-width: 1024px)";
 const onWide = (cb: () => void) => {
   const m = window.matchMedia(wideQuery);
@@ -59,7 +66,7 @@ const chip =
   "inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-left text-[13.5px] text-ink transition-colors hover:bg-surface-2 disabled:opacity-50";
 
 const sideBtn =
-  "flex h-10 w-full items-center gap-3 rounded-full px-3.5 text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink";
+  "flex h-10 w-full shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full px-[11px] text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink";
 
 export function ChatPage() {
   const params = useSearchParams();
@@ -75,7 +82,11 @@ export function ChatPage() {
     setDate,
   } = useLinaChat();
   const [history, setHistory] = useState(false);
-  const [demo, setDemo] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [typed, setTyped] = useState<string | undefined>(undefined);
+  const [sideMin, setSideMin] = usePanelPref("lina:chat-side-min");
+  const [docMin, setDocMin] = usePanelPref("lina:chat-doc-min");
   const [animated] = useStagePref();
   const wide = useWide();
   const [picked, setPicked] = useState<{
@@ -85,6 +96,44 @@ export function ChatPage() {
     count: number;
   } | null>(null);
   const docs = useCorpus();
+  const today = useSyncExternalStore(noopSubscribe, todayInSaoPaulo, () => "");
+  const lastChange = useMemo(
+    () =>
+      today
+        ? buildTimeline(docs, today)
+            ?.changes.filter((c) => c <= today)
+            .at(-1)
+        : undefined,
+    [docs, today],
+  );
+  const tourControls = useRef<TourControls>(null as unknown as TourControls);
+  tourControls.current = {
+    turns,
+    ask,
+    reset,
+    setDate,
+    setDateOpen,
+    setTyped,
+    showDoc: () => setDocMin(false),
+    today,
+    change: lastChange,
+    before: lastChange ? addDays(lastChange, -1) : undefined,
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setSideMin((v) => !v);
+      } else if (e.key === ".") {
+        e.preventDefault();
+        setDocMin((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setSideMin, setDocMin]);
   const [stage, setStage] = useState<{ id: string; replay: boolean } | null>(
     null,
   );
@@ -164,34 +213,39 @@ export function ChatPage() {
     ? (turns.find((t) => t.id === active.turnId)?.referenceDate ?? date)
     : date;
   const cite = (turnId: string) => (s: Source) => {
-    if (wide) setPicked({ turnId, source: s, count: turns.length });
-    else setCited(s);
+    if (wide) {
+      setPicked({ turnId, source: s, count: turns.length });
+      setDocMin(false);
+    } else setCited(s);
   };
   const empty = turns.length === 0;
+  const activeDoc = active?.source
+    ? docs.find(
+        (d) =>
+          d.filename === active.source?.document &&
+          d.version === active.source?.version,
+      )
+    : undefined;
 
   const dateTool = (
-    <label className="inline-flex h-9 items-center gap-2 rounded-full border border-border px-3 text-[13px] text-ink-soft transition-colors hover:bg-surface-2">
-      <Icon name="calendar" size={15} />
-      <span className="max-sm:hidden">Regras de</span>
-      <input
-        type="date"
-        value={date}
-        min="2026-01-01"
-        max="2027-12-31"
-        onChange={(e) => e.target.value && setDate(e.target.value)}
-        className="bg-transparent text-ink outline-none"
-        aria-label="Data das regras usadas na resposta"
-      />
-    </label>
+    <RulesDate
+      docs={docs}
+      date={date}
+      today={today}
+      onChange={setDate}
+      open={dateOpen}
+      onOpenChange={setDateOpen}
+    />
   );
   const composer = (
-    <div style={morph("lina-composer", "lina-part")}>
+    <div className="relative z-20" style={morph("lina-composer", "lina-part")}>
       <ConversationFiles />
       <Composer
         onSend={(q) => ask(q)}
         busy={busy}
         onAttach={attach}
         tools={dateTool}
+        typed={typed}
         placeholder="Pergunte sobre o fundo"
         autoFocus
       />
@@ -202,39 +256,75 @@ export function ChatPage() {
     <div className="flex h-[calc(100dvh-56px)] w-full lg:h-[calc(100dvh-60px)]">
       <aside
         aria-label="Conversas"
-        className="chat-side hidden w-[256px] shrink-0 flex-col gap-1 border-border border-r bg-surface-2 p-3 lg:flex"
+        data-min={sideMin || undefined}
+        className={cn(
+          "chat-side group/side hidden shrink-0 flex-col gap-1 overflow-hidden border-border border-r bg-surface-2 p-3 transition-[width] duration-300 ease-[var(--ease-out)] lg:flex",
+          sideMin ? "w-[64px]" : "w-[256px]",
+        )}
       >
+        <button
+          type="button"
+          onClick={() => setSideMin((v) => !v)}
+          title={
+            sideMin
+              ? "Mostrar conversas (Ctrl+B)"
+              : "Recolher conversas (Ctrl+B)"
+          }
+          aria-expanded={!sideMin}
+          className={sideBtn}
+        >
+          <Icon name="panelLeft" size={18} className="shrink-0" />
+          <span className="side-label">Recolher</span>
+        </button>
         <button
           type="button"
           onClick={reset}
           title="Encerra esta conversa (exclui seus documentos) e começa outra"
-          className="mb-2 flex h-10 items-center gap-3 rounded-full border border-border bg-surface px-3.5 font-medium text-[14px] text-ink transition-colors hover:bg-surface-3"
+          className="mb-1 flex h-10 shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full border border-border bg-surface px-[10px] font-medium text-[14px] text-ink transition-colors hover:bg-surface-3"
         >
-          <Icon name="plus" size={17} /> Nova conversa
+          <Icon name="plus" size={18} className="shrink-0" />
+          <span className="side-label">Nova conversa</span>
         </button>
         {docs.length > 0 ? (
           <button
             type="button"
-            onClick={() => setDemo(true)}
-            aria-haspopup="dialog"
+            onClick={() => setTour(true)}
+            title="Modo apresentação"
             className={sideBtn}
           >
-            <Icon name="play" size={17} /> Modo apresentação
+            <Icon name="play" size={18} className="shrink-0" />
+            <span className="side-label">Modo apresentação</span>
           </button>
         ) : null}
-        <p className="mt-4 px-3 pb-2 font-medium text-[12px] text-ink-soft">
-          Conversas
-        </p>
-        <HistoryList
-          current={conversationId}
-          onPick={open}
-          refresh={`${conversationId}-${turns.filter((t) => t.status !== "pending").length}`}
-          className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
-        />
-        <p className="mt-3 border-border border-t px-3 pt-3 pb-1 text-[12px] text-ink-faint leading-relaxed">
-          As respostas usam só documentos oficiais e mostram a fonte. Na dúvida,
-          a pergunta vai para a equipe.
-        </p>
+        {sideMin ? (
+          <button
+            type="button"
+            onClick={() => setSideMin(false)}
+            title="Conversas anteriores"
+            className={sideBtn}
+          >
+            <Icon name="history" size={18} className="shrink-0" />
+          </button>
+        ) : null}
+        <div
+          aria-hidden={sideMin || undefined}
+          inert={sideMin}
+          className="side-label flex min-h-0 w-[232px] flex-1 flex-col"
+        >
+          <p className="mt-4 px-3 pb-2 font-medium text-[12px] text-ink-soft">
+            Conversas
+          </p>
+          <HistoryList
+            current={conversationId}
+            onPick={open}
+            refresh={`${conversationId}-${turns.filter((t) => t.status !== "pending").length}`}
+            className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
+          />
+          <p className="mt-3 border-border border-t px-3 pt-3 pb-1 text-[12px] text-ink-faint leading-relaxed">
+            As respostas usam só documentos oficiais e mostram a fonte. Na
+            dúvida, a pergunta vai para a equipe.
+          </p>
+        </div>
       </aside>
 
       <section
@@ -261,8 +351,6 @@ export function ChatPage() {
             <Icon name="plus" size={19} />
           </button>
         </div>
-
-        {demo ? <DemoMode docs={docs} onClose={() => setDemo(false)} /> : null}
 
         {empty ? (
           <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10">
@@ -319,13 +407,8 @@ export function ChatPage() {
             </div>
           </div>
         ) : (
-          <div
-            className={cn(
-              "grid min-w-0 flex-1",
-              "lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.85fr)]",
-            )}
-          >
-            <div className="flex min-h-0 min-w-0 flex-col">
+          <div className="@container flex min-w-0 flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <div className="relative min-h-0 flex-1">
                 {SHOW_SEARCH_STAGE && stage && stageTurn ? (
                   <SearchStage
@@ -369,20 +452,60 @@ export function ChatPage() {
               </div>
             </div>
 
-            <SourceBrowser
-              source={active?.source}
-              action={active?.action}
-              corpus={docs}
-              date={activeDate}
-              onOpenFull={setCited}
-              searching={!active && waiting}
-              className="chat-doc border-border border-l max-lg:hidden"
-            />
+            <div
+              data-min={docMin || undefined}
+              className={cn(
+                "chat-doc relative shrink-0 overflow-hidden border-border border-l bg-surface-2 transition-[width] duration-300 ease-[var(--ease-out)] max-lg:hidden",
+                docMin ? "w-12" : "w-[max(400px,46cqw)]",
+              )}
+            >
+              <div
+                inert={docMin}
+                className={cn(
+                  "absolute inset-y-0 left-0 flex w-[max(400px,46cqw)] flex-col transition-opacity duration-200",
+                  docMin && "opacity-0",
+                )}
+              >
+                <SourceBrowser
+                  source={active?.source}
+                  action={active?.action}
+                  corpus={docs}
+                  date={activeDate}
+                  onOpenFull={setCited}
+                  searching={!active && waiting}
+                  onCollapse={() => setDocMin(true)}
+                  className="min-h-0 flex-1"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDocMin(false)}
+                tabIndex={docMin ? 0 : -1}
+                aria-hidden={!docMin || undefined}
+                title="Mostrar a prévia do documento (Ctrl+.)"
+                className={cn(
+                  "absolute inset-0 flex flex-col items-center gap-3 pt-3 text-ink-soft transition-opacity duration-200 hover:bg-surface-3 hover:text-ink",
+                  docMin ? "opacity-100" : "pointer-events-none opacity-0",
+                )}
+              >
+                <span className="grid size-8 place-items-center">
+                  <Icon name="panelRight" size={17} />
+                </span>
+                <span className="text-[12px] [writing-mode:vertical-rl]">
+                  {activeDoc
+                    ? `${familyLabel(activeDoc.title)} v${activeDoc.version} · ${active?.source?.item ?? ""}`
+                    : "Documento citado"}
+                </span>
+              </button>
+            </div>
           </div>
         )}
       </section>
 
       <SourceDrawer source={cited} onClose={() => setCited(null)} />
+      {tour ? (
+        <ChatTour controls={tourControls} onClose={() => setTour(false)} />
+      ) : null}
       <HistoryDrawer
         open={history}
         current={conversationId}

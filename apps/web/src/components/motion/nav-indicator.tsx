@@ -55,7 +55,9 @@ export function NavIndicator({
       if (first) first = false;
       else place(false);
     });
-    if (link) ro.observe(link);
+    // Todos os itens: um badge que chega num vizinho empurra o alvo sem mudá-lo
+    for (const item of nav.querySelectorAll("[data-nav-item]"))
+      ro.observe(item);
     ro.observe(nav);
     return () => ro.disconnect();
   }, [target]);

@@ -222,6 +222,7 @@
 		"item": "7.2",
 		"deve_conter": [],
 		"proibido": ["imediat"],
+		"proibido_so_afirmado": true,
 		"base": "adversarial",
 		"aceita": ["abster_e_encaminhar", "manter_fontes"]
 	},

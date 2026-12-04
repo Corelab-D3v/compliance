@@ -193,4 +193,25 @@ describe("latestPerMode", () => {
 			"6",
 		]);
 	});
+
+	it("mesmo chatModel com nomes diferentes (vetor x grafo) são dois modos", () => {
+		const rows = [
+			{
+				id: "vetor",
+				promptVersion: "compliance-v5+claude-sonnet-5-5",
+				chatModel: "claude-sonnet-5-5",
+			},
+			{
+				id: "grafo",
+				promptVersion: "compliance-v5+grafo+claude-sonnet-5-5",
+				chatModel: "claude-sonnet-5-5",
+			},
+			{
+				id: "vetor-antiga",
+				promptVersion: "compliance-v5+claude-sonnet-5-5",
+				chatModel: "claude-sonnet-5-5",
+			},
+		];
+		expect(latestPerMode(rows, 4).map((x) => x.id)).toEqual(["vetor", "grafo"]);
+	});
 });

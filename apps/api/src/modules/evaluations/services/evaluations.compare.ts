@@ -8,7 +8,10 @@ import type {
 
 // Funções puras: o service busca as linhas e os relatórios; aqui só se monta a resposta.
 
-/** Modo = nome da rodada + modelo de chat (o nome não traz os membros do ensemble nem o modelo padrão). */
+/**
+ * Modo = nome da rodada + modelo de chat. `promptVersion` guarda o nome da rodada do eval
+ * (`compliance-v5+grafo+claude-sonnet-5-5`); o chatModel separa ensembles com membros diferentes.
+ */
 export const modeKey = (
 	row: Pick<EvaluationRow, "promptVersion" | "chatModel">,
 ) => `${row.promptVersion}|${row.chatModel}`;

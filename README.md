@@ -113,7 +113,11 @@ Outros comandos úteis: `npm test` (testes da API), `npm run lint`, `npm run typ
 
 Tudo é fictício: a estrutura de investimento, o regulamento e suas versões, a FAQ, a tabela de taxas, as políticas e os clientes. Os documentos de [`apps/assistant/corpus`](apps/assistant/corpus) partem do kit do desafio e foram ampliados (regulamento 2.1, política de perfil do investidor, termo de ciência de riscos, política de comunicações). A política KYC v1.2 traz quatro regras que dependem de documento da pessoa (classe Horizonte Plus só para investidor qualificado, PEP, menor de idade representado e comprovação de origem acima de US$ 50.000); em todas, quem confere o documento é a equipe. As personas de [`demo/personas`](demo/personas/README.md) trazem em cada arquivo a faixa "FICTÍCIO". Nenhuma regra aqui representa a Glina ou um produto de investimento real.
 
-## Licenças
+## Uso de IA e licenças
+
+- [Uso de IA neste projeto](docs/uso-de-ia.md): quais modelos a Lina usa e para quê, o que sai para fora (os arquivos do cliente vão para a Anthropic) e como a IA foi usada no desenvolvimento.
+- [Segurança da IA](docs/seguranca-ia.md): testes contra prompt injection e manipulação, com resultado, defesa e limite de cada um.
+- **Vídeos da página inicial:** `apps/web/public/home/hero*` são usados com autorização do autor, não estão cobertos pela licença do repositório e não podem ser reutilizados sem autorização dele. Créditos e lista dos arquivos em [`apps/web/public/home/CREDITOS.md`](apps/web/public/home/CREDITOS.md). <!-- TODO: nome do autor -->
 
 O edital só aceita dependências com licença permissiva (nada de GPL ou AGPL). Licenças conferidas no `package-lock.json`.
 

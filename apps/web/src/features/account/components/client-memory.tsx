@@ -134,10 +134,10 @@ export function ClientMemory({ initial }: { initial: MyMemory | null }) {
               Lembrar das minhas conversas
             </p>
             <p className="mt-0.5 max-w-[60ch] text-[13px] text-ink-soft leading-relaxed">
-              Ligada, a Lina guarda um resumo curto de cada pergunta que você
-              faz logado e pode retomar isso numa conversa nova. CPF, e-mail e
-              telefone saem mascarados, e nada do que está nos seus arquivos é
-              guardado. Desligar apaga tudo.
+              Vem ligada: a Lina guarda um resumo curto de cada pergunta que
+              você faz logado e pode retomar isso numa conversa nova. CPF,
+              e-mail e telefone saem mascarados, e nada do que está nos seus
+              arquivos é guardado. Desligar apaga tudo.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 pt-0.5">

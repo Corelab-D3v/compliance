@@ -167,7 +167,7 @@ export async function meRoutes(app: FastifyInstance) {
 	);
 }
 
-/** Consentimento da memória, para o assistente (chave interna). Sem linha = desligada. */
+/** Consentimento da memória, para o assistente (chave interna). Sem linha = ligada (padrão). */
 export async function memoryConsentRoutes(app: FastifyInstance) {
 	const fastify = app.withTypeProvider<ZodTypeProvider>();
 	const controller = container.resolve<MeController>("meController");

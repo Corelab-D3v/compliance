@@ -1229,6 +1229,14 @@ export const EN: Record<string, string> = {
   "Só a equipe de compliance responde aqui. Entre com uma conta da equipe para escrever a resposta.":
     "Only the compliance team answers here. Sign in with a team account to write the answer.",
   "Anexar imagem ou PDF da equipe": "Attach a team image or PDF",
+  "Números da última avaliação": "Numbers from the last evaluation",
+  "perguntas do gabarito acertadas": "answer-key questions answered right",
+  "citaram o trecho certo": "cited the right passage",
+  "tempo mediano de resposta": "median answer time",
+  "toda resposta com fonte": "every answer with a source",
+  "Última avaliação, em": "Last evaluation, on",
+  "Ver como medimos": "See how we measure",
+  "perguntas até hoje.": "questions so far.",
   "Rascunhos do FAQ": "FAQ drafts",
   "Respostas da equipe que podem virar item oficial. Nada daqui chega à Lina antes de alguém revisar, aprovar e publicar.":
     "Team answers that can become official items. Nothing here reaches Lina until someone reviews, approves and publishes it.",

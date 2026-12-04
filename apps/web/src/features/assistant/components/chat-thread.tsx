@@ -211,10 +211,12 @@ function Question({
 function SourceChip({
   source,
   on,
+  fresh,
   onClick,
 }: {
   source: Source;
   on?: boolean;
+  fresh?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -224,6 +226,7 @@ function SourceChip({
       aria-pressed={on}
       className={cn(
         "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] pointer-coarse:h-11 transition-[border-color,background-color,color] duration-150",
+        fresh && "cite-pulse",
         on
           ? "border-teal-mist bg-teal-soft text-teal-strong"
           : "border-border bg-surface-2 text-ink-soft hover:border-border-strong hover:text-ink",
@@ -247,10 +250,13 @@ function Resposta({
   split,
   activeKey,
   last,
+  fresh,
 }: {
   onReply?: (r: ReplyTo) => void;
   turn: Turn;
   last?: boolean;
+  /** A resposta acabou de chegar (não veio do histórico): selo e fontes animam uma vez. */
+  fresh?: boolean;
   split?: boolean;
   activeKey?: string;
   onCite: (s: Source) => void;
@@ -305,7 +311,7 @@ function Resposta({
     ) : null;
   const meta = (
     <>
-      <DecisionChip action={a.action} />
+      <DecisionChip action={a.action} animate={fresh} />
       {/* Uma frase só no caso "hoje", para a tradução (EN) pegar a expressão inteira */}
       <span>
         {ref === todayInSaoPaulo() ? (
@@ -363,6 +369,7 @@ function Resposta({
               key={sourceKey(s)}
               source={s}
               on={activeKey === sourceKey(s)}
+              fresh={fresh}
               onClick={() => onCite(s)}
             />
           ))}
@@ -376,6 +383,7 @@ function Resposta({
             corpus={corpus}
             date={turn.referenceDate}
             onOpen={onCite}
+            className={fresh ? "cite-pulse" : undefined}
           />
           {rest.length ? (
             <div className="flex flex-wrap gap-1.5">
@@ -383,6 +391,7 @@ function Resposta({
                 <SourceChip
                   key={sourceKey(s)}
                   source={s}
+                  fresh={fresh}
                   onClick={() => onCite(s)}
                 />
               ))}
@@ -468,11 +477,18 @@ export function ChatThread({
 }) {
   // Só as trocas novas sobem; as que já existiam (vindas da prévia) chegam pela transição
   const initial = useRef(turns.length);
+  // Visto pendente/aguardando nesta tela = chegou ao vivo. Conversa reaberta chega pronta e não anima.
+  const seenPending = useRef(new Set<string>());
+  const seenWaiting = useRef(new Set<string>());
   return (
     <ol className={cn("space-y-10", compact && "space-y-6")}>
       {turns.map((t, i) => {
         const interactionId = t.answer?.interactionId;
         const { replyTo, teamReply } = t;
+        if (t.status === "pending") seenPending.current.add(t.id);
+        const waiting = t.status === "done" && isForwarded(t);
+        if (waiting && teamReply?.status !== "respondida")
+          seenWaiting.current.add(t.id);
         return (
           <li
             key={t.id}
@@ -515,10 +531,12 @@ export function ChatThread({
               split={split}
               activeKey={activeKey}
               last={i === turns.length - 1}
+              fresh={seenPending.current.has(t.id)}
             />
             {teamReply?.status === "respondida" ? (
               <TeamReplyBubble
                 reply={teamReply}
+                live={seenWaiting.current.has(t.id)}
                 onReply={
                   onReply
                     ? () =>
@@ -529,7 +547,7 @@ export function ChatThread({
                     : undefined
                 }
               />
-            ) : t.status === "done" && isForwarded(t) ? (
+            ) : waiting ? (
               <TeamWaiting />
             ) : null}
           </li>

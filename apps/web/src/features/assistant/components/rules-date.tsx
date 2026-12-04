@@ -142,7 +142,7 @@ function Ruler({
                     <span
                       key={v.version}
                       className={cn(
-                        "absolute inset-y-0 flex items-center overflow-hidden rounded-[4px] pl-1.5 font-semibold text-[10px] text-on-accent transition-opacity duration-200",
+                        "absolute inset-y-0 flex items-center overflow-hidden rounded-[4px] pl-1.5 font-semibold text-[10px] text-on-accent transition-opacity duration-[240ms] ease-[var(--ease-out)]",
                         v.to
                           ? "bg-orange"
                           : v.from > tl.start
@@ -202,18 +202,18 @@ function Ruler({
           className="absolute inset-y-0 right-0 cursor-ew-resize touch-none rounded-[6px] outline-none focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2"
           style={{ left: LABEL_W }}
         >
+          {/* Agulha por translate (ver VigenciaRuler): caixa da largura da trilha, à esquerda dela */}
           <div
             aria-hidden="true"
-            className={cn(
-              "absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-ink",
-              !dragging &&
-                "transition-[left] duration-300 ease-[var(--ease-out)]",
-            )}
-            style={{ left: `${at * 100}%` }}
+            data-drag={dragging || undefined}
+            className="ruler-needle pointer-events-none absolute -top-1 -bottom-1 right-full w-full"
+            style={{ translate: `${at * 100}% 0` }}
           >
-            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[6px] bg-inverse px-1.5 py-0.5 font-semibold text-[11px] text-on-inverse tabular-nums">
-              {dmy(shown)}
-            </span>
+            <div className="absolute inset-y-0 right-0 w-0.5 translate-x-1/2 rounded-full bg-ink">
+              <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[6px] bg-inverse px-1.5 py-0.5 font-semibold text-[11px] text-on-inverse tabular-nums">
+                {dmy(shown)}
+              </span>
+            </div>
           </div>
         </div>
       </div>

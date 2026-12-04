@@ -1395,12 +1395,12 @@ body {
   html {
     scroll-behavior: smooth;
   }
-  [data-reveal-state="wait"]:not([data-reveal="stagger"]),
+  [data-reveal-state="wait"]:not([data-reveal="stagger"], [data-reveal="grow"]),
   [data-reveal="stagger"][data-reveal-state="wait"] > * {
     opacity: 0;
     translate: 0 28px;
   }
-  [data-reveal-state="in"]:not([data-reveal="stagger"]),
+  [data-reveal-state="in"]:not([data-reveal="stagger"], [data-reveal="grow"]),
   [data-reveal="stagger"][data-reveal-state="in"] > * {
     transition:
       opacity 700ms var(--ease-out),
@@ -1408,6 +1408,11 @@ body {
   }
   [data-reveal="stagger"][data-reveal-state="in"] > * {
     transition-delay: calc(min(var(--i, 0), 6) * 80ms);
+  }
+  /* Barras: escondidas fora da tela; ao entrar, a animação de .bar-grow recomeça */
+  [data-reveal="grow"][data-reveal-state="wait"] .bar-grow {
+    animation: none;
+    transform: scaleY(0);
   }
 
   @supports (animation-timeline: scroll()) {
@@ -1616,7 +1621,7 @@ html.vt-hero::view-transition-old(chat-doc) {
   background-image: linear-gradient(var(--teal-mist), var(--teal-mist));
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  animation: hl-sweep 650ms cubic-bezier(0.65, 0, 0.35, 1) 260ms both;
+  animation: hl-sweep 300ms var(--ease-out) 320ms both;
 }
 @keyframes hl-sweep {
   from {
@@ -1678,5 +1683,145 @@ html[data-lang="en"]:not([data-i18n-ready]) body {
 @keyframes i18n-fallback {
   to {
     opacity: 1;
+  }
+}
+
+/*
+ * "Toda resposta tem fonte": adornos que animam uma vez por evento (150–300 ms, ease-out, só
+ * transform/opacity, ou clip-path/stroke-dashoffset quando é desenho). O conteúdo nunca espera:
+ * só o enfeite se mexe. Com movimento reduzido, a regra global acima leva tudo ao estado final.
+ */
+
+/* Chip/cartão de fonte: a borda acende uma vez quando a resposta chega */
+.cite-pulse {
+  position: relative;
+}
+.cite-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--teal);
+  opacity: 0;
+  pointer-events: none;
+  animation: cite-pulse 300ms var(--ease-out) 150ms both;
+}
+@keyframes cite-pulse {
+  40% {
+    opacity: 0.6;
+  }
+}
+
+/* Selo de decisão: ✓ que se desenha, seta que desliza, escudo que assenta */
+.decision-draw {
+  stroke-dasharray: 1;
+  --len: 1;
+  animation: draw 300ms var(--ease-out) 120ms both;
+}
+.decision-slide {
+  animation: decision-slide 260ms var(--ease-out) 80ms both;
+}
+@keyframes decision-slide {
+  from {
+    opacity: 0;
+    transform: translate(-5px, 5px);
+  }
+}
+.decision-settle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: decision-settle 280ms var(--ease-out) 80ms both;
+}
+@keyframes decision-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(1.12);
+  }
+}
+
+/* Arquivo: o anel fecha e o ✓ se desenha só na troca de estado (transição, nada em loop) */
+.file-ring,
+.file-check {
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 250ms var(--ease-out);
+}
+.file-check {
+  transition-delay: 150ms;
+}
+.fade-up {
+  animation: fade-up 220ms var(--ease-out) both;
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+/* Resposta da equipe chegando ao vivo: sobe e a borda brilha uma vez */
+.team-arrive {
+  animation: team-arrive 260ms var(--ease-out) both;
+}
+@keyframes team-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.team-arrive .team-glow {
+  position: relative;
+}
+.team-arrive .team-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 1px var(--teal),
+    0 0 0 4px var(--teal-mist);
+  opacity: 0;
+  pointer-events: none;
+  animation: cite-pulse 300ms var(--ease-out) 220ms both;
+}
+
+/* Régua de vigência: a agulha desliza (translate, nunca left) e a versão em vigor acende */
+.ruler-needle {
+  transition: translate 240ms var(--ease-out);
+}
+.ruler-needle[data-drag] {
+  transition: none;
+}
+.ruler-on {
+  transition: opacity 240ms var(--ease-out);
+}
+
+/* Barras crescem da base, uma coluna depois da outra */
+.bar-grow {
+  transform-origin: bottom;
+  animation: grow-y 300ms var(--ease-out) calc(min(var(--i, 0), 6) * 20ms) both;
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Item citado no leitor do documento: o fundo marca-texto varre da esquerda para a direita e fica */
+.hl-box {
+  position: relative;
+  isolation: isolate;
+}
+.hl-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--orange-soft);
+  animation: hl-box 300ms var(--ease-out) 400ms both;
+}
+@keyframes hl-box {
+  from {
+    clip-path: inset(0 100% 0 0);
   }
 }

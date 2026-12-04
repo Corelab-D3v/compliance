@@ -236,9 +236,10 @@ function Converge({ shown }: { shown: boolean }) {
   return (
     <div
       aria-hidden="true"
+      // As duas linhas se desenham de cima para baixo, das colunas até a lista final
       className={cn(
-        "relative h-9 transition-opacity duration-300",
-        shown ? "opacity-100" : "opacity-0",
+        "relative h-9 transition-[clip-path] duration-300 ease-[var(--ease-out)]",
+        shown ? "[clip-path:inset(0)]" : "[clip-path:inset(0_0_100%_0)]",
       )}
     >
       <svg
@@ -283,7 +284,7 @@ function Bar({
     >
       <span
         className={cn(
-          "block h-full origin-left animate-[grow-x_500ms_var(--ease-out)_both] rounded-full",
+          "block h-full origin-left animate-[grow-x_300ms_var(--ease-out)_both] rounded-full",
           className,
         )}
         style={{
@@ -478,26 +479,31 @@ function FusedRow({
               aria-hidden="true"
               className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-3"
             >
+              {/* Vetor e grafo crescem juntos a partir de 0: recorte da esquerda para a direita */}
               <span
                 className={cn(
-                  "h-full bg-series-1 transition-[width] duration-500 ease-[var(--ease-out)]",
-                  g ? "rounded-l-full" : "rounded-full",
+                  "flex h-full w-full transition-[clip-path] duration-300 ease-[var(--ease-out)]",
+                  shown
+                    ? "[clip-path:inset(0)]"
+                    : "[clip-path:inset(0_100%_0_0)]",
                 )}
-                style={{
-                  width: shown ? `${(v / (max || 1)) * 100}%` : "0%",
-                  transitionDelay: `${delay}ms`,
-                }}
-              />
-              <span
-                className={cn(
-                  "h-full bg-series-4 transition-[width] duration-500 ease-[var(--ease-out)]",
-                  v ? "ml-px rounded-r-full" : "rounded-full",
-                )}
-                style={{
-                  width: shown ? `${(g / (max || 1)) * 100}%` : "0%",
-                  transitionDelay: `${delay + 120}ms`,
-                }}
-              />
+                style={{ transitionDelay: `${delay}ms` }}
+              >
+                <span
+                  className={cn(
+                    "h-full bg-series-1",
+                    g ? "rounded-l-full" : "rounded-full",
+                  )}
+                  style={{ width: `${(v / (max || 1)) * 100}%` }}
+                />
+                <span
+                  className={cn(
+                    "h-full bg-series-4",
+                    v ? "ml-px rounded-r-full" : "rounded-full",
+                  )}
+                  style={{ width: `${(g / (max || 1)) * 100}%` }}
+                />
+              </span>
             </span>
             <span className="shrink-0 font-medium text-[13px] text-ink tabular-nums">
               {num(h.rrfScore, 4)}

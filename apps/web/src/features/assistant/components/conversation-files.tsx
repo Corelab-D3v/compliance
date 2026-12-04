@@ -9,6 +9,64 @@ import { filesSummary } from "../lib/files-summary";
 export const FILES_READ_NOTICE =
   "A Lina lê seus arquivos para adiantar a conferência; quem decide é a equipe. Os arquivos e o que foi lido são apagados ao encerrar a conversa.";
 
+type FileStatus = "sending" | "sent" | "refused";
+
+/**
+ * Anel parado enquanto envia; ao ser lido, o anel fecha e o ✓ se desenha (transição de CSS: só anima
+ * na troca de estado, então um arquivo que já chega lido aparece pronto). Recusado: ⚠ discreto.
+ */
+function FileMark({
+  status,
+  className = "mt-0.5",
+}: {
+  status: FileStatus;
+  className?: string;
+}) {
+  if (status === "refused")
+    return (
+      <Icon
+        name="alert"
+        size={14}
+        className={cn("fade-up shrink-0 text-danger", className)}
+      />
+    );
+  const sent = status === "sent";
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={cn(
+        "shrink-0 -rotate-90 transition-colors duration-200",
+        className,
+        sent ? "text-success" : "text-ink-faint",
+      )}
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        pathLength={1}
+        className="file-ring"
+        style={{ strokeDashoffset: sent ? 0 : 0.7 }}
+      />
+      <path
+        d="M8 12.3l2.8 2.7L16 9.5"
+        pathLength={1}
+        transform="rotate(90 12 12)"
+        className="file-check"
+        style={{ strokeDashoffset: sent ? 0 : 1 }}
+      />
+    </svg>
+  );
+}
+
 /** Arquivos da conversa num resumo de uma linha ("5 arquivos enviados"), que abre a lista. */
 export function ConversationFiles() {
   const { files, notice } = useLinaChat();
@@ -20,11 +78,16 @@ export function ConversationFiles() {
       {files.length ? (
         <details className="group/files px-1 text-[12.5px]">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full text-ink-soft pointer-coarse:min-h-11 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-            {sending ? (
-              <span className="size-3 shrink-0 animate-spin rounded-full border-2 border-ink-faint border-t-transparent" />
-            ) : (
-              <Icon name="clip" size={14} className="shrink-0" />
-            )}
+            <FileMark
+              status={
+                sending
+                  ? "sending"
+                  : files.some((f) => f.status === "sent")
+                    ? "sent"
+                    : "refused"
+              }
+              className=""
+            />
             {head}
             {head && tail ? <span aria-hidden>·</span> : null}
             {tail ? <span className="text-danger">{tail}</span> : null}
@@ -40,18 +103,7 @@ export function ConversationFiles() {
           >
             {files.map((f) => (
               <li key={f.key} className="flex min-w-0 items-start gap-1.5">
-                {f.status === "sending" ? (
-                  <span className="mt-0.5 size-3 shrink-0 animate-spin rounded-full border-2 border-ink-faint border-t-transparent" />
-                ) : (
-                  <Icon
-                    name={f.status === "sent" ? "checkCircle" : "alert"}
-                    size={14}
-                    className={cn(
-                      "mt-0.5 shrink-0",
-                      f.status === "sent" ? "text-success" : "text-danger",
-                    )}
-                  />
-                )}
+                <FileMark status={f.status} />
                 <span className="min-w-0">
                   <span className="block truncate text-ink">{f.name}</span>
                   {f.status === "refused" ? (

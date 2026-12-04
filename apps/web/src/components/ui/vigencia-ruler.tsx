@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 export type RulerVersion = {
@@ -50,6 +50,7 @@ export function VigenciaRuler({
   className?: string;
 }) {
   const track = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
   const { start, end } = rulerDomain(versions, today);
   const at = (ms: number) =>
     Math.min(100, Math.max(0, ((ms - start) / (end - start)) * 100));
@@ -66,6 +67,7 @@ export function VigenciaRuler({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!onChange) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
     setFromX(e.clientX);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -111,6 +113,8 @@ export function VigenciaRuler({
         }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
         onKeyDown={onKey}
         className={cn(
           "relative rounded-[4px] outline-offset-4",
@@ -130,7 +134,7 @@ export function VigenciaRuler({
               className={cn(
                 "absolute inset-y-0 flex items-center overflow-hidden border-r-2 border-surface px-2 font-mono text-[11px] transition-colors duration-200",
                 on
-                  ? "bg-teal text-on-accent"
+                  ? "bg-surface-3 text-on-accent"
                   : future
                     ? "border border-teal-mist border-dashed bg-surface text-teal"
                     : "bg-surface-3 text-ink-faint",
@@ -138,16 +142,29 @@ export function VigenciaRuler({
               )}
               style={{ left: `${from}%`, width: `${Math.max(0, to - from)}%` }}
             >
-              <span className="truncate">v{v.version}</span>
+              {/* A versão que passa a valer acende e a que deixa de valer esmaece (só opacidade) */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "ruler-on absolute inset-0 bg-teal",
+                  on ? "opacity-100" : "opacity-0",
+                )}
+              />
+              <span className="relative truncate">v{v.version}</span>
             </div>
           );
         })}
+        {/* Agulha por translate: a caixa tem a largura da trilha e fica toda à esquerda dela, então
+            X% é a posição na trilha e nada transborda para a direita (sem rolagem horizontal) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-y-1.5 w-0.5 -translate-x-1/2 bg-amber"
-          style={{ left: `${pos}%` }}
+          data-drag={dragging || undefined}
+          className="ruler-needle pointer-events-none absolute -inset-y-1.5 right-full w-full"
+          style={{ translate: `${pos}% 0` }}
         >
-          <span className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 rounded-[2px] bg-amber ring-2 ring-surface" />
+          <div className="absolute inset-y-0 right-0 w-0.5 translate-x-1/2 bg-amber">
+            <span className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 rounded-[2px] bg-amber ring-2 ring-surface" />
+          </div>
         </div>
       </div>
       <div className="relative mt-1.5 h-4 font-mono text-[10.5px] text-ink-faint">

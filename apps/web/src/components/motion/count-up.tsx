@@ -2,15 +2,22 @@
 
 import { useEffect, useRef } from "react";
 
-const fmt = (n: number) => Math.round(n).toLocaleString("pt-BR");
+const format = (n: number, decimals = 0) =>
+  n.toLocaleString("pt-BR", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
 
 export function CountUp({
   value,
   duration = 1200,
+  decimals = 0,
   className,
 }: {
   value: number;
   duration?: number;
+  /** Casas decimais ("3,8 s"); o padrão é inteiro. */
+  decimals?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -24,7 +31,7 @@ export function CountUp({
       el.getBoundingClientRect().top < window.innerHeight
     )
       return;
-    el.textContent = fmt(0);
+    el.textContent = format(0, decimals);
     let raf = 0;
     const io = new IntersectionObserver(
       ([e]) => {
@@ -33,7 +40,7 @@ export function CountUp({
         const t0 = performance.now();
         const tick = (t: number) => {
           const p = Math.min(1, (t - t0) / duration);
-          el.textContent = fmt(value * (1 - (1 - p) ** 4));
+          el.textContent = format(value * (1 - (1 - p) ** 4), decimals);
           if (p < 1) raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
@@ -44,13 +51,13 @@ export function CountUp({
     return () => {
       io.disconnect();
       cancelAnimationFrame(raf);
-      el.textContent = fmt(value);
+      el.textContent = format(value, decimals);
     };
-  }, [value, duration]);
+  }, [value, duration, decimals]);
 
   return (
     <span ref={ref} className={className}>
-      {fmt(value)}
+      {format(value, decimals)}
     </span>
   );
 }

@@ -70,6 +70,7 @@ export const extractionSchema = z.object({
         pep: z.boolean().nullish(),
       }),
       legivel: z.boolean(),
+      resumo: z.string().nullish(),
       alertas: z.array(
         z.enum([
           "instrucao_suspeita",

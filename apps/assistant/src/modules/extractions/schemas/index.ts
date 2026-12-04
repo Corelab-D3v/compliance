@@ -41,22 +41,33 @@ const MoneySchema = z.object({
 
 const DateSchema = z.object({ descricao: text(160), data: text(40) });
 
-/** O que a leitura de um arquivo devolve. Campos fora desta lista são descartados (zod remove). */
-export const ExtractionSchema = z.object({
-	tipoDocumento: z.enum(DOCUMENT_TYPES),
-	campos: z.object({
-		nome: text(160).nullish(),
-		documentoIdentificador: text(60).nullish(),
-		endereco: text(240).nullish(),
-		valores: list(MoneySchema, MAX_VALUES).nullish(),
-		/** Parcelas de origem que o próprio documento diz não ter comprovação anexada. */
-		parcelasSemEvidencia: list(MoneySchema, 6).nullish(),
-		datas: list(DateSchema, 8).nullish(),
-		pep: z.boolean().nullish(),
-	}),
-	legivel: z.boolean(),
-	alertas: list(z.enum(ALERTS), ALERTS.length),
-});
+/**
+ * O que a leitura de um arquivo devolve. Campos fora desta lista são descartados (zod remove).
+ * `resumo` só vale para "outro" (o que é o material, sem dados pessoais); nos outros tipos vira null.
+ */
+export const ExtractionSchema = z
+	.object({
+		tipoDocumento: z.enum(DOCUMENT_TYPES),
+		campos: z.object({
+			nome: text(160).nullish(),
+			documentoIdentificador: text(60).nullish(),
+			endereco: text(240).nullish(),
+			valores: list(MoneySchema, MAX_VALUES).nullish(),
+			/** Parcelas de origem que o próprio documento diz não ter comprovação anexada. */
+			parcelasSemEvidencia: list(MoneySchema, 6).nullish(),
+			datas: list(DateSchema, 8).nullish(),
+			pep: z.boolean().nullish(),
+		}),
+		legivel: z.boolean(),
+		alertas: list(z.enum(ALERTS), ALERTS.length),
+		resumo: text(240).nullish(),
+	})
+	// overwrite (não transform): o schema também serializa a resposta
+	.overwrite((e) =>
+		e.tipoDocumento === "outro" || e.resumo == null
+			? e
+			: { ...e, resumo: null },
+	);
 
 const CURRENCY: Record<string, string> = {
 	R$: "BRL",

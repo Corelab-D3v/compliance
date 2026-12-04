@@ -122,6 +122,12 @@ export function ReadingSummary({
       {alertas.includes("possivel_adulteracao") ? (
         <Note tone="attention">Sinais visíveis de edição no arquivo.</Note>
       ) : null}
+      {alertas.includes("valores_truncados") ? (
+        <Note tone="attention">
+          O arquivo tem mais valores do que a leitura guarda: confira o resto no
+          próprio arquivo.
+        </Note>
+      ) : null}
     </div>
   );
 }

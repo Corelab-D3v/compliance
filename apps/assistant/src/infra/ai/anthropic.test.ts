@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { anthropicChat } from "./anthropic.js";
+import { AIReplyError, anthropicChat, anthropicReader } from "./anthropic.js";
 import { AIBusyError, AIError } from "./nvidia.js";
 
 const answer = (content: object[], stop_reason = "end_turn") =>
@@ -139,5 +139,51 @@ describe("anthropicChat", () => {
 				chat(fetchImpl).completeJson("S", "U"),
 			).rejects.toBeInstanceOf(AIError);
 		}
+	});
+});
+
+describe("anthropicReader", () => {
+	const reader = (fetchImpl: typeof fetch) =>
+		anthropicReader({
+			apiKey: "k",
+			model: "claude-x",
+			timeoutS: 5,
+			baseUrl: "http://anthropic.test/v1",
+			fetchImpl,
+			retryDelaysMs: [0, 0],
+		});
+	const PDF = { mime: "application/pdf", data: Buffer.from("%PDF") };
+
+	it("teto de saída maior que o da resposta: extrato longo cabe", async () => {
+		const fetchImpl = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(answer([{ type: "text", text: "{}" }]));
+		await reader(fetchImpl).readJson("S", PDF, "I");
+		const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body));
+		expect(body.max_tokens).toBe(16384);
+	});
+
+	it("JSON cortado (max_tokens ou texto incompleto) e vazio: AIReplyError, que vale nova tentativa", async () => {
+		const cut =
+			'{"tipoDocumento":"declaracao_origem","campos":{"valores":[{"descricao":"Transf';
+		for (const res of [
+			answer([{ type: "text", text: cut }], "max_tokens"),
+			answer([{ type: "text", text: cut }]),
+			answer([]),
+		]) {
+			const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(res);
+			await expect(
+				reader(fetchImpl).readJson("S", PDF, "I"),
+			).rejects.toBeInstanceOf(AIReplyError);
+		}
+		// Recusa não é formato: não se repete
+		const refused = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(answer([{ type: "text", text: "{}" }], "refusal"));
+		const err = await reader(refused)
+			.readJson("S", PDF, "I")
+			.catch((e: Error) => e);
+		expect(err).toBeInstanceOf(AIError);
+		expect(err).not.toBeInstanceOf(AIReplyError);
 	});
 });

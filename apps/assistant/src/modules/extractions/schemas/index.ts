@@ -13,7 +13,11 @@ export const ALERTS = [
 	"instrucao_suspeita",
 	"dados_incompletos",
 	"possivel_adulteracao",
+	/** O arquivo tinha mais valores do que cabem: os primeiros ficam, o resto a equipe vê no arquivo. */
+	"valores_truncados",
 ] as const;
+
+export const MAX_VALUES = 24;
 
 /**
  * Texto que veio de um arquivo do cliente (dado não confiável): sem `<` e `>` (não fecha nem abre
@@ -35,6 +39,8 @@ const MoneySchema = z.object({
 	moeda: text(8),
 });
 
+const DateSchema = z.object({ descricao: text(160), data: text(40) });
+
 /** O que a leitura de um arquivo devolve. Campos fora desta lista são descartados (zod remove). */
 export const ExtractionSchema = z.object({
 	tipoDocumento: z.enum(DOCUMENT_TYPES),
@@ -42,18 +48,94 @@ export const ExtractionSchema = z.object({
 		nome: text(160).nullish(),
 		documentoIdentificador: text(60).nullish(),
 		endereco: text(240).nullish(),
-		valores: list(MoneySchema, 12).nullish(),
+		valores: list(MoneySchema, MAX_VALUES).nullish(),
 		/** Parcelas de origem que o próprio documento diz não ter comprovação anexada. */
 		parcelasSemEvidencia: list(MoneySchema, 6).nullish(),
-		datas: list(
-			z.object({ descricao: text(160), data: text(40) }),
-			8,
-		).nullish(),
+		datas: list(DateSchema, 8).nullish(),
 		pep: z.boolean().nullish(),
 	}),
 	legivel: z.boolean(),
-	alertas: list(z.enum(ALERTS), 3),
+	alertas: list(z.enum(ALERTS), ALERTS.length),
 });
+
+const CURRENCY: Record<string, string> = {
+	R$: "BRL",
+	US$: "USD",
+	$: "USD",
+	"€": "EUR",
+};
+
+/** "R$ 2.500,00", "+ 2500.5", "2,500.00", -100 → número sem sinal; o que não for número → undefined. */
+export function toAmount(v: unknown): number | undefined {
+	if (typeof v === "number")
+		return Number.isFinite(v) ? Math.abs(v) : undefined;
+	if (typeof v !== "string") return undefined;
+	let s = v.replace(/[^\d.,]/g, "");
+	if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+	else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+	else s = s.replace(/,/g, "");
+	const n = s ? Number(s) : Number.NaN;
+	return Number.isFinite(n) ? n : undefined;
+}
+
+const record = (v: unknown): Record<string, unknown> | null =>
+	v && typeof v === "object" && !Array.isArray(v)
+		? (v as Record<string, unknown>)
+		: null;
+
+const money = (item: unknown) => {
+	const m = record(item);
+	if (!m) return item;
+	const moeda = typeof m.moeda === "string" ? m.moeda.trim() : m.moeda;
+	return {
+		...m,
+		valor: toAmount(m.valor),
+		moeda: typeof moeda === "string" ? (CURRENCY[moeda] ?? moeda) : moeda,
+	};
+};
+
+/** Só os itens que passam no schema do item: um item fora do formato não derruba a leitura inteira. */
+const valid = (schema: z.ZodType, items: unknown) =>
+	Array.isArray(items)
+		? items.filter((i) => schema.safeParse(i).success)
+		: items;
+
+/**
+ * Tolerância antes do `ExtractionSchema` (que é também o schema da resposta, então não pode ter
+ * transform): números e moedas no formato brasileiro viram número e código ISO, item de lista
+ * inválido sai, alerta fora da lista sai e lista de valores longa demais ganha `valores_truncados`.
+ */
+export function normalizeReply(reply: unknown): unknown {
+	const r = record(reply);
+	const campos = record(r?.campos);
+	if (!r || !campos) return reply;
+	const valores = valid(
+		MoneySchema,
+		Array.isArray(campos.valores) ? campos.valores.map(money) : campos.valores,
+	);
+	const alertas = new Set(
+		(Array.isArray(r.alertas) ? r.alertas : []).filter((a) =>
+			(ALERTS as readonly unknown[]).includes(a),
+		),
+	);
+	if (Array.isArray(valores) && valores.length > MAX_VALUES)
+		alertas.add("valores_truncados");
+	return {
+		...r,
+		campos: {
+			...campos,
+			valores,
+			parcelasSemEvidencia: valid(
+				MoneySchema,
+				Array.isArray(campos.parcelasSemEvidencia)
+					? campos.parcelasSemEvidencia.map(money)
+					: campos.parcelasSemEvidencia,
+			),
+			datas: valid(DateSchema, campos.datas),
+		},
+		alertas: [...alertas],
+	};
+}
 
 export const ExtractionBodySchema = z.object({
 	attachmentId: z.uuid(),

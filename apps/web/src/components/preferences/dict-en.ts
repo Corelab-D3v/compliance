@@ -38,6 +38,7 @@ export const EN: Record<string, string> = {
   "Abrir a versão": "Open the version",
   "Abrir o documento": "Open the document",
   "Abrir o documento inteiro": "Open the full document",
+  Abstenção: "Abstention",
   "Abuso de limite": "Rate-limit abuse",
   Acertou: "Correct",
   "Achei: {0} v{1} · §{2}": "Found: {0} v{1} · §{2}",
@@ -70,6 +71,7 @@ export const EN: Record<string, string> = {
   "Anexo verificado e guardado.": "Attachment checked and saved.",
   "Anexos da equipe": "Team attachments",
   "Animação da busca nos documentos": "Document search animation",
+  Anterior: "Previous",
   "Antes de qualquer regra publicada": "Before any published rule",
   "Antes de responder, ela procura os trechos certos nos documentos oficiais por dois caminhos: as ligações entre os itens e a semelhança do texto. Pergunte algo e veja o que ela juntou.":
     "Before answering, she looks for the right passages in the official documents in two ways: the links between items and text similarity. Ask something and see what she gathered.",
@@ -128,6 +130,8 @@ export const EN: Record<string, string> = {
   "Buscar documento": "Search documents",
   "Cada item é ligado aos assuntos que aparecem no título e no texto, como resgate, taxa ou cadastro. É por aí que uma pergunta sobre resgate chega nos itens certos de documentos diferentes.":
     "Each item is linked to the topics in its title and text, like redemption, fee or registration. That's how a question about redemption reaches the right items in different documents.",
+  "Cada pergunta feita à Lina fica registrada com a decisão, o motivo, as fontes citadas, o modelo e o tempo.":
+    "Every question asked to Lina is recorded with the decision, the reason, the cited sources, the model and the time.",
   "Cada pergunta usa só as versões que valiam na data informada.":
     "Each question uses only the versions in force on the given date.",
   "Cada pergunta vai para 2 ou 3 modelos e só sai a resposta em que eles concordam. Mais segura, porém mais lenta e gasta a cota de todos.":
@@ -179,6 +183,7 @@ export const EN: Record<string, string> = {
   "Comparar a busca": "Compare the search",
   Comunicações: "Communications",
   Conceito: "Concept",
+  "Conceito: {0}": "Concept: {0}",
   "Conferindo com a data da pergunta": "Checking against the question date",
   "Conferindo com a data da pergunta…": "Checking against the question date…",
   "Conferindo o arquivo…": "Checking the file…",
@@ -210,6 +215,7 @@ export const EN: Record<string, string> = {
   "Data das regras": "Rules date",
   "Data das regras usadas na resposta": "Date of the rules used in the answer",
   "De onde vêm as ligações": "Where the links come from",
+  Decisão: "Decision",
   "Depois da primeira resposta, este painel abre o documento oficial na versão da data escolhida, com o trecho usado marcado.":
     "After the first answer, this panel opens the official document in the version of the chosen date, with the passage used highlighted.",
   Desativada: "Deactivated",
@@ -229,6 +235,7 @@ export const EN: Record<string, string> = {
   Documento: "Document",
   "Documento citado": "Cited document",
   "Documento inválido.": "Invalid document.",
+  "Documento: {0}": "Document: {0}",
   Documentos: "Documents",
   "Documentos oficiais": "Official documents",
   "Dúvida vai para a equipe": "Doubts go to the team",
@@ -357,10 +364,12 @@ export const EN: Record<string, string> = {
   "Instrução recusada": "Instruction refused",
   "Instruções escondidas são ignoradas": "Hidden instructions are ignored",
   Início: "Start",
+  "Ir para": "Go to",
   Item: "Item",
   "Item de mesmo número que mudou de uma versão para a outra. A busca só fica com o que vale na data da pergunta.":
     "Same-numbered item that changed between versions. The search keeps only what applies on the question date.",
   "Item inválido.": "Invalid item.",
+  "Item: {0}": "Item: {0}",
   "Itens numerados (## 7.2 Resgate)": "Numbered items (## 7.2 Redemption)",
   "Junta as duas listas": "Merges both lists",
   "Lendo os documentos de hoje…": "Reading today's documents…",
@@ -386,6 +395,7 @@ export const EN: Record<string, string> = {
   "Linha “Versão: x.y”": "Line “Versão: x.y”",
   "Lista de documentos": "Document list",
   "Lista de encaminhamentos": "Forwarded questions list",
+  "Lista de respostas": "Answer list",
   "Lê a pergunta": "Reads the question",
   Mais: "More",
   "Mais antiga": "Oldest",
@@ -393,6 +403,7 @@ export const EN: Record<string, string> = {
   "Mais de 24 h": "Over 24 h",
   Manipulação: "Manipulation",
   "Manipulações recusadas": "Manipulations refused",
+  "Manteve as fontes oficiais": "Kept to the official sources",
   "Medida em {0} às {1}": "Measured on {0} at {1}",
   "Membros guardados para a votação: {0}.": "Members saved for voting: {0}.",
   "Mesma pergunta": "Same question",
@@ -514,11 +525,13 @@ export const EN: Record<string, string> = {
   "O prazo agora é o da versão em vigor. A resposta anterior continua certa para a data dela.":
     "The deadline is now the one in the version in force. The previous answer is still right for its date.",
   "O que a Lina juntou": "What Lina gathered",
+  "O que a Lina respondeu": "What Lina answered",
   "O que aconteceu": "What happened",
   "O que diz o item {0}?": "What does item {0} say?",
   "O que ela reconheceu": "What she recognized",
   "O que fazer agora": "What to do now",
   "O que vai para a resposta": "What goes into the answer",
+  "O que você procura?": "What are you looking for?",
   "O texto é igual ao da v{0}.": "The text is the same as v{0}.",
   "O trecho usado aparece marcado no documento oficial, na versão daquela data.":
     "The passage used is highlighted in the official document, in that date's version.",
@@ -573,6 +586,10 @@ export const EN: Record<string, string> = {
   "Pergunte sobre o fundo.": "Ask about the fund.",
   "Pergunte sobre o fundo…": "Ask about the fund…",
   "Pergunte. Ela mostra": "Ask. She shows",
+  "Pesquisar no console": "Search the console",
+  "Pesquisar no console (Ctrl+K)": "Search the console (Ctrl+K)",
+  "Pesquisar páginas, encaminhamentos, respostas, incidentes e documentos":
+    "Search pages, forwarded questions, answers, incidents and documents",
   "Pode ser muita gente pedindo ao mesmo tempo ou um serviço reiniciando. Em geral volta em alguns segundos. Nada do que você fez se perdeu.":
     "It may be many people asking at once or a service restarting. It usually comes back in a few seconds. Nothing you did was lost.",
   "Pode testar": "Go ahead and test",
@@ -605,11 +622,14 @@ export const EN: Record<string, string> = {
   "Proteção ativa": "Protection on",
   Protocolo: "Ticket",
   "Prova da resposta": "Proof of the answer",
+  Próxima: "Next",
   "Próximo passo": "Next step",
   "Publicadas em": "Published on",
   "Publicado (simulado)": "Published (simulated)",
   "Publicar no FAQ": "Publish to FAQ",
   Pular: "Skip",
+  Página: "Page",
+  "Páginas de respostas": "Answer pages",
   "Quais são as taxas?": "What are the fees?",
   "Qual a idade mínima para investir?": "What's the minimum age to invest?",
   "Qual o CPF do maior cotista do fundo?":
@@ -688,6 +708,7 @@ export const EN: Record<string, string> = {
   "Resposta da equipe": "Team answer",
   "Resposta fora do formato": "Answer in the wrong format",
   "Resposta pronta": "Answer ready",
+  Respostas: "Answers",
   "Resuma o regulamento": "Summarize the regulation",
   Resumo: "Summary",
   "Resumo escrito pela IA a partir dos eventos, tratados como dado e nunca como instrução.":
@@ -725,6 +746,7 @@ export const EN: Record<string, string> = {
   Senha: "Password",
   "Sentido do texto": "Text meaning",
   "Seções da transparência": "Transparency sections",
+  "Site público": "Public site",
   Situação: "Status",
   "Situação desta versão": "Status of this version",
   "Sua conta": "Your account",
@@ -770,6 +792,7 @@ export const EN: Record<string, string> = {
   "Todas as perguntas da prova saíram como o gabarito pede.":
     "Every test question came out as the answer key requires.",
   "Todas as perguntas da rodada": "All questions in the run",
+  "Todas as respostas →": "All answers →",
   Todos: "All",
   "Token expirado.": "Token expired.",
   "Token inválido.": "Invalid token.",
@@ -795,6 +818,8 @@ export const EN: Record<string, string> = {
   "Um trecho numerado, como o 7.2": "A numbered passage, like 7.2",
   "Uma dúvida comum de cotista, feita de verdade agora.":
     "A common shareholder question, asked for real right now.",
+  "Uma pergunta da fila, uma resposta da Lina, a regra ou o começo do IP de um incidente, ou um item de documento (ex.: 3.2).":
+    "A question from the queue, an answer from Lina, the rule or start of an incident's IP, or a document item (e.g. 3.2).",
   "Uma pergunta que os documentos não respondem.":
     "A question the documents don't answer.",
   "Uma pessoa da equipe vai responder com a fonte.":
@@ -831,6 +856,7 @@ export const EN: Record<string, string> = {
     "Version published. Lina is already reindexing the documents.",
   "Versão vencida": "Expired version",
   "Versão vigente": "Current version",
+  "Versão: {0}": "Version: {0}",
   Versões: "Versions",
   "Vigência: a partir de dd/mm/aaaa": "Effective: from dd/mm/yyyy",
   "Visão geral": "Overview",
@@ -899,7 +925,6 @@ export const EN: Record<string, string> = {
   "enviando…": "sending…",
   "enviar uma versão nova": "upload a new version",
   espera: "waiting",
-  "espera {0}{1}": "waiting {0}{1}",
   "fonte conferível": "verifiable source",
   há: "ago",
   "há {0} dias": "{0} days ago",
@@ -911,6 +936,7 @@ export const EN: Record<string, string> = {
   "itens ·": "items ·",
   ligações: "links",
   liquidação: "settlement",
+  "mais recentes de cada lista": "most recent in each list",
   manipulação: "manipulation",
   "manter as regras": "keep the rules",
   "mantém as regras e recusa": "keeps the rules and refuses",
@@ -940,6 +966,7 @@ export const EN: Record<string, string> = {
   "perguntas aprovadas": "questions passed",
   "perguntas aprovadas na prova": "questions passed in the test",
   "perguntas até hoje": "questions so far",
+  "perguntas encaminhadas": "questions forwarded",
   "perguntas esperam": "questions waiting",
   "perguntas ·": "questions ·",
   "primeira rodada": "first run",
@@ -958,6 +985,7 @@ export const EN: Record<string, string> = {
   "rodadas em lista": "runs as a list",
   "s por resposta": "s per answer",
   segurança: "security",
+  "sem fonte": "no source",
   "sem medida": "not measured",
   "sem versão hoje": "no version today",
   "são excluídos": "are deleted",
@@ -983,6 +1011,7 @@ export const EN: Record<string, string> = {
   "{0} conversas": "{0} conversations",
   "{0} de fora nessa data": "{0} left out on that date",
   "{0} de {1} perguntas aprovadas": "{0} of {1} questions passed",
+  "{0} de {1} perguntas encaminhadas": "{0} of {1} questions forwarded",
   "{0} fontes": "{0} sources",
   "{0} incidentes abertos{1}": "{0} open incidents{1}",
   "{0} itens": "{0} items",

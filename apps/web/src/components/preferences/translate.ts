@@ -8,7 +8,6 @@ type Dict = {
 const ATTRS = ["placeholder", "title", "aria-label", "alt"] as const;
 const SKIP = "script,style,textarea,code,pre,[translate=no],.notranslate";
 const SKIP_ATTRS = "[translate=no],.notranslate";
-const SCRAMBLE = "abcdefghijklmnopqrstuvwxyzáãçéêíóõú";
 
 let dict: Dict | null = null;
 let loading: Promise<Dict> | null = null;
@@ -17,7 +16,7 @@ const originals = new WeakMap<Text, string>();
 const written = new WeakMap<Text, string>();
 const attrOriginals = new WeakMap<Element, Map<string, string>>();
 const attrWritten = new WeakMap<Element, Map<string, string>>();
-const scrambling = new WeakSet<Text>();
+const busy = new WeakSet<Text>();
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
@@ -165,7 +164,7 @@ const current = (): Lang =>
   document.documentElement.dataset.lang === "en" ? "en" : "pt";
 
 function textTarget(t: Text, lang: Lang): string | null {
-  if (scrambling.has(t)) return null;
+  if (busy.has(t)) return null;
   const value = t.nodeValue ?? "";
   const mine = written.get(t);
   if (mine !== undefined && mine !== value) {
@@ -348,33 +347,52 @@ function visible(t: Text) {
   return r.bottom > 0 && r.top < innerHeight && r.width > 0 && r.height > 0;
 }
 
-function scramble(t: Text, to: string, delay: number, lang: Lang) {
-  scrambling.add(t);
-  const D = 520;
-  const t0 = performance.now() + delay;
-  const n = to.length;
-  const step = (now: number) => {
-    if (!t.isConnected) {
-      scrambling.delete(t);
-      return;
+const OUT_MS = 180;
+const IN_MS = 320;
+const EASE_IN = "cubic-bezier(0.55, 0, 1, 0.45)";
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+type Swap = { t: Text; from: string; next: string };
+
+function tick(el: HTMLElement, swaps: Swap[], delay: number, lang: Lang) {
+  for (const { t } of swaps) busy.add(t);
+  const inline = getComputedStyle(el).display === "inline";
+  const lift =
+    el.getBoundingClientRect().height < 240 &&
+    (!inline || el.getClientRects().length === 1);
+  const display = el.style.display;
+  if (inline && lift) el.style.display = "inline-block";
+  const at = (y: string) => (lift ? { transform: `translateY(${y})` } : {});
+  const land = () => {
+    for (const { t, from, next } of swaps) {
+      busy.delete(t);
+      if (t.isConnected && t.nodeValue === from) write(t, next, lang);
     }
-    const p = Math.min(1, Math.max(0, (now - t0) / D));
-    if (p >= 1) {
-      scrambling.delete(t);
-      write(t, to, lang);
-      return;
-    }
-    const solved = Math.floor(p * n);
-    let s = to.slice(0, solved);
-    for (let i = solved; i < n; i++)
-      s += /\s/.test(to[i])
-        ? to[i]
-        : SCRAMBLE[(Math.random() * SCRAMBLE.length) | 0];
-    if (lang === "en") written.set(t, s);
-    t.nodeValue = s;
-    requestAnimationFrame(step);
   };
-  requestAnimationFrame(step);
+  const out = el.animate(
+    [
+      { opacity: 1, ...at("0") },
+      { opacity: 0, ...at("-0.5em") },
+    ],
+    { duration: OUT_MS, delay, easing: EASE_IN, fill: "forwards" },
+  );
+  out.finished
+    .then(() => {
+      land();
+      const enter = el.animate(
+        [
+          { opacity: 0, ...at("0.5em") },
+          { opacity: 1, ...at("0") },
+        ],
+        { duration: IN_MS, easing: EASE_OUT },
+      );
+      out.cancel();
+      return enter.finished;
+    })
+    .catch(land)
+    .finally(() => {
+      if (inline && lift) el.style.display = display;
+    });
 }
 
 export async function switchLang(lang: Lang) {
@@ -394,14 +412,40 @@ export async function switchLang(lang: Lang) {
   ))
     if (!el.closest(SKIP_ATTRS)) translateAttrs(el, lang);
 
+  const groups = new Map<HTMLElement, Swap[]>();
   for (const t of texts) {
     const next = textTarget(t, lang);
     if (next == null) continue;
-    if (calm || !visible(t)) {
+    const parent = t.parentElement;
+    if (calm || !parent || !visible(t)) {
       write(t, next, lang);
       continue;
     }
-    const top = t.parentElement?.getBoundingClientRect().top ?? 0;
-    scramble(t, next, Math.max(0, (top / innerHeight) * 240), lang);
+    const list = groups.get(parent) ?? [];
+    list.push({ t, from: t.nodeValue ?? "", next });
+    groups.set(parent, list);
+  }
+  for (const [el, swaps] of groups) {
+    for (
+      let up = el.parentElement;
+      up && up !== document.body;
+      up = up.parentElement
+    ) {
+      const outer = groups.get(up);
+      if (outer) {
+        outer.push(...swaps);
+        groups.delete(el);
+        break;
+      }
+    }
+  }
+  for (const [el, swaps] of groups) {
+    const top = el.getBoundingClientRect().top;
+    tick(
+      el,
+      swaps,
+      Math.min(260, Math.max(0, (top / innerHeight) * 260)),
+      lang,
+    );
   }
 }

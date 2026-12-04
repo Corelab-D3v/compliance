@@ -1,8 +1,8 @@
-/** "2,1 s" a partir de milissegundos; null quando não há resposta no período. */
+/** "2,1 s" (espaço que não quebra) a partir de milissegundos; null quando não há resposta no período. */
 export const seconds = (ms: number | null) =>
   ms == null
     ? null
-    : `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: ms < 10_000 ? 1 : 0 })} s`;
+    : `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: ms < 10_000 ? 1 : 0 })}\u00a0s`;
 
 /** "02/11" a partir de "2026-11-02" (dia do calendário, sem fuso). */
 export const dayMonth = (iso: string) =>

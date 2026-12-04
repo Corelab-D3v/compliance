@@ -4,9 +4,9 @@ import { dayMonth, modelName, niceMax, seconds, share } from "./metrics";
 describe("métricas: formatação", () => {
   it("seconds", () => {
     expect(seconds(null)).toBeNull();
-    expect(seconds(2140)).toBe("2,1 s");
-    expect(seconds(800)).toBe("0,8 s");
-    expect(seconds(12_400)).toBe("12,4 s");
+    expect(seconds(2140)).toBe("2,1\u00a0s");
+    expect(seconds(800)).toBe("0,8\u00a0s");
+    expect(seconds(12_400)).toBe("12,4\u00a0s");
   });
 
   it("share nunca esconde um caso raro como 0%", () => {

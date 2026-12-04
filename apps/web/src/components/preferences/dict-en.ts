@@ -1173,22 +1173,16 @@ export const EN: Record<string, string> = {
     "Client file with a suspicious instruction",
   // Métricas da Lina ("Hoje" da equipe)
   "A Lina nas últimas 8 semanas": "Lina over the last 8 weeks",
-  "{0} a {1}": "{0} to {1}",
-  "Ninguém perguntou nada nestas 8 semanas":
-    "No one asked anything in these 8 weeks",
-  "Quando chegarem perguntas, você vê aqui quantas a Lina respondeu, quantas vieram para a equipe e quanto ela demorou.":
-    "When questions come in, you see here how many Lina answered, how many came to the team and how long she took.",
   Respondidas: "Answered",
-  "Foram para a equipe": "Went to the team",
-  "Tentativas barradas": "Blocked attempts",
-  Barradas: "Blocked",
   "Tempo de resposta": "Response time",
   "de {0} · {1}": "of {0} · {1}",
-  "mediana · 9 em 10 em até {0}": "median · 9 in 10 within {0}",
+  // O tradutor normaliza espaços: a unidade fica no padrão para manter o espaço que não quebra
+  "mediana · 9 em 10 em até {0} s": "median · 9 in 10 within {0}\u00a0s",
+  "Sem modelo (IA fora)": "No model (AI off)",
   "sem respostas": "no answers",
   "Perguntas por semana": "Questions per week",
-  "Perguntas por semana: respondidas, que foram para a equipe e barradas":
-    "Questions per week: answered, sent to the team and blocked",
+  "Perguntas por semana: respondidas, encaminhadas e recusadas":
+    "Questions per week: answered, forwarded and refused",
   "1 conversa social (oi, obrigado) fica fora dessas contas.":
     "1 small-talk message (hi, thanks) is left out of these numbers.",
   "{0} conversas sociais (oi, obrigado) ficam fora dessas contas.":
@@ -1212,6 +1206,12 @@ export const EN: Record<string, string> = {
   Recarregar: "Reload",
   "Carregando métricas": "Loading metrics",
   "Ver em tabela": "View as table",
+  "Ninguém perguntou sobre as regras nestas 8 semanas":
+    "No one asked about the rules in these 8 weeks",
+  "Só houve conversa social (oi, obrigado), que fica fora dessas contas.":
+    "There was only small talk (hi, thanks), which is left out of these numbers.",
+  "Quando chegarem perguntas, você vê aqui quantas a Lina respondeu, quantas encaminhou à equipe e quanto ela demorou.":
+    "When questions come in, you see here how many Lina answered, how many she forwarded to the team and how long she took.",
   Período: "Period",
   "Semana de {0}": "Week of {0}",
 };

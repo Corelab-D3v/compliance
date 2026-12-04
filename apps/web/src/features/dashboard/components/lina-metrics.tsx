@@ -13,10 +13,10 @@ const SERIES: BarSeries[] = [
   { key: "responder", label: "Respondidas", color: "var(--series-1)" },
   {
     key: "abster_e_encaminhar",
-    label: "Foram para a equipe",
+    label: "Encaminhadas",
     color: "var(--series-4)",
   },
-  { key: "manter_fontes", label: "Barradas", color: "var(--series-3)" },
+  { key: "manter_fontes", label: "Recusadas", color: "var(--series-3)" },
 ];
 const color = (key: string) => SERIES.find((s) => s.key === key)?.color;
 
@@ -102,14 +102,20 @@ function Figure({
 
 function Body({ m }: { m: Metrics }) {
   const t = m.totals;
-  const period = `${dayMonth(m.from)} a ${dayMonth(m.to)}`;
-  if (t.total === 0 && t.conversar === 0)
+  const period = `${dayMonth(m.from)} – ${dayMonth(m.to)}`;
+  if (t.total === 0)
     return (
       <>
         <Heading period={period} />
-        <Note icon="chart" title="Ninguém perguntou nada nestas 8 semanas">
+        <Note
+          icon="chart"
+          title="Ninguém perguntou sobre as regras nestas 8 semanas"
+        >
+          {t.conversar
+            ? "Só houve conversa social (oi, obrigado), que fica fora dessas contas. "
+            : ""}
           Quando chegarem perguntas, você vê aqui quantas a Lina respondeu,
-          quantas vieram para a equipe e quanto ela demorou.{" "}
+          quantas encaminhou à equipe e quanto ela demorou.{" "}
           <Link
             href="/chat"
             className="text-ink underline underline-offset-2 hover:text-teal"
@@ -146,13 +152,13 @@ function Body({ m }: { m: Metrics }) {
           detail={`de ${num(t.total)} · ${share(t.responder, t.total)}`}
         />
         <Figure
-          label="Foram para a equipe"
+          label="Encaminhadas"
           dot={color("abster_e_encaminhar")}
           value={num(t.abster_e_encaminhar)}
           detail={`de ${num(t.total)} · ${share(t.abster_e_encaminhar, t.total)}`}
         />
         <Figure
-          label="Tentativas barradas"
+          label="Recusadas"
           dot={color("manter_fontes")}
           value={num(t.manter_fontes)}
           detail={`de ${num(t.total)} · ${share(t.manter_fontes, t.total)}`}
@@ -173,7 +179,7 @@ function Body({ m }: { m: Metrics }) {
           columns={columns}
           series={SERIES}
           max={niceMax(Math.max(...m.series.map((b) => b.total), 0))}
-          caption="Perguntas por semana: respondidas, que foram para a equipe e barradas"
+          caption="Perguntas por semana: respondidas, encaminhadas e recusadas"
         />
         <p className="mt-3 border-border border-t pt-3 text-[12.5px] text-ink-faint leading-relaxed">
           {t.conversar === 1
@@ -188,7 +194,10 @@ function Body({ m }: { m: Metrics }) {
               {models.slice(0, 3).map((x, i) => (
                 <span key={x.model ?? "none"}>
                   {i ? " · " : ""}
-                  <span className="text-ink-soft" translate="no">
+                  <span
+                    className="text-ink-soft"
+                    translate={x.model ? "no" : undefined}
+                  >
                     {modelName(x.model)}
                   </span>
                   {` ${share(x.count, modelTotal)}`}

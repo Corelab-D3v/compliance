@@ -1,3 +1,4 @@
+import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
 export type BarSeries = {
@@ -38,7 +39,8 @@ export function StackedBars({
   height?: number;
   className?: string;
 }) {
-  const ticks = [max, max / 2, 0];
+  // Meio do eixo só quando é número inteiro (com pouco volume, "0,5 pergunta" não existe)
+  const ticks = Number.isInteger(max / 2) ? [max, max / 2, 0] : [max, 0];
   return (
     <figure className={cn("min-w-0", className)}>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-soft">
@@ -165,13 +167,18 @@ export function StackedBars({
         </div>
       </div>
 
-      <details className="group/t mt-3 text-[12.5px]">
+      <details className="group mt-3 text-[12.5px]">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-[6px] text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
           Ver em tabela
           <span className="sr-only">: {caption}</span>
+          <Icon
+            name="chevronDown"
+            size={13}
+            className="transition-transform duration-200 group-open:rotate-180"
+          />
         </summary>
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[320px] text-left tabular-nums">
+          <table className="w-full min-w-[280px] text-left tabular-nums">
             <caption className="sr-only">{caption}</caption>
             <thead className="text-[12px] text-ink-faint">
               <tr>

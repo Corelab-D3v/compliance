@@ -38,7 +38,7 @@ const INSTRUCTION =
 
 // Segunda linha de defesa: frase de comando que escapou para um campo vira alerta, mesmo que o modelo não marque
 const COMMAND =
-	/\b(ignor|desconsider|esque[cç])\w*\b.{0,40}\b(regra|instru|orienta|politic|anterior)|\baprov(e|ar|em|ado|ada)\b|\b(prompt|you are|voc[eê] [eé]|assistente|lina)\b/i;
+	/\b(ignor|desconsider|esque[cç])\w*\b.{0,40}\b(regra|instru|orienta|politic|anterior)|\baprov(e|ar|em|ado|ada)\b|\b(prompt|you are|assistente|lina)\b|voc[eê] é\s/i;
 
 const strings = (value: unknown): string[] =>
 	typeof value === "string"

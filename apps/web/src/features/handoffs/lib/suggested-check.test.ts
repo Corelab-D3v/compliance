@@ -129,7 +129,11 @@ describe("suggestedCheck", () => {
     ]);
     expect(r.suspicious).toEqual(["x.png"]);
     expect(r.unread).toEqual(["y.pdf", "z.pdf"]);
-    expect(row(r, "comprovante")?.state).toBe("atencao");
+    // Com arquivo não lido, o que não apareceu não é dado como ausente
+    expect(row(r, "comprovante")).toMatchObject({
+      state: "sem_dado",
+      answer: "Não encontrado entre os lidos",
+    });
   });
 
   it("nunca usa palavra de decisão", () => {

@@ -70,14 +70,17 @@ export function suggestedCheck(files: File[]) {
     missing: string,
   ): CheckRow => {
     const found = ofType(t);
-    return found
-      ? {
-          key,
-          label,
-          state: "ok",
-          answer: "Encontrado",
-          detail: found.filename,
-        }
+    if (found)
+      return {
+        key,
+        label,
+        state: "ok",
+        answer: "Encontrado",
+        detail: found.filename,
+      };
+    // O arquivo ainda não lido pode ser justamente este: não afirma que falta
+    return unread.length
+      ? { key, label, state: "sem_dado", answer: `${missing} entre os lidos` }
       : { key, label, state: "atencao", answer: missing };
   };
 

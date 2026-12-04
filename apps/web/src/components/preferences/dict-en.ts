@@ -26,6 +26,8 @@ export const EN: Record<string, string> = {
   "Não encontrada": "Not found",
   "Não encontrado": "Not found",
   Confere: "Matches",
+  "Não encontrada entre os lidos": "Not found among the read files",
+  "Não encontrado entre os lidos": "Not found among the read files",
   Diverge: "Differs",
   "Sem os dois para comparar": "Not enough to compare",
   "Sem valor em dólar nos arquivos": "No dollar amount in the files",

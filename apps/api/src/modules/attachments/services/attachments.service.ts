@@ -121,8 +121,9 @@ export class AttachmentsService implements IAttachmentsService {
 		try {
 			await this.repo.setExtraction(id, await this.reader.read({ id, mime }));
 		} catch (err) {
+			// Só o nome do erro: o erro do Drizzle traz os parâmetros da query (o JSON lido)
 			this.logger.error(
-				{ attachmentId: id, err },
+				{ attachmentId: id, err: (err as Error).name },
 				"leitura do arquivo não gravada",
 			);
 		}

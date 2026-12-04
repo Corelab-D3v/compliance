@@ -365,6 +365,19 @@ describe("SYSTEM_PROMPT", () => {
 		expect(PROMPT_VERSION).toBe("compliance-v8");
 	});
 
+	it("regra 10: arquivo não lido não é ausência, sem dado pessoal repetido, sem bloco não leu nada", () => {
+		expect(SYSTEM_PROMPT).toContain(
+			'situacao="ainda_em_leitura" ou "nao_lido" não foi lido',
+		);
+		expect(SYSTEM_PROMPT).toContain("Não repita na resposta os dados lidos");
+		expect(SYSTEM_PROMPT).toContain(
+			"Sem <arquivos_do_cliente>, você não viu nenhum arquivo",
+		);
+		expect(SYSTEM_PROMPT).toContain(
+			"Cite só rótulos de <documentos>, nunca um arquivo",
+		);
+	});
+
 	it("regra 9: regra que depende de documento pede o arquivo e encaminha, sem aprovar", () => {
 		expect(SYSTEM_PROMPT).toContain(
 			'use "abster_e_encaminhar" citando o trecho: explique a regra, diga exatamente qual documento enviar pelo clipe do chat',

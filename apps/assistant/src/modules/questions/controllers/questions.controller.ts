@@ -132,9 +132,7 @@ export class QuestionsController {
 		// uid só do ID token verificado aqui; a memória só existe para quem consentiu (API)
 		const uid = request.user?.uid;
 		const memory =
-			uid && this.memory
-				? await this.memory.recallerFor(uid, conversationId)
-				: undefined;
+			uid && this.memory ? await this.memory.recallerFor(uid) : undefined;
 		const {
 			reason,
 			referenceDate,
@@ -219,14 +217,12 @@ export class QuestionsController {
 			)
 			.then(async () => {
 				if (uid)
+					// Só a mensagem dela vai para a extração de fatos: nunca a resposta nem os arquivos
 					await this.memory?.remember(uid, {
 						question,
-						answer: answer.answer,
 						action: answer.action,
 						reason,
-						hasFiles: files.length > 0,
 						conversationId,
-						interactionId,
 					});
 			});
 		return {

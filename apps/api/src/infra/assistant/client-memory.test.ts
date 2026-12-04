@@ -5,7 +5,8 @@ import { assistantClientMemory } from "./client-memory.js";
 const logger = { warn: vi.fn() } as unknown as FastifyBaseLogger;
 const item = {
 	id: "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11",
-	text: "Você perguntou: x; a Lina respondeu: y",
+	key: "perfil_investidor",
+	text: "conservador",
 	createdAt: "2026-12-03T12:00:00.000Z",
 	conversationId: null,
 };

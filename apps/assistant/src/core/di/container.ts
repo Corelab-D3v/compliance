@@ -100,6 +100,12 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 			ai ? nvidiaEmbedder({ ...ai, model: env.AI_EMBED_MODEL }) : null,
 		),
 		chat: asValue(ai ? nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL }) : null),
+		// Extração de fatos da memória: o mesmo modelo, com teto baixo (512: o raciocínio também conta)
+		factsChat: asValue(
+			ai
+				? nvidiaChat({ ...ai, model: env.AI_CHAT_MODEL, maxTokens: 512 })
+				: null,
+		),
 		modelSettings: asValue(modelSettings),
 		// O ensemble do servidor vem do modelSettings (painel); `ensemble` fixo é só para o eval e os testes
 		ensemble: asValue(null),
@@ -169,8 +175,6 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 					})
 				: noopMemoryConsent,
 		),
-		memoryMinScore: asValue(env.MEMORY_MIN_SCORE),
-		memoryRecent: asValue(env.MEMORY_RECENT),
 
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),

@@ -47,6 +47,15 @@ describe("memória do cliente: gravar, lembrar, isolar e apagar", () => {
 		citacoes: ["S1"],
 	}));
 	const lastCall = () => chat.calls[chat.calls.length - 1];
+	// Extração de fatos: fake separado (senão lastCall() pegaria a chamada da extração)
+	const factsChat = fakeChat((_system: string, user: string) => ({
+		fatos: user.includes("sou conservador")
+			? [
+					{ chave: "perfil_investidor", texto: "conservador" },
+					{ chave: "aporte_pretendido", texto: "vai aportar US$ 20 mil" },
+				]
+			: [],
+	}));
 	const ask = (
 		question: string,
 		o: { token?: string; conversationId?: string; ip?: string } = {},
@@ -78,9 +87,9 @@ describe("memória do cliente: gravar, lembrar, isolar e apagar", () => {
 		await questionsService.reindex(corpus);
 		const memoryService = new MemoryService({
 			embedder: fakeEmbedder,
+			factsChat,
 			memoryRepository: repo,
 			memoryConsent: consent,
-			memoryMinScore: 0.2,
 			logger: silentLog,
 		});
 		container.register({
@@ -106,23 +115,27 @@ describe("memória do cliente: gravar, lembrar, isolar e apagar", () => {
 	});
 	afterAll(() => fastify.close());
 
-	it("grava a troca de quem consentiu, mascarada, depois do registro", async () => {
+	it("grava os fatos de quem consentiu, tirados só da mensagem dela (mascarada), depois do registro", async () => {
 		const res = await ask(STATEMENT, {
 			token: "user-token",
 			conversationId: CONV_A,
 		});
 		expect(res.statusCode).toBe(200);
-		await vi.waitFor(() => expect(repo.points).toHaveLength(1));
-		const [p] = repo.points;
-		expect(p.uid).toBe("user-1");
-		expect(p.memory).toMatchObject({
-			id: res.json().interactionId,
-			conversationId: CONV_A,
+		await vi.waitFor(() => expect(repo.points).toHaveLength(2));
+		expect(repo.points.every((p) => p.uid === "user-1")).toBe(true);
+		expect(
+			Object.fromEntries(repo.points.map((p) => [p.memory.key, p.memory.text])),
+		).toEqual({
+			perfil_investidor: "conservador",
+			aporte_pretendido: "vai aportar US$ 20 mil",
 		});
-		expect(p.memory.text).toMatch(/^Você perguntou: sou conservador/);
-		expect(p.memory.text).toContain("[CPF]");
-		expect(p.memory.text).not.toContain("123.456");
-		expect(p.memory.text).toContain("a Lina respondeu: A aplicação mínima");
+		expect(repo.points[0].memory.conversationId).toBe(CONV_A);
+		// O modelo da extração vê a mensagem já mascarada e nunca a resposta da Lina
+		const [extraction] = factsChat.calls;
+		expect(extraction).toContain("sou conservador");
+		expect(extraction).toContain("[CPF]");
+		expect(extraction).not.toContain("123.456");
+		expect(extraction).not.toContain("A aplicação mínima");
 		// A gravação confere o consentimento na hora, sem cache
 		expect(consent.enabled).toHaveBeenCalledWith("user-1", { fresh: true });
 	});
@@ -135,24 +148,22 @@ describe("memória do cliente: gravar, lembrar, isolar e apagar", () => {
 		expect(res.statusCode).toBe(200);
 		const message = lastCall();
 		expect(message).toMatch(
-			/<memoria_do_cliente>\n<lembranca data="\d{2}\/\d{2}\/\d{4}">Você perguntou: sou conservador/,
+			/<memoria_do_cliente>\n(<fato tipo="\w+" data="\d{2}\/\d{2}\/\d{4}">.+<\/fato>\n)*<fato tipo="perfil_investidor" data="\d{2}\/\d{2}\/\d{4}">conservador<\/fato>/,
 		);
 		const body = res.json();
 		expect(body.sources.length).toBeGreaterThan(0);
-		for (const s of body.sources)
-			expect(s.excerpt).not.toContain("Você perguntou");
+		for (const s of body.sources) expect(s.excerpt).not.toContain("<fato");
 	});
 
-	it("na mesma conversa a memória dela não volta (o histórico já cobre)", async () => {
+	it("na mesma conversa o fato também volta (o histórico só entra na reescrita)", async () => {
 		await ask(RELATED, { token: "user-token", conversationId: CONV_A });
-		// A troca da CONV_B pode voltar; a da própria CONV_A, não
-		expect(lastCall()).not.toContain("Você perguntou: sou conservador e vou");
+		expect(lastCall()).toContain('<fato tipo="perfil_investidor"');
 	});
 
 	it("outra pessoa (mesmo com memória ligada) nunca recebe a memória de outra", async () => {
 		await ask(RELATED, { token: "user2-token", conversationId: CONV_C });
 		expect(lastCall()).not.toContain("<memoria_do_cliente>");
-		expect(lastCall()).not.toContain("conservador e vou aportar");
+		expect(lastCall()).not.toContain("<fato");
 	});
 
 	it("resposta com memória não entra no cache: anônimo com a mesma pergunta não a vê", async () => {

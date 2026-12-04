@@ -1,8 +1,11 @@
 import { z } from "zod";
 
-/** Uma memória que a Lina guardou: resumo curto e mascarado de uma troca (contrato de GET /me/memory). */
+/** Um fato que a pessoa contou e a Lina guardou, curto e mascarado (contrato de GET /me/memory). */
 export const memoryItemSchema = z.object({
+  /** Fixo por tipo: o fato novo do mesmo tipo substitui o anterior. */
   id: z.uuid(),
+  /** Tipo do fato (perfil_investidor, aporte_pretendido, situacao_*…); rótulo em lib/fact-label. */
+  key: z.string(),
   text: z.string(),
   createdAt: z.string(),
   conversationId: z.uuid().nullable(),

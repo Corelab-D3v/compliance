@@ -1394,36 +1394,40 @@ export const EN: Record<string, string> = {
   "A Lina pode lembrar do que você contou antes. Ela nunca usa isso como fonte: as regras vêm sempre dos documentos oficiais.":
     "Lina can remember what you told her before. She never uses it as a source: the rules always come from the official documents.",
   "Lembrar das minhas conversas": "Remember my conversations",
-  "Vem ligada: a Lina guarda um resumo curto de cada pergunta que você faz logado e pode retomar isso numa conversa nova. CPF, e-mail e telefone saem mascarados, e nada do que está nos seus arquivos é guardado. Desligar apaga tudo.":
-    "On by default: Lina keeps a short summary of each question you ask while signed in and can pick it up in a new conversation. CPF, e-mail and phone numbers are masked, and nothing from your files is kept. Turning it off deletes everything.",
+  "Vem ligada: quando você conta algo sobre você logado (perfil de investidor, quanto pretende aportar, objetivo, prazo), a Lina guarda o fato e lembra numa conversa nova. Um fato novo do mesmo tipo troca o anterior. CPF, e-mail e telefone saem mascarados, e nada do que está nos seus arquivos é guardado. Desligar apaga tudo.":
+    "On by default: when you tell Lina something about yourself while signed in (investor profile, how much you plan to invest, goal, time frame), she keeps the fact and remembers it in a new conversation. A new fact of the same kind replaces the old one. CPF, e-mail and phone numbers are masked, and nothing from your files is kept. Turning it off deletes everything.",
   "Não consegui carregar a memória agora. Tente de novo em instantes.":
     "I couldn't load the memory right now. Try again in a moment.",
-  "Memória ligada. A partir da próxima pergunta, a Lina guarda um resumo aqui.":
-    "Memory on. From your next question, Lina keeps a summary here.",
+  "Memória ligada. Quando você contar algo sobre você, como seu perfil ou quanto pretende aportar, a Lina guarda aqui.":
+    "Memory on. When you tell Lina something about yourself, like your profile or how much you plan to invest, she keeps it here.",
   "Memória desligada. Apagamos tudo o que estava guardado.":
     "Memory off. We deleted everything that was kept.",
   "Apagamos tudo o que a Lina lembrava. A memória continua ligada.":
     "We deleted everything Lina remembered. Memory stays on.",
-  "Memória apagada.": "Memory deleted.",
+  "Fato apagado.": "Fact deleted.",
   "O que a Lina lembra": "What Lina remembers",
-  "1 memória": "1 memory",
-  "{0} memórias": "{0} memories",
+  "1 fato": "1 fact",
+  "{0} fatos": "{0} facts",
   "Apagar tudo": "Delete all",
-  "Nada guardado ainda. Depois da sua próxima pergunta, o resumo aparece aqui.":
-    "Nothing kept yet. After your next question, the summary shows up here.",
-  "Você perguntou:": "You asked:",
-  "A Lina respondeu:": "Lina answered:",
-  "Apagar a memória de {0}": "Delete the memory from {0}",
-  "Apagar esta memória": "Delete this memory",
+  "Nada guardado ainda. Quando você contar algo sobre você, como seu perfil ou quanto pretende aportar, aparece aqui.":
+    "Nothing kept yet. When you tell Lina something about yourself, like your profile or how much you plan to invest, it shows up here.",
+  "Perfil de investidor": "Investor profile",
+  "Aporte pretendido": "Planned investment",
+  Objetivo: "Goal",
+  Prazo: "Time frame",
+  "Preferência de tom": "Tone preference",
+  Idioma: "Language",
+  "Apagar o fato: {0}": "Delete the fact: {0}",
+  "Apagar este fato": "Delete this fact",
   "Mostrar menos": "Show less",
   "Mostrar todas ({0})": "Show all ({0})",
   "Desligar e apagar a memória?": "Turn off and delete the memory?",
   "Apagar tudo o que a Lina lembra?": "Delete everything Lina remembers?",
   "Desligar e apagar": "Turn off and delete",
-  "A Lina para de lembrar entre conversas e apaga os resumos guardados. Suas conversas continuam em Minhas conversas.":
-    "Lina stops remembering across conversations and deletes the kept summaries. Your conversations stay in My conversations.",
-  "Os resumos guardados saem para sempre. A memória continua ligada para as próximas perguntas.":
-    "The kept summaries are gone for good. Memory stays on for your next questions.",
+  "A Lina para de lembrar entre conversas e apaga os fatos guardados. Suas conversas continuam em Minhas conversas.":
+    "Lina stops remembering across conversations and deletes the kept facts. Your conversations stay in My conversations.",
+  "Os fatos guardados saem para sempre. A memória continua ligada para as próximas perguntas.":
+    "The kept facts are gone for good. Memory stays on for your next questions.",
   "Não consegui ligar a memória agora. Tente em instantes.":
     "I couldn't turn the memory on right now. Try again in a moment.",
   "Não consegui desligar agora. Nada foi apagado; tente em instantes.":

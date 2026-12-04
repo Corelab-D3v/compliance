@@ -119,9 +119,16 @@ export function nvidiaEmbedder(o: NvidiaOptions & { model: string }): Embedder {
 	};
 }
 
-/** `temperature` (padrão 0) diferente de 0 entra no nome: duas Nemotrons no ensemble têm rótulos distintos. */
+/**
+ * `temperature` (padrão 0) diferente de 0 entra no nome: duas Nemotrons no ensemble têm rótulos distintos.
+ * `maxTokens` (padrão 2048) baixo para chamadas pequenas, como a extração de fatos da memória.
+ */
 export function nvidiaChat(
-	o: NvidiaOptions & { model: string; temperature?: number },
+	o: NvidiaOptions & {
+		model: string;
+		temperature?: number;
+		maxTokens?: number;
+	},
 ): ChatModel {
 	const temperature = o.temperature ?? 0;
 	return {
@@ -134,7 +141,7 @@ export function nvidiaChat(
 					{ role: "user", content: user },
 				],
 				temperature,
-				max_tokens: 2048,
+				max_tokens: o.maxTokens ?? 2048,
 				reasoning_effort: "low",
 				// json_object, não json_schema: o modo por schema da NVIDIA corta strings em 256 caracteres
 				response_format: { type: "json_object" },

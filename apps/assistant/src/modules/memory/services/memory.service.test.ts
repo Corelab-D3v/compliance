@@ -149,10 +149,66 @@ describe("MemoryService", () => {
 			await service.recallerFor("user-1", exchange.conversationId)
 		)?.recall(vector);
 		expect(same).toEqual([]);
-		const [far] = await fakeEmbedder.embed(["xyz"], "query");
-		expect(
-			await (await service.recallerFor("user-1", "outra"))?.recall(far),
-		).toEqual([]);
+	});
+
+	describe("recentes", () => {
+		const id = (n: number) =>
+			`${String(n).repeat(8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
+		const seed = async (
+			service: MemoryService,
+			n: number,
+			question: string,
+			uid = "user-1",
+		) =>
+			service.remember(uid, {
+				...exchange,
+				interactionId: id(n),
+				conversationId: id(n + 5),
+				question,
+			});
+		const recall = async (service: MemoryService, uid = "user-1") =>
+			(await (
+				await service.recallerFor(uid, "atual")
+			)?.recall((await fakeEmbedder.embed(["xyz"], "query"))[0])) ?? [];
+
+		it("pergunta curta com nota baixa ainda recebe as recentes", async () => {
+			const { service } = setup(true);
+			await seed(service, 1, "meu perfil deu conservador");
+			const got = await recall(service);
+			expect(got).toHaveLength(1);
+			expect(got[0].text).toContain("conservador");
+		});
+
+		it("não duplica quando a recente também é semelhante", async () => {
+			const { service } = setup(true);
+			await seed(service, 1, "conservador aportar US$ 20 mil");
+			const [vector] = await fakeEmbedder.embed(
+				["conservador aportar US$ 20 mil"],
+				"query",
+			);
+			const got = await (await service.recallerFor("user-1", "atual"))?.recall(
+				vector,
+			);
+			expect(got).toHaveLength(1);
+		});
+
+		it("respeita o teto total", async () => {
+			const { service } = setup(true);
+			for (const n of [1, 2, 3, 4]) await seed(service, n, `pergunta ${n}`);
+			expect(await recall(service)).toHaveLength(3);
+		});
+
+		it("outro uid nunca entra", async () => {
+			const { service } = setup(true);
+			await seed(service, 1, "sou arrojado", "user-2");
+			expect(await recall(service)).toEqual([]);
+		});
+
+		it("sem consentimento: nada", async () => {
+			const { service } = setup(false);
+			await seed(service, 1, "meu perfil deu conservador");
+			expect(await service.recallerFor("user-1", "atual")).toBeUndefined();
+		});
 	});
 });
 

@@ -170,6 +170,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 				: noopMemoryConsent,
 		),
 		memoryMinScore: asValue(env.MEMORY_MIN_SCORE),
+		memoryRecent: asValue(env.MEMORY_RECENT),
 
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),

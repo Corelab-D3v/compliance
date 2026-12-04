@@ -23,19 +23,19 @@ export async function evaluationHistory() {
   return data;
 }
 
-/** O relatório completo vem do R2 por URL assinada (a API responde 302; o fetch segue). */
+/** O relatório vem do R2 por URL assinada (a API responde 302; o fetch segue). Imutável por id. */
 export function evaluationReport(id: string) {
   return apiGetCached(`/evaluation/${id}/report`, reportSchema, {
-    life: "hours",
+    life: "max",
     tags: ["evaluations"],
   });
 }
 
-/** Rodadas lado a lado. Sempre com ids: sem eles a API escolhe por nome, e há rodada mal rotulada. */
+/** Rodadas lado a lado. Sempre com ids: sem eles a API escolhe por nome, e há rodada mal rotulada. Imutável por ids. */
 export function evaluationCompare(ids: readonly string[]) {
   return apiGetCached(
     `/evaluation/compare?ids=${ids.join(",")}`,
     comparisonSchema,
-    { life: "hours", tags: ["evaluations"] },
+    { life: "max", tags: ["evaluations"] },
   );
 }

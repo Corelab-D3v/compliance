@@ -10,6 +10,9 @@ RUN npm ci --workspace @compliance/web --include-workspace-root=false
 COPY apps/web ./apps/web
 
 ENV NEXT_TELEMETRY_DISABLED=1
+# Com API_URL no build (variável de build no Coolify), páginas como /avaliacoes saem estáticas com os dados;
+# sem ela o build passa igual, mas essas páginas re-renderizam a cada visita. Só a URL pública, nenhum segredo.
+ARG API_URL
 RUN npm run build --workspace @compliance/web
 
 FROM node:24-alpine

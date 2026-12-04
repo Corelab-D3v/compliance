@@ -95,7 +95,8 @@ export async function apiFetch<T extends z.ZodType>(
   return schema.parse(body);
 }
 
-type Life = "minutes" | "hours" | "live";
+// "max": dado imutável (relatório e comparação de rodadas por id)
+type Life = "minutes" | "hours" | "max" | "live";
 type Raw =
   | { ok: true; body: unknown }
   | { ok: false; status: number; message: string };
@@ -134,6 +135,7 @@ async function cachedGet(
   if (!keep) cacheLife("seconds");
   else if (life === "live") cacheLife(LIVE);
   else if (life === "hours") cacheLife("hours");
+  else if (life === "max") cacheLife("max");
   else cacheLife("minutes");
   return raw;
 }

@@ -13,6 +13,7 @@ import {
   useTransition,
 } from "react";
 import { Icon } from "@/components/ui/icon";
+import { InfoPopover } from "@/components/ui/info-popover";
 import { cn } from "@/lib/cn";
 import {
   conceptLabel,
@@ -44,6 +45,15 @@ const ease = (t: number) => 1 - (1 - t) ** 3;
 
 type View = { x: number; y: number; w: number; h: number };
 type Mode = "grafo" | "texto";
+type Layout = "ligacoes" | "sentido";
+
+const LAYOUTS: [Layout, string][] = [
+  ["ligacoes", "Como o grafo liga"],
+  ["sentido", "Como o vetor aproxima"],
+];
+
+// Tempo do deslize dos nós entre os dois modos (transform 700ms)
+const MOVE_MS = 700;
 
 function reducedMotion() {
   return (
@@ -99,8 +109,13 @@ function fitBox(
 export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
   const router = useRouter();
   const { edges } = graph;
-  const [layout, setLayout] = useState<"ligacoes" | "sentido">("ligacoes");
+  const [layout, setLayout] = useState<Layout>("ligacoes");
   const sentido = layout === "sentido";
+  const [showEdges, setShowEdges] = useState(true);
+  // As linhas não deslizam com os nós: somem durante a troca de modo
+  const [moving, setMoving] = useState(false);
+  const moveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(moveTimer.current), []);
   const nodes = useMemo(
     () =>
       sentido
@@ -213,12 +228,33 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
       );
     });
   }, [graph.nodes]);
-  const links = sentido ? similar : neighbors;
+  // No modo do vetor, tocar num ponto acende os mais parecidos e, com as ligações à vista, os vizinhos no grafo
+  const vectorLinks = useMemo(
+    () =>
+      similar.map((s, i) =>
+        showEdges
+          ? new Set([
+              ...s,
+              ...[...neighbors[i]].filter((j) => graph.nodes[j].sx != null),
+            ])
+          : s,
+      ),
+    [similar, neighbors, showEdges, graph.nodes],
+  );
+  const links = sentido ? vectorLinks : neighbors;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: shown depende só de nodes e sentido
   const hulls = useMemo(
     () =>
       graph.docs.map((d) => {
-        const ms = nodes.filter((n) => n.doc === d.id);
+        const ms = [
+          ...nodes.filter((n, i) => n.doc === d.id && shown(i)),
+          ...(sentido
+            ? graph.vectorOnly
+                .filter((p) => p.doc === d.id)
+                .map((p) => ({ ...p, r: 3 }))
+            : []),
+        ];
         const cx = ms.reduce((s, n) => s + n.x, 0) / (ms.length || 1);
         const cy = ms.reduce((s, n) => s + n.y, 0) / (ms.length || 1);
         const r = Math.max(
@@ -227,7 +263,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
         );
         return { id: d.id, group: d.group, cx, cy, r: r + 16 };
       }),
-    [graph.docs, nodes],
+    [graph.docs, nodes, sentido, graph.vectorOnly],
   );
 
   const center = useMemo(() => {
@@ -269,6 +305,16 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
     if (!t || phase < 3) return new Map<number, number>();
     return mode === "grafo" ? t.fused : t.text;
   }, [t, phase, mode]);
+
+  // shortcut: hoje todo trecho do vetor também é nó do grafo; o anel cobre o caso de não ser
+  const vectorHits = useMemo(() => {
+    if (!trace || phase < 3) return new Set<string>();
+    const ids =
+      mode === "grafo"
+        ? trace.fused.map((f) => f.id)
+        : trace.vector.slice(0, trace.fused.length).map((h) => h.id);
+    return new Set(ids.filter((id) => !byId.has(id)));
+  }, [trace, phase, mode, byId]);
 
   const active = hover ?? selected;
   const lit = useMemo(() => {
@@ -340,11 +386,16 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
     ask(q);
   }, []);
 
-  function switchLayout(next: "ligacoes" | "sentido") {
+  function switchLayout(next: Layout) {
     if (next === layout) return;
     setTouched(true);
     setFocusDoc(null);
     setLayout(next);
+    clearTimeout(moveTimer.current);
+    if (!reducedMotion()) {
+      setMoving(true);
+      moveTimer.current = setTimeout(() => setMoving(false), MOVE_MS);
+    }
     const moved = graph.nodes.map((n) =>
       next === "sentido" && n.sx != null && n.sy != null
         ? { ...n, x: n.sx, y: n.sy }
@@ -354,7 +405,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
       selected != null &&
       (next === "ligacoes" || moved[selected].sx != null)
     ) {
-      const set = next === "sentido" ? similar : neighbors;
+      const set = next === "sentido" ? vectorLinks : neighbors;
       animateTo(
         fitBox(
           [selected, ...set[selected]].map((k) => moved[k]),
@@ -649,6 +700,134 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
             ) : null}
           </div>
 
+          <div className="border-border border-b px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+              {graph.hasMap ? (
+                <div
+                  role="radiogroup"
+                  aria-label="Como arrumar os pontos"
+                  className="flex rounded-full border border-border bg-surface-2 p-0.5 text-[12.5px] max-sm:w-full"
+                >
+                  {LAYOUTS.map(([l, label]) => (
+                    // biome-ignore lint/a11y/useSemanticElements: botões em grupo de rádio
+                    <button
+                      key={l}
+                      type="button"
+                      role="radio"
+                      aria-checked={layout === l}
+                      onClick={() => switchLayout(l)}
+                      className={cn(
+                        "h-7 whitespace-nowrap rounded-full px-3 transition-colors max-sm:flex-1 max-sm:px-2 pointer-coarse:h-9",
+                        layout === l
+                          ? "bg-inverse text-on-inverse"
+                          : "text-ink-soft hover:text-ink",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex items-center gap-4 max-sm:w-full max-sm:justify-between">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showEdges}
+                  onClick={() => {
+                    setTouched(true);
+                    setShowEdges((v) => !v);
+                  }}
+                  className="inline-flex h-7 items-center gap-2 rounded-full text-[12.5px] text-ink-soft transition-colors hover:text-ink pointer-coarse:h-9"
+                >
+                  <span
+                    className={cn(
+                      "relative h-4.5 w-8 shrink-0 rounded-full transition-colors duration-200",
+                      showEdges ? "bg-teal" : "bg-border-strong",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 left-0.5 size-3.5 rounded-full bg-surface shadow-sm transition-transform duration-200 ease-[var(--ease-out)]",
+                        showEdges && "translate-x-3.5",
+                      )}
+                    />
+                  </span>
+                  Mostrar ligações
+                </button>
+                <InfoPopover
+                  label="o que é isso?"
+                  title="Grafo e banco vetorial"
+                  className="shrink-0"
+                >
+                  <p>
+                    <strong className="font-medium text-ink">Grafo:</strong>{" "}
+                    liga os itens por regras tiradas do próprio texto. Um item
+                    trata de um assunto, cita outro, altera a versão anterior ou
+                    prevalece sobre outro documento.
+                  </p>
+                  <p className="mt-2">
+                    <strong className="font-medium text-ink">
+                      Banco vetorial:
+                    </strong>{" "}
+                    guarda cada trecho como um vetor de números que resume o
+                    sentido. A busca pega os trechos com vetor mais perto do da
+                    pergunta.
+                  </p>
+                  <p className="mt-2">
+                    No modo do vetor, o mapa achata esses vetores em 2D e as
+                    linhas são só as ligações entre trechos (citações e
+                    alterações): assuntos, versões e documentos não têm vetor.
+                  </p>
+                </InfoPopover>
+              </div>
+            </div>
+            <div className="mt-2.5">
+              {/* As duas legendas ocupam a mesma célula: a altura é a da maior e nada pula ao trocar */}
+              <div className="min-w-0 flex-1">
+                <div className="grid text-[12.5px] text-ink-soft leading-snug">
+                  <p
+                    aria-hidden={sentido}
+                    className={cn(
+                      "col-start-1 row-start-1",
+                      sentido && "invisible",
+                    )}
+                  >
+                    <strong className="font-medium text-ink">
+                      Posição e linhas:
+                    </strong>{" "}
+                    ligações do grafo (trata de, cita, altera, prevalece).
+                  </p>
+                  {graph.hasMap ? (
+                    <div
+                      aria-hidden={!sentido}
+                      className={cn(
+                        "col-start-1 row-start-1",
+                        !sentido && "invisible",
+                      )}
+                    >
+                      <p>
+                        <strong className="font-medium text-ink">
+                          Posição:
+                        </strong>{" "}
+                        semelhança do texto pelos vetores (projeção aproximada
+                        em 2D: pontos perto têm sentido parecido; longe não quer
+                        dizer diferente).{" "}
+                        <strong className="font-medium text-ink">
+                          Linhas:
+                        </strong>{" "}
+                        ligações do grafo.
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+                {graph.hasMap ? (
+                  <p className="mt-1 text-[12px] text-ink-faint tabular-nums">
+                    {`${graph.vectorTotal} trechos no banco vetorial · ${graph.vectorTotal - graph.vectorOnly.length} também no grafo`}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
           <div
             className={cn(
               "relative overflow-hidden bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:22px_22px] transition-opacity duration-300",
@@ -664,7 +843,11 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
               )}
               preserveAspectRatio="xMidYMid meet"
               role="img"
-              aria-label="Grafo da base oficial: documentos, versões, itens e assuntos"
+              aria-label={
+                sentido
+                  ? "Mapa do banco vetorial: trechos arrumados pela semelhança do texto"
+                  : "Grafo da base oficial: documentos, versões, itens e assuntos"
+              }
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -690,16 +873,17 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                     lit.has(e.b) &&
                     (active == null || touchesActive || ranks.size > 0);
                   const subject = e.tipo === "TRATA_DE";
-                  const opacity =
-                    !entered || sentido
-                      ? 0
-                      : lit == null
-                        ? subject
-                          ? 0.55
-                          : 0.9
-                        : on
-                          ? 0.9
-                          : 0.08;
+                  const visible =
+                    entered && showEdges && !moving && shown(e.a) && shown(e.b);
+                  const opacity = !visible
+                    ? 0
+                    : lit == null
+                      ? subject
+                        ? 0.55
+                        : 0.9
+                      : on
+                        ? 0.9
+                        : 0.08;
                   return (
                     <line
                       // biome-ignore lint/suspicious/noArrayIndexKey: arestas fixas da coleção
@@ -717,11 +901,12 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                             : "stroke-graph-edge",
                       )}
                       style={{
+                        transitionDuration: moving ? "0ms" : undefined,
                         transitionDelay: !settled
                           ? `${450 + center[e.a] * 500}ms`
-                          : sentido
-                            ? "0ms"
-                            : "550ms",
+                          : t && !moving
+                            ? "550ms"
+                            : "0ms",
                       }}
                       strokeWidth={px(on ? 1.3 : subject ? 0.6 : 0.9)}
                       strokeDasharray={
@@ -732,6 +917,57 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                   );
                 })}
               </g>
+
+              {graph.vectorOnly.length ? (
+                <g
+                  aria-hidden={!sentido}
+                  style={{ pointerEvents: sentido ? undefined : "none" }}
+                >
+                  {graph.vectorOnly.map((p) => {
+                    const hit = vectorHits.has(p.id);
+                    const on =
+                      hit ||
+                      (focusDoc != null &&
+                        active == null &&
+                        p.doc === focusDoc);
+                    const dim = lit != null && !on;
+                    const r = 2.6 * scale ** -0.6;
+                    return (
+                      <g
+                        key={p.id}
+                        style={{
+                          transform: `translate(${p.x}px, ${p.y}px)`,
+                          opacity:
+                            !entered || !sentido
+                              ? 0
+                              : hit
+                                ? 1
+                                : dim
+                                  ? 0.1
+                                  : 0.5,
+                        }}
+                        className="transition-opacity duration-500 ease-[var(--ease-out)]"
+                      >
+                        <title>{`Só no banco vetorial: ${p.title}`}</title>
+                        <circle r={r + px(5)} className="fill-transparent" />
+                        {hit ? (
+                          <circle
+                            r={r + px(4)}
+                            className="fill-none stroke-ink"
+                            strokeWidth={px(1.6)}
+                          />
+                        ) : null}
+                        <circle
+                          r={r}
+                          className={
+                            p.group < 0 ? "fill-ink-faint" : groupFill(p.group)
+                          }
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+              ) : null}
 
               <g>
                 {nodes.map((n, i) => {
@@ -882,40 +1118,8 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
               </g>
             </svg>
 
-            {graph.hasMap ? (
-              <div
-                role="radiogroup"
-                aria-label="Como arrumar os pontos"
-                className="absolute top-3 left-3 flex rounded-full border border-border bg-surface/95 p-0.5 text-[12.5px] shadow-[var(--shadow-card)] backdrop-blur"
-              >
-                {(
-                  [
-                    ["ligacoes", "Ligações"],
-                    ["sentido", "Sentido do texto"],
-                  ] as const
-                ).map(([l, label]) => (
-                  // biome-ignore lint/a11y/useSemanticElements: botões em grupo de rádio
-                  <button
-                    key={l}
-                    type="button"
-                    role="radio"
-                    aria-checked={layout === l}
-                    onClick={() => switchLayout(l)}
-                    className={cn(
-                      "h-7 rounded-full px-3 transition-colors",
-                      layout === l
-                        ? "bg-inverse text-on-inverse"
-                        : "text-ink-soft hover:text-ink",
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
             {!touched && !trace ? (
-              <p className="pointer-events-none absolute top-14 left-3 rounded-full bg-surface/90 px-3 py-1 text-[12px] text-ink-faint backdrop-blur max-sm:hidden">
+              <p className="pointer-events-none absolute top-3 left-3 rounded-full bg-surface/90 px-3 py-1 text-[12px] text-ink-faint backdrop-blur max-sm:hidden">
                 Arraste para mover · Ctrl + roda para aproximar
               </p>
             ) : null}
@@ -1239,7 +1443,7 @@ function Panel({
     return (
       <div className="p-5">
         <p className="font-semibold text-[15px] text-ink">
-          Pelo sentido do texto
+          Como o vetor aproxima
         </p>
         <p className="mt-1 text-[13px] text-ink-soft leading-relaxed">
           Cada ponto é um trecho dos documentos. Quanto mais perto, mais

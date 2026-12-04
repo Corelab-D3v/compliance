@@ -611,7 +611,6 @@ export const EN: Record<string, string> = {
     "Under Brazil's LGPD you can see everything we keep and ask for it to be deleted.",
   "Pela semelhança": "By similarity",
   "Pelo grafo": "Through the graph",
-  "Pelo sentido do texto": "By the meaning of the text",
   Pendentes: "Pending",
   "Perfil do investidor": "Investor profile",
   Pergunta: "Question",
@@ -796,7 +795,6 @@ export const EN: Record<string, string> = {
   "Sem regra": "No rule",
   "Sem trecho que responda com segurança": "No passage that answers safely",
   Senha: "Password",
-  "Sentido do texto": "Text meaning",
   "Seções da transparência": "Transparency sections",
   "Site público": "Public site",
   Situação: "Status",
@@ -1330,4 +1328,30 @@ export const EN: Record<string, string> = {
   "50 incidentes mais recentes": "50 most recent incidents",
   "No período": "In this period",
   "chegadas em 14 dias": "arrivals over 14 days",
+  "Como o grafo liga": "How the graph links",
+  "Como o vetor aproxima": "How the vectors group",
+  "Mostrar ligações": "Show links",
+  "Posição e linhas:": "Position and lines:",
+  "ligações do grafo (trata de, cita, altera, prevalece).":
+    "graph links (is about, cites, amends, prevails).",
+  "Posição:": "Position:",
+  "semelhança do texto pelos vetores (projeção aproximada em 2D: pontos perto têm sentido parecido; longe não quer dizer diferente).":
+    "text similarity from the vectors (an approximate 2D projection: nearby dots mean similar things; far apart does not mean different).",
+  "Linhas:": "Lines:",
+  "ligações do grafo.": "graph links.",
+  "{0} trechos no banco vetorial · {1} também no grafo":
+    "{0} passages in the vector database · {1} also in the graph",
+  "o que é isso?": "what is this?",
+  "Grafo e banco vetorial": "Graph and vector database",
+  "Grafo:": "Graph:",
+  "liga os itens por regras tiradas do próprio texto. Um item trata de um assunto, cita outro, altera a versão anterior ou prevalece sobre outro documento.":
+    "links the items with rules taken from the text itself. An item is about a subject, cites another, amends the previous version or prevails over another document.",
+  "Banco vetorial:": "Vector database:",
+  "guarda cada trecho como um vetor de números que resume o sentido. A busca pega os trechos com vetor mais perto do da pergunta.":
+    "stores each passage as a vector of numbers that sums up its meaning. The search picks the passages whose vector is closest to the question's.",
+  "No modo do vetor, o mapa achata esses vetores em 2D e as linhas são só as ligações entre trechos (citações e alterações): assuntos, versões e documentos não têm vetor.":
+    "In vector mode, the map flattens those vectors into 2D and the lines are only the links between passages (citations and amendments): subjects, versions and documents have no vector.",
+  "Mapa do banco vetorial: trechos arrumados pela semelhança do texto":
+    "Vector database map: passages arranged by text similarity",
+  "Só no banco vetorial: {0}": "Only in the vector database: {0}",
 };

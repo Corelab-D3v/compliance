@@ -17,6 +17,7 @@ import { useLinaChat } from "../hooks/use-lina-chat";
 import { usePanelPref } from "../hooks/use-panel-pref";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
 import { useTeamReplyPoll } from "../hooks/use-team-reply-poll";
+import { useVoiceMode } from "../hooks/use-voice-mode";
 import { morph } from "../lib/morph";
 import { quoteOf } from "../lib/reply";
 import { addDays, buildTimeline } from "../lib/rules-timeline";
@@ -32,6 +33,7 @@ import { RulesDate } from "./rules-date";
 import { SearchStage } from "./search-stage";
 import { SourceBrowser } from "./source-browser";
 import { SourceDrawer } from "./source-drawer";
+import { VoiceMode } from "./voice-mode";
 
 // A animação da busca está guardada para depois: o código continua, só não aparece.
 const SHOW_SEARCH_STAGE = false;
@@ -102,6 +104,16 @@ export function ChatPage() {
     count: number;
   } | null>(null);
   const docs = useCorpus();
+  const voice = useVoiceMode({ turns, ask: (q) => ask(q) });
+  const voiceOn = voice.phase !== "off";
+  const voiceTurn = voice.turnId
+    ? turns.find((t) => t.id === voice.turnId)
+    : undefined;
+  const voiceCited = Boolean(
+    voiceTurn?.answer?.sources.length &&
+      (voice.phase === "speaking" || voice.phase === "paused") &&
+      voice.progress > 0.6,
+  );
   const today = useSyncExternalStore(noopSubscribe, todayInSaoPaulo, () => "");
   const lastChange = useMemo(
     () =>
@@ -140,6 +152,15 @@ export function ChatPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [setSideMin]);
+  useEffect(() => {
+    if (!voiceCited || !voiceTurn?.answer) return;
+    setPicked({
+      turnId: voiceTurn.id,
+      source: voiceTurn.answer.sources[0],
+      count: turns.length,
+    });
+    if (wide) setDocOpen(true);
+  }, [voiceCited, voiceTurn, turns.length, wide]);
   const [stage, setStage] = useState<{ id: string; replay: boolean } | null>(
     null,
   );
@@ -253,6 +274,28 @@ export function ChatPage() {
       onOpenChange={setDateOpen}
     />
   );
+  const micTool = (
+    <>
+      {dateTool}
+      <button
+        type="button"
+        onClick={voice.start}
+        title="Conversar por voz"
+        aria-label="Conversar por voz"
+        className="grid size-9 shrink-0 place-items-center rounded-full text-ink-soft transition-colors pointer-coarse:size-11 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2"
+      >
+        <Icon name="mic" size={18} />
+      </button>
+    </>
+  );
+  const voiceLayer = voiceOn ? (
+    <VoiceMode
+      voice={voice}
+      turn={voiceTurn}
+      cited={voiceCited}
+      onCite={cite(voiceTurn?.id ?? "")}
+    />
+  ) : null;
   const composer = (
     <div className="relative z-20" style={morph("lina-composer", "lina-part")}>
       <ConversationFiles />
@@ -270,7 +313,7 @@ export function ChatPage() {
         }
         busy={busy}
         onAttach={attach}
-        tools={dateTool}
+        tools={micTool}
         typed={typed}
         placeholder="Pergunte sobre o fundo"
         autoFocus
@@ -402,6 +445,7 @@ export function ChatPage() {
 
         {empty ? (
           <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto px-4 py-10">
+            {voiceLayer}
             <div
               aria-hidden="true"
               className="-z-10 pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_42%_at_50%_46%,var(--teal-soft),transparent)]"
@@ -456,7 +500,8 @@ export function ChatPage() {
           </div>
         ) : (
           <div className="@container flex min-h-0 min-w-0 flex-1">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              {voiceLayer}
               <div className="relative min-h-0 flex-1">
                 {SHOW_SEARCH_STAGE && stage && stageTurn ? (
                   <SearchStage

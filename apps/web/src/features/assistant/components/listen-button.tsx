@@ -8,12 +8,14 @@ import { waveform } from "../lib/waveform";
 const BARS = 32;
 let stopCurrent: (() => void) | null = null;
 
+export const stopListening = () => stopCurrent?.();
+
 const clock = (s: number) => {
   const t = Math.max(0, Math.ceil(s));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-async function fetchSpeech(interactionId: string) {
+export async function fetchSpeech(interactionId: string) {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(
       `/api/speech?interactionId=${encodeURIComponent(interactionId)}`,

@@ -6,7 +6,7 @@
 //
 // Com API_URL e INTERNAL_API_KEY no ambiente, também envia o resultado para POST /evaluation.
 // GRAPH_RAG=off roda só a busca vetorial; on (padrão) soma o grafo em memória. Mesmo gabarito,
-// prompt e modelo: o modo vai no relatório e no nome da rodada (`compliance-v6+grafo`).
+// prompt e modelo: o modo vai no relatório e no nome da rodada (`compliance-v7+grafo`).
 // ENSEMBLE=on vota entre os membros de ENSEMBLE_MEMBERS (precisa também de GEMINI_API_KEY no padrão):
 // a rodada ganha `+ensemble` no nome e a taxa de concordância no relatório. Gasta cota dos membros.
 //

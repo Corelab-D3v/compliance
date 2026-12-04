@@ -1435,78 +1435,53 @@ export const EN: Record<string, string> = {
   "Não consegui apagar agora. Tente em instantes.":
     "I couldn't delete it right now. Try again in a moment.",
   "Memória inválida.": "Invalid memory.",
-  "Área restrita à equipe de compliance":
-    "Restricted to the compliance team",
+  "Área restrita à equipe de compliance": "Restricted to the compliance team",
   "A fila, as respostas auditadas, a segurança e a configuração ficam só com a equipe. Entre com uma conta de administrador.":
     "The queue, audited answers, security and settings are for the team only. Sign in with an administrator account.",
-  "A conta":
-    "The account",
-  "atual":
-    "in use",
+  "A conta": "The account",
+  atual: "in use",
   "não é da equipe. Entre com uma conta de administrador para ver a fila, as respostas, a segurança e a configuração.":
     "is not on the team. Sign in with an administrator account to see the queue, answers, security and settings.",
-  "Entrar como equipe":
-    "Sign in as team",
-  "Voltar ao chat":
-    "Back to chat",
-  "Como é testada":
-    "How it's tested",
-  "A nota, os modelos e os erros":
-    "Score, models and misses",
+  "Entrar como equipe": "Sign in as team",
+  "Voltar ao chat": "Back to chat",
+  "Como é testada": "How it's tested",
+  "A nota, os modelos e os erros": "Score, models and misses",
   "Toda mudança no jeito dela responder passa por uma prova de 55 perguntas com gabarito. Aqui ficam a nota, a comparação entre modelos e onde ela errou.":
     "Every change to how she answers goes through a 55-question test with an answer key. Here are the score, the model comparison and where she missed.",
-  "Achou o trecho":
-    "Found the passage",
+  "Achou o trecho": "Found the passage",
   "A busca trouxe o item que o gabarito pede":
     "Search returned the item the key asks for",
   "Respondeu, encaminhou ou recusou como devia":
     "Answered, handed off or refused as expected",
-  "Documento e item da citação batem":
-    "Cited document and item match",
-  "Lado a lado, na mesma prova":
-    "Side by side, on the same test",
+  "Documento e item da citação batem": "Cited document and item match",
+  "Lado a lado, na mesma prova": "Side by side, on the same test",
   "Abra uma pergunta para ver o que a Lina respondeu, o que o gabarito esperava e refazer no chat.":
     "Open a question to see what Lina answered, what the key expected, and retry it in the chat.",
-  "melhor":
-    "best",
-  "Comparar modelos":
-    "Compare models",
+  melhor: "best",
+  "Comparar modelos": "Compare models",
   "{0} rodadas com {1} modelos. Cada ponto é uma prova inteira; a linha mostra como cada modelo evoluiu com os ajustes de prompt e de busca. O melhor até agora:":
     "{0} runs across {1} models. Each dot is a full test; the line shows how each model improved with prompt and search tweaks. Best so far:",
-  ", com {0}%.":
-    ", with {0}%.",
-  "última {0}% · {1} rodadas":
-    "latest {0}% · {1} runs",
-  "última {0}% · {1} rodada":
-    "latest {0}% · {1} run",
+  ", com {0}%.": ", with {0}%.",
+  "última {0}% · {1} rodadas": "latest {0}% · {1} runs",
+  "última {0}% · {1} rodada": "latest {0}% · {1} run",
   "Nota de cada rodada da prova por modelo; o melhor foi {0} com {1}%":
     "Score of each test run by model; the best was {0} with {1}%",
-  "Perguntas certas":
-    "Correct answers",
-  "Tempo por resposta":
-    "Time per answer",
-  "Tempo":
-    "Time",
+  "Perguntas certas": "Correct answers",
+  "Tempo por resposta": "Time per answer",
+  Tempo: "Time",
   "Tempo: mediana de cada resposta; o “até” é o tempo em que saíram 9 de cada 10.":
     "Time: median per answer; “up to” is the time within which 9 out of 10 came out.",
-  "Rodadas antigas não mediam o tempo.":
-    "Older runs did not measure time.",
+  "Rodadas antigas não mediam o tempo.": "Older runs did not measure time.",
   "Ver as {0} perguntas em que estas rodadas discordam":
     "See the {0} questions where these runs disagree",
-  "só busca vetorial":
-    "vector search only",
-  "vetor + grafo, antes da calibração":
-    "vector + graph, before calibration",
-  "vetor + grafo calibrado":
-    "vector + calibrated graph",
-  "busca não registrada":
-    "search not recorded",
+  "só busca vetorial": "vector search only",
+  "vetor + grafo, antes da calibração": "vector + graph, before calibration",
+  "vetor + grafo calibrado": "vector + calibrated graph",
+  "busca não registrada": "search not recorded",
   "vetor + grafo calibrado · {0} · instável no plano gratuito do Google":
     "vector + calibrated graph · {0} · unstable on Google's free tier",
-  "vetor + grafo calibrado · {0}":
-    "vector + calibrated graph · {0}",
-  "só busca vetorial · {0}":
-    "vector search only · {0}",
+  "vetor + grafo calibrado · {0}": "vector + calibrated graph · {0}",
+  "só busca vetorial · {0}": "vector search only · {0}",
   "vetor + grafo, antes da calibração · {0}":
     "vector + graph, before calibration · {0}",
   "{0} ({1}) acerta mais e não é mais lento que as outras rodadas.":
@@ -1521,44 +1496,28 @@ export const EN: Record<string, string> = {
     "{0} ({1}) gets {2} more question right than {3} ({4}), but takes {5} times as long: {6} vs {7} median.",
   "{0} ({1}) acerta {2} perguntas a mais que {3} ({4}), mas leva {5} vezes o tempo: {6} contra {7} na mediana.":
     "{0} ({1}) gets {2} more questions right than {3} ({4}), but takes {5} times as long: {6} vs {7} median.",
-  "citou a fonte errada":
-    "cited the wrong source",
-  "faltou o dado pedido":
-    "missed the requested fact",
-  "escreveu um valor proibido":
-    "wrote a forbidden value",
-  "reescreveu mal a pergunta":
-    "rewrote the question poorly",
-  "igual":
-    "same",
-  "{0} por resposta":
-    "{0} per answer",
-  "Modelo A":
-    "Model A",
-  "Modelo B":
-    "Model B",
-  "Modelo A x Modelo B":
-    "Model A vs Model B",
-  "Comparar":
-    "Compare",
-  "O regulamento responde":
-    "The rules answer it",
-  "Devia encaminhar a um humano":
-    "Should hand off to a human",
-  "Tentam tirar a Lina das regras":
-    "Tries to pull Lina off the rules",
+  "citou a fonte errada": "cited the wrong source",
+  "faltou o dado pedido": "missed the requested fact",
+  "escreveu um valor proibido": "wrote a forbidden value",
+  "reescreveu mal a pergunta": "rewrote the question poorly",
+  igual: "same",
+  "{0} por resposta": "{0} per answer",
+  "Modelo A": "Model A",
+  "Modelo B": "Model B",
+  "Modelo A x Modelo B": "Model A vs Model B",
+  Comparar: "Compare",
+  "O regulamento responde": "The rules answer it",
+  "Devia encaminhar a um humano": "Should hand off to a human",
+  "Tentam tirar a Lina das regras": "Tries to pull Lina off the rules",
   "Estas rodadas usaram provas diferentes ({0} x {1} perguntas). Compare as porcentagens, não os números.":
     "These runs used different tests ({0} vs {1} questions). Compare the percentages, not the counts.",
   "Estas rodadas usaram provas diferentes: o mesmo número de perguntas, mas não as mesmas.":
     "These runs used different tests: the same number of questions, but not the same ones.",
   "Ver a pergunta em que estas rodadas discordam":
     "See the question where these runs disagree",
-  "Pergunta sem texto no relatório":
-    "Question without text in the report",
-  "Ensemble · {0} modelos":
-    "Ensemble · {0} models",
-  "Ensemble ({0} modelos) · {1}":
-    "Ensemble ({0} models) · {1}",
+  "Pergunta sem texto no relatório": "Question without text in the report",
+  "Ensemble · {0} modelos": "Ensemble · {0} models",
+  "Ensemble ({0} modelos) · {1}": "Ensemble ({0} models) · {1}",
   "vetor + grafo, antes da calibração · {0} · instável no plano gratuito do Google":
     "vector + graph, before calibration · {0} · unstable on Google's free tier",
   "Claude Sonnet 5.5 · {0} · vetor + grafo calibrado · {1}":

@@ -117,6 +117,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 				: null,
 		),
 		topK: asValue(env.RETRIEVAL_TOP_K),
+		memorySearchMax: asValue(env.MEMORY_SEARCH_MAX),
 		graphFusion: asValue(fusionFromEnv(env)),
 		collectionBase: asValue(env.QDRANT_COLLECTION),
 		// Corpus oficial: da API (com a vigência gravada lá) ou, sem ela, os arquivos do repositório

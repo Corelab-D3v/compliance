@@ -208,29 +208,14 @@ export class MemoryService {
 						score: 0,
 					});
 					// Poucos fatos: todos, sem limiar (pergunta curta como "posso comprar cotas?" quase não parece com nada)
-					if (all.length <= RECALL_K) {
-						this.log.info(
-							{ event: "memory_recall", memories: all.length, similar: 0 },
-							"memory",
-						);
-						return all.map(toRecalled);
-					}
+					// O log memory_recall fica no QuestionsService, que sabe também quantos trechos a memória trouxe
+					if (all.length <= RECALL_K) return all.map(toRecalled);
 					const similar = await this.repo.search(uid, vector, RECALL_K / 2);
 					const seen = new Set(similar.map((m) => m.id));
-					const found = [
+					return [
 						...similar,
 						...all.filter((m) => !seen.has(m.id)).map(toRecalled),
 					].slice(0, RECALL_K);
-					this.log.info(
-						{
-							event: "memory_recall",
-							memories: found.length,
-							similar: similar.length,
-							top: similar[0]?.score,
-						},
-						"memory",
-					);
-					return found;
 				} catch (error) {
 					this.log.warn(
 						{ err: (error as Error).message },

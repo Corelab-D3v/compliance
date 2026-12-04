@@ -13,6 +13,7 @@ import { type Chunk, isoToInt, todayInSaoPaulo } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
 import { buildGraph, citedByCount, graphName } from "@/infra/graph/build.js";
 import { documentKey } from "@/infra/graph/vocabulary.js";
+import type { RecalledMemory } from "@/modules/memory/schemas/index.js";
 import type {
 	Hit,
 	IChunksRepository,
@@ -32,6 +33,7 @@ import {
 import {
 	DEFAULT_FUSION,
 	type FusionParams,
+	fuseRows,
 	hybridRetrieve,
 } from "./graph-retrieval.js";
 import {
@@ -56,6 +58,26 @@ export const BUSY =
 // Os rótulos [S1] são só para o modelo; a pessoa vê as fontes em `sources`
 const LABELS = /\s*[([]S\d+(?:\s*[,;e]\s*S\d+)*[)\]]/g;
 export const stripLabels = (text: string) => text.replace(LABELS, "").trim();
+
+/** Só estes fatos viram consulta: são os que casam com regra (perfil → adequação, aporte → limite). Tom, idioma e situação não. */
+const SEARCH_FACTS: Record<string, string> = {
+	perfil_investidor: "perfil de investidor",
+	aporte_pretendido: "aporte",
+	objetivo: "objetivo do investimento",
+	prazo: "prazo",
+};
+/** Padrão de MEMORY_SEARCH_MAX: trechos a mais, no máximo, vindos da consulta da memória. */
+export const MEMORY_SEARCH_MAX = 2;
+/** Peso da consulta da memória no RRF (a pergunta pesa 1): menor, para ela só somar no fim. */
+const MEMORY_WEIGHT = 0.5;
+
+/** Consulta curta só com os fatos de busca ("perfil de investidor conservador; aporte US$ 20 mil"); null sem nenhum. */
+export const memorySearchQuery = (memories: RecalledMemory[]) => {
+	const parts = memories
+		.filter((m) => Object.hasOwn(SEARCH_FACTS, m.key))
+		.map((m) => `${SEARCH_FACTS[m.key]} ${m.text}`);
+	return parts.length ? parts.join("; ").slice(0, 300) : null;
+};
 
 const toSource = ({ chunk }: Hit) => ({
 	document: chunk.document,
@@ -117,6 +139,7 @@ export class QuestionsService implements IQuestionsService {
 	/** Grau de cada item do grafo em uso (amortecimento de nó muito citado). */
 	private citedBy = new Map<string, number>();
 	private fusion: FusionParams;
+	private memorySearchMax: number;
 	private ingested = false;
 	private active: string | null = null;
 	// Reindexações em fila: a última chamada define o corpus final
@@ -131,6 +154,7 @@ export class QuestionsService implements IQuestionsService {
 		graphRepository = null,
 		modelSettings = null,
 		graphFusion = DEFAULT_FUSION,
+		memorySearchMax = MEMORY_SEARCH_MAX,
 		topK,
 		collectionBase,
 		logger,
@@ -143,12 +167,15 @@ export class QuestionsService implements IQuestionsService {
 		modelSettings?: IModelSettings | null;
 		/** Calibração da fusão vetor + grafo (envs GRAPH_*). */
 		graphFusion?: FusionParams;
+		/** Trechos a mais pela consulta dos fatos da memória (env MEMORY_SEARCH_MAX); 0 desliga. */
+		memorySearchMax?: number;
 		topK: number;
 		collectionBase: string;
 		logger: FastifyBaseLogger;
 	}) {
 		this.embedder = embedder;
 		this.fusion = graphFusion;
+		this.memorySearchMax = memorySearchMax;
 		this.chat = chat;
 		this.ensemble = ensemble;
 		this.repo = chunksRepository;
@@ -298,6 +325,58 @@ export class QuestionsService implements IQuestionsService {
 	}
 
 	/**
+	 * Fatos de perfil, aporte, objetivo e prazo viram uma consulta extra (mesmo filtro de vigência,
+	 * sem grafo), fundida por RRF com peso menor: os trechos da pergunta ficam todos e a memória
+	 * soma no máximo `memorySearchMax` trechos novos. Sem esses fatos, `hits` volta igual.
+	 */
+	private async memoryHits(
+		memories: RecalledMemory[],
+		hits: Hit[],
+		date: number,
+	) {
+		const query = memorySearchQuery(memories);
+		const max = this.memorySearchMax;
+		if (!query || max === 0 || !this.embedder) return { hits, added: 0 };
+		// Como o recall, nunca lança: falha aqui fica só com os trechos da pergunta
+		try {
+			return await this.fuseMemory(query, hits, date, max, this.embedder);
+		} catch (error) {
+			this.log.warn(
+				{ err: (error as Error).message },
+				"memória: falha na consulta extra",
+			);
+			return { hits, added: 0 };
+		}
+	}
+
+	private async fuseMemory(
+		query: string,
+		hits: Hit[],
+		date: number,
+		max: number,
+		embedder: Embedder,
+	) {
+		const [vector] = await embedder.embed([query], "query");
+		// Só o que a pergunta não trouxe: trecho repetido somaria no RRF e reordenaria os da pergunta
+		const seen = new Set(hits.map((h) => h.chunk.id));
+		const found = (
+			await this.repo.search(vector, date, max + hits.length)
+		).filter((h) => !seen.has(h.chunk.id));
+		const { rows } = fuseRows(hits, found, hits.length + max, {
+			graphWeight: MEMORY_WEIGHT,
+			maxInserts: max,
+		});
+		// Volta o Hit original: o `via` do fuseRows é do grafo e não vale aqui
+		const byId = new Map(
+			[...found, ...hits].map((h) => [h.chunk.id, h] as const),
+		);
+		return {
+			hits: rows.map((r) => byId.get(r.hit.chunk.id) as Hit),
+			added: rows.filter((r) => r.inserted).length,
+		};
+	}
+
+	/**
 	 * `onStep` (opcional) recebe as etapas enquanto acontecem (reescrita, trechos recuperados),
 	 * nunca texto do modelo. Sem ele, o resultado é o mesmo.
 	 */
@@ -416,6 +495,26 @@ export class QuestionsService implements IQuestionsService {
 			if (hits.length === 0) return abstain("no_retrieval");
 			// Memória da pessoa (só com consentimento): mesmo vetor, nunca lança
 			const memories = memory ? await memory.recall(vector) : [];
+			if (memory) {
+				const fromMemory = await this.memoryHits(
+					memories,
+					hits,
+					isoToInt(referenceDate),
+				);
+				hits = fromMemory.hits;
+				const similar = memories.filter((m) => m.score > 0);
+				// Só contagens e score, nunca o texto dos fatos
+				this.log.info(
+					{
+						event: "memory_recall",
+						memories: memories.length,
+						similar: similar.length,
+						top: similar[0]?.score,
+						memoryHits: fromMemory.added,
+					},
+					"memory",
+				);
+			}
 			emit({
 				event: "retrieval",
 				data: {

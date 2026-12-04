@@ -52,3 +52,24 @@ describe("AttachmentsRepository.conversationState", () => {
 		expect(queries[0].text).not.toMatch(/from "interactions"/);
 	});
 });
+
+describe("AttachmentsRepository: leitura do arquivo (extraction)", () => {
+	it("a leitura fica na própria linha do arquivo: a exclusão da linha apaga a leitura junto", async () => {
+		const { db, queries } = fakeDb();
+		const repo = new AttachmentsRepository({ db });
+		await repo.setExtraction("a1", { status: "ilegivel", data: null });
+		await repo.deleteById("a1");
+		const [update, del] = queries;
+		// Coluna de attachments, não tabela à parte: nada sobra depois do delete
+		expect(update.text).toMatch(
+			/^update "attachments" set "extraction" = \$1 where "attachments"\."id" = \$2/,
+		);
+		expect(update.values).toEqual([
+			JSON.stringify({ status: "ilegivel", data: null }),
+			"a1",
+		]);
+		expect(del.text).toMatch(
+			/^delete from "attachments" where "attachments"\."id" = \$1/,
+		);
+	});
+});

@@ -3,6 +3,10 @@ import type { FastifyBaseLogger } from "fastify";
 import { Jimp } from "jimp";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
+	type IAttachmentReader,
+	noopAttachmentReader,
+} from "@/infra/assistant/attachment-reader.js";
+import {
 	fileChecker,
 	noopMalwareScanner,
 } from "@/infra/security/file-checks.js";
@@ -36,6 +40,7 @@ const setup = ({
 		...row,
 		createdAt: new Date(),
 	})),
+	reader = noopAttachmentReader as IAttachmentReader,
 } = {}) => {
 	const repo = {
 		create,
@@ -45,6 +50,7 @@ const setup = ({
 		markEnded: vi.fn().mockResolvedValue(undefined),
 		findDeletable: vi.fn().mockResolvedValue(deletable),
 		deleteById: vi.fn().mockResolvedValue(undefined),
+		setExtraction: vi.fn().mockResolvedValue(undefined),
 	};
 	const handoffs = { findById: vi.fn().mockResolvedValue(handoff) };
 	const checker = fileChecker({ malwareScanner: noopMalwareScanner });
@@ -55,6 +61,7 @@ const setup = ({
 		handoffsRepository: handoffs as unknown as IHandoffsRepository,
 		storage: storage as unknown as IStorage | null,
 		fileChecker: checker,
+		attachmentReader: reader,
 		logger: logger as unknown as FastifyBaseLogger,
 	});
 	return { service, repo, storage, check, logger };
@@ -235,6 +242,45 @@ describe("AttachmentsService.uploadToConversation", () => {
 		const row = repo.create.mock.calls[0][0];
 		expect(row).toMatchObject({ conversationId: CONV, uploadedIp: "10.0.0.2" });
 		expect(row.handoffId).toBeUndefined();
+	});
+
+	it("sem leitor (sem ASSISTANT_URL) grava indisponivel e não pede leitura", async () => {
+		const { service, repo } = setup();
+		await toConversation(service);
+		expect(repo.create.mock.calls[0][0].extraction).toEqual({
+			status: "indisponivel",
+			data: null,
+		});
+		expect(repo.setExtraction).not.toHaveBeenCalled();
+	});
+
+	it("com leitor grava pendente, responde sem esperar e depois grava a leitura", async () => {
+		let finish: (v: unknown) => void = () => {};
+		const read = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+		);
+		const { service, repo } = setup({
+			reader: { enabled: true, read } as unknown as IAttachmentReader,
+		});
+		const row = await toConversation(service);
+		expect(row.extraction).toEqual({ status: "pendente", data: null });
+		expect(read).toHaveBeenCalledWith({ id: "a1", mime: "image/png" });
+		expect(repo.setExtraction).not.toHaveBeenCalled();
+		const lido = { status: "lido", data: { tipoDocumento: "outro" } };
+		finish(lido);
+		await vi.waitFor(() =>
+			expect(repo.setExtraction).toHaveBeenCalledWith("a1", lido),
+		);
+	});
+
+	it("falha ao gravar a leitura só é registrada (nunca derruba o processo)", async () => {
+		const { service, repo, logger } = setup();
+		repo.setExtraction.mockRejectedValue(new Error("db down"));
+		await expect(service.readFile("a1", "image/png")).resolves.toBeUndefined();
+		expect(logger.error).toHaveBeenCalled();
 	});
 
 	it("arquivo recusado é 422 e nada é gravado", async () => {

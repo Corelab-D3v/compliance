@@ -4,12 +4,17 @@ import {
 	check,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	timestamp,
 	uuid,
 	varchar,
 } from "drizzle-orm/pg-core";
+// Só tipo (apagado na compilação): o drizzle-kit não precisa resolver o caminho
+import type { AttachmentExtraction } from "../../../modules/attachments/schemas/index.js";
 import { handoffs } from "./handoffs.js";
+
+export type { AttachmentExtraction };
 
 /**
  * Imagem ou PDF no R2. Pertence a um encaminhamento (anexado pela pessoa de compliance) ou a uma
@@ -31,6 +36,11 @@ export const attachments = pgTable(
 		uploadedIp: varchar("uploaded_ip", { length: 45 }),
 		/** uid do admin que anexou ao encaminhamento; null nos arquivos do visitante. */
 		uploadedBy: varchar("uploaded_by", { length: 128 }),
+		/**
+		 * O que a Lina leu do arquivo do visitante (assistente, Claude): situação e campos, validados por
+		 * `AttachmentExtractionSchema`. null nos anexos da equipe. Sai junto com a linha (mesma regra de exclusão).
+		 */
+		extraction: jsonb("extraction").$type<AttachmentExtraction>(),
 		createdAt: timestamp("created_at").notNull().defaultNow(),
 	},
 	(t) => [

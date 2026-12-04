@@ -212,3 +212,15 @@ describe("ConversationsRepository com userId (rotas /me)", () => {
 		for (const q of queries) expect(q.text).not.toMatch(/user_id/);
 	});
 });
+
+describe("ConversationsRepository.contextFiles", () => {
+	it("só nome e leitura dos arquivos desta conversa enviados pelo mesmo IP", async () => {
+		const { db, queries } = fakeDb();
+		await new ConversationsRepository({ db }).contextFiles("c1", "200.1.2.3");
+		const [{ text, values }] = queries;
+		expect(text).toMatch(
+			/^select "filename", "extraction" from "attachments" where \("attachments"\."conversation_id" = \$1 and "attachments"\."uploaded_ip" = \$2\)/,
+		);
+		expect(values).toEqual(["c1", "200.1.2.3"]);
+	});
+});

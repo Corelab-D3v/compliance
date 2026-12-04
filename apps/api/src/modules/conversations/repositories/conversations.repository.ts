@@ -1,5 +1,6 @@
 import {
 	and,
+	asc,
 	count,
 	countDistinct,
 	desc,
@@ -11,7 +12,11 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
-import { handoffs, interactions } from "@/infra/db/schema/index.js";
+import {
+	attachments,
+	handoffs,
+	interactions,
+} from "@/infra/db/schema/index.js";
 import type {
 	ConversationRow,
 	IConversationsRepository,
@@ -130,6 +135,23 @@ export class ConversationsRepository implements IConversationsRepository {
 			.orderBy(desc(createdAt))
 			.limit(limit);
 		return rows.reverse();
+	}
+
+	contextFiles(id: string, clientIp: string) {
+		return this.db
+			.select({
+				filename: attachments.filename,
+				extraction: attachments.extraction,
+			})
+			.from(attachments)
+			.where(
+				and(
+					eq(attachments.conversationId, id),
+					// Mesmo IP de quem pergunta, como as trocas: um id vazado não traz o arquivo de outra pessoa
+					eq(attachments.uploadedIp, clientIp),
+				),
+			)
+			.orderBy(asc(attachments.createdAt));
 	}
 
 	async quotedTurn(id: string, clientIp: string, interactionId: string) {

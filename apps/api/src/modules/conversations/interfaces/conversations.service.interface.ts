@@ -1,7 +1,7 @@
 import type { Interaction } from "@/infra/db/schema/index.js";
 import type { ConversationRow } from "@/modules/conversations/interfaces/conversations.repository.interface.js";
 import type {
-	ContextTurn,
+	ConversationContext,
 	ListConversationsQuery,
 	TeamReply,
 } from "@/modules/conversations/schemas/index.js";
@@ -39,5 +39,5 @@ export interface IConversationsService {
 		id: string,
 		clientIp: string | undefined,
 		replyTo?: string,
-	): Promise<{ turns: ContextTurn[]; quoted?: ContextTurn }>;
+	): Promise<ConversationContext>;
 }

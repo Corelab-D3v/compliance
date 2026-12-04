@@ -96,24 +96,24 @@ describe("conversations routes", () => {
 	});
 
 	it("context sem trocas devolve turns vazio", async () => {
-		service.context.mockResolvedValue({ turns: [] });
+		service.context.mockResolvedValue({ turns: [], files: [] });
 		const res = await fastify.inject({
 			url: `/conversation/${id}/context?clientIp=200.1.2.3`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.statusCode).toBe(200);
-		expect(res.json()).toEqual({ turns: [] });
+		expect(res.json()).toEqual({ turns: [], files: [] });
 		expect(service.context).toHaveBeenCalledWith(id, "200.1.2.3", undefined);
 	});
 
 	it("context sem clientIp devolve turns vazio (não 400); IP inválido é 400", async () => {
-		service.context.mockResolvedValue({ turns: [] });
+		service.context.mockResolvedValue({ turns: [], files: [] });
 		const res = await fastify.inject({
 			url: `/conversation/${id}/context`,
 			headers: { "x-internal-key": KEY },
 		});
 		expect(res.statusCode).toBe(200);
-		expect(res.json()).toEqual({ turns: [] });
+		expect(res.json()).toEqual({ turns: [], files: [] });
 		expect(service.context).toHaveBeenCalledWith(id, undefined, undefined);
 		const bad = await fastify.inject({
 			url: `/conversation/${id}/context?clientIp=nao-e-ip`,
@@ -125,6 +125,20 @@ describe("conversations routes", () => {
 	it("context devolve só pergunta, resposta e ação (sem IP nem fontes)", async () => {
 		service.context.mockResolvedValue({
 			turns: [{ ...turn, question: "q", answer: "a" }],
+			files: [
+				{
+					filename: "ficha.pdf",
+					status: "lido",
+					data: {
+						tipoDocumento: "ficha_cadastral",
+						campos: { nome: "Rafael" },
+						legivel: true,
+						alertas: [],
+					},
+					// Nada além do contrato sai (o IP fica)
+					uploadedIp: "200.1.2.3",
+				},
+			],
 		});
 		const res = await fastify.inject({
 			url: `/conversation/${id}/context`,
@@ -132,6 +146,18 @@ describe("conversations routes", () => {
 		});
 		expect(res.json()).toEqual({
 			turns: [{ question: "q", answer: "a", action: "responder" }],
+			files: [
+				{
+					filename: "ficha.pdf",
+					status: "lido",
+					data: {
+						tipoDocumento: "ficha_cadastral",
+						campos: { nome: "Rafael" },
+						legivel: true,
+						alertas: [],
+					},
+				},
+			],
 		});
 	});
 
@@ -144,13 +170,14 @@ describe("conversations routes", () => {
 		service.context.mockResolvedValue({
 			turns: [],
 			quoted: { ...quoted, clientIp: "200.1.2.3" },
+			files: [],
 		});
 		const res = await fastify.inject({
 			url: `/conversation/${id}/context?clientIp=200.1.2.3&replyTo=${turn.id}`,
 			headers: AUTH,
 		});
 		expect(res.statusCode).toBe(200);
-		expect(res.json()).toEqual({ turns: [], quoted });
+		expect(res.json()).toEqual({ turns: [], quoted, files: [] });
 		expect(service.context).toHaveBeenCalledWith(id, "200.1.2.3", turn.id);
 		const bad = await fastify.inject({
 			url: `/conversation/${id}/context?clientIp=200.1.2.3&replyTo=abc`,
@@ -224,7 +251,7 @@ describe("conversations routes", () => {
 			turns: [turn],
 			teamReplies: [],
 		});
-		service.context.mockResolvedValue({ turns: [] });
+		service.context.mockResolvedValue({ turns: [], files: [] });
 		service.teamReplies.mockResolvedValue({
 			checkedAt: at,
 			waiting: 0,

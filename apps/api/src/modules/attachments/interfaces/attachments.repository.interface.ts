@@ -1,4 +1,5 @@
 import type {
+	AttachmentExtraction,
 	AttachmentRow,
 	NewAttachmentRow,
 } from "@/infra/db/schema/index.js";
@@ -31,4 +32,6 @@ export interface IAttachmentsRepository {
 		limit: number;
 	}): Promise<AttachmentRow[]>;
 	deleteById(id: string): Promise<void>;
+	/** Grava a leitura do arquivo; linha já apagada (faxina) → nada acontece. */
+	setExtraction(id: string, extraction: AttachmentExtraction): Promise<void>;
 }

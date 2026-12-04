@@ -87,17 +87,25 @@ export class ConversationsService implements IConversationsService {
 
 	async context(id: string, clientIp: string | undefined, replyTo?: string) {
 		// Sem saber quem pergunta não dá para amarrar o contexto a ela: pergunta tratada sozinha
-		if (!clientIp) return { turns: [] };
-		const [turns, quoted] = await Promise.all([
+		if (!clientIp) return { turns: [], files: [] };
+		const [turns, quoted, files] = await Promise.all([
 			this.repo.recentContext(id, clientIp, {
 				limit: CONTEXT_TURNS,
 				minutes: CONTEXT_MINUTES,
 			}),
 			replyTo ? this.repo.quotedTurn(id, clientIp, replyTo) : null,
+			this.repo.contextFiles(id, clientIp),
 		]);
 		return {
 			turns: turns.map(toContextTurn),
 			...(quoted && { quoted: toContextTurn(quoted) }),
+			files: files.map(({ filename, extraction }) => ({
+				filename,
+				...(extraction ?? {
+					status: "indisponivel" as const,
+					data: null,
+				}),
+			})),
 		};
 	}
 }

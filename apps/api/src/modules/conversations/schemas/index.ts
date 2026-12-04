@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AttachmentExtractionSchema } from "@/modules/attachments/schemas/index.js";
 import {
 	AnswerActionSchema,
 	InteractionSchema,
@@ -91,6 +92,13 @@ export const ConversationContextSchema = z.object({
 	turns: z.array(ContextTurnSchema),
 	/** A troca citada (`replyTo`), fora da janela de tempo; ausente se não for desta conversa e IP. */
 	quoted: ContextTurnSchema.optional(),
+	/**
+	 * Arquivos que o mesmo IP enviou na conversa e o que a Lina leu deles (sem o arquivo): DADO do
+	 * cliente para a resposta, nunca fonte.
+	 */
+	files: z.array(
+		z.object({ filename: z.string() }).extend(AttachmentExtractionSchema.shape),
+	),
 });
 
 export type ConversationParams = z.infer<typeof ConversationParamsSchema>;
@@ -102,5 +110,6 @@ export type ListConversationsQuery = z.infer<
 >;
 export type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
 export type ContextTurn = z.infer<typeof ContextTurnSchema>;
+export type ConversationContext = z.infer<typeof ConversationContextSchema>;
 export type TeamReply = z.infer<typeof TeamReplySchema>;
 export type TeamRepliesQuery = z.infer<typeof TeamRepliesQuerySchema>;

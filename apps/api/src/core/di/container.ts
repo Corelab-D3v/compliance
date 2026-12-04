@@ -12,6 +12,10 @@ import {
 	noopAssistantModels,
 } from "@/infra/assistant/assistant-models.js";
 import {
+	assistantAttachmentReader,
+	noopAttachmentReader,
+} from "@/infra/assistant/attachment-reader.js";
+import {
 	assistantIncidentSummarizer,
 	noopIncidentSummarizer,
 } from "@/infra/assistant/incident-summarizer.js";
@@ -130,6 +134,16 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		fileChecker: asFunction(fileChecker).singleton(),
 
 		// Incidente: resumo pelo assistente e alerta por e-mail, em segundo plano
+		// Leitura dos arquivos do visitante pelo assistente (Claude), em segundo plano
+		attachmentReader: asValue(
+			env.ASSISTANT_URL && env.INTERNAL_API_KEY
+				? assistantAttachmentReader({
+						assistantUrl: env.ASSISTANT_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopAttachmentReader,
+		),
 		incidentSummarizer: asValue(
 			env.ASSISTANT_URL && env.INTERNAL_API_KEY
 				? assistantIncidentSummarizer({

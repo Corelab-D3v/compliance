@@ -68,6 +68,7 @@ export class MeRepository implements IMeRepository {
 					filename: attachments.filename,
 					mime: attachments.mime,
 					sizeBytes: attachments.sizeBytes,
+					extraction: attachments.extraction,
 					createdAt: attachments.createdAt,
 				})
 				.from(attachments)

@@ -27,12 +27,18 @@ export function NavIndicator({
       ? nav.querySelector<HTMLElement>(`[data-nav-item="${target}"]`)
       : null;
 
+    let last = "";
     const place = (animate: boolean) => {
       // Sem alvo, ou alvo escondido (o "Hoje" some no celular): sem pílula
       if (!link || link.offsetWidth === 0) {
         pill.style.opacity = "0";
+        last = "";
         return;
       }
+      const box = `${link.offsetWidth} ${link.offsetHeight} ${link.offsetLeft} ${link.offsetTop}`;
+      // Mesma geometria: não mexe, para não cortar um deslize em curso
+      if (box === last) return;
+      last = box;
       // Ao reaparecer ou em mudança de tamanho, vai direto, sem deslizar
       const instant = !animate || pill.style.opacity !== "1";
       if (instant) pill.style.transition = "none";
@@ -48,18 +54,22 @@ export function NavIndicator({
 
     place(true);
     nav.dataset.pillReady = "";
-    // A largura muda com a fonte e com as contagens que chegam depois
-    let first = true;
-    const ro = new ResizeObserver(() => {
-      // A 1ª chamada é a da própria observação: não pode cortar o deslize
-      if (first) first = false;
-      else place(false);
-    });
+    // Largura muda com a janela, o breakpoint (rótulo vira só ícone), o idioma,
+    // a fonte e as contagens. A 1ª chamada do observer pode vir junto com uma
+    // dessas mudanças (aba sem renderizar), por isso compara a geometria em
+    // vez de pular a chamada.
+    const again = () => place(false);
+    const ro = new ResizeObserver(again);
     // Todos os itens: um badge que chega num vizinho empurra o alvo sem mudá-lo
     for (const item of nav.querySelectorAll("[data-nav-item]"))
       ro.observe(item);
     ro.observe(nav);
-    return () => ro.disconnect();
+    window.addEventListener("resize", again);
+    document.fonts?.ready.then(again);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", again);
+    };
   }, [target]);
 
   return (

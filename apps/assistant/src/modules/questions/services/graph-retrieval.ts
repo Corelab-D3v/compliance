@@ -33,9 +33,14 @@ export type FusionParams = {
 	hubDamping: number;
 };
 
+/**
+ * Medido no `npm run eval` só de recuperação (2026-12-04, Nemotron embed, top-k 4, desenvolvimento):
+ * só vetor 27/30; grafo sem limite 29/30 com 16 inserções inúteis; limite 1, 29/30 com 14.
+ * Amortecer pelo grau e baixar o peso só pioraram (o 7.2 é muitas vezes o item certo).
+ */
 export const DEFAULT_FUSION: FusionParams = {
 	graphWeight: 1,
-	maxInserts: null,
+	maxInserts: 1,
 	hubDamping: 0,
 };
 

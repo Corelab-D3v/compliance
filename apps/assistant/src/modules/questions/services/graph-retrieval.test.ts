@@ -112,6 +112,7 @@ describe("fuse (RRF)", () => {
 			[hit("a"), hit("b"), hit("c"), hit("d")],
 			[hit("x"), hit("y")],
 			4,
+			{ graphWeight: 1, maxInserts: null },
 		);
 		expect(ids(out)).toEqual(["a", "x", "b", "y"]);
 		expect(out.map((h) => h.via)).toEqual(["vetor", "grafo", "vetor", "grafo"]);
@@ -321,7 +322,9 @@ const baseOf = async (id: string) => {
 };
 
 describe("QuestionsService com grafo: traz o item que o vetor puro (embedding falso) não traz", () => {
-	it.each(["Q01", "Q03", "Q08", "N01", "N03", "N10"])("%s", async (id) => {
+	// N03 saiu com o limite de 1 inserção: com o embedding falso, o 7.2 ocupa a vaga antes da taxa 2.3
+	// (com o embedding real o vetor já traz o 2.3; ver a calibração no README)
+	it.each(["Q01", "Q03", "Q08", "N01", "N10"])("%s", async (id) => {
 		const { q, vector, hybrid } = await baseOf(id);
 		const found = (hits: { document: string; item: string }[]) =>
 			hits.some((h) => h.document === q.fonte && h.item === q.item);

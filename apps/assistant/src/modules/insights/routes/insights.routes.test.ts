@@ -151,7 +151,7 @@ describe("rotas de inspeção", () => {
 			vectorWeight: 1,
 			graphWeight: 1,
 			hubDamping: 0,
-			maxInserts: null,
+			maxInserts: 1,
 			graphRag: true,
 		});
 		expect(chat.calls).toHaveLength(0);

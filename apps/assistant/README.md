@@ -103,15 +103,23 @@ O grafo é reconstruído junto com a reindexação, versionado como a coleção 
 3. O Qdrant faz a busca de sempre (top-k) e uma segunda restrita aos ids do grafo (`has_id`, com o mesmo filtro de vigência). As duas listas são fundidas por **Reciprocal Rank Fusion** (soma de peso/(60 + posição), o vetor com peso 1; no empate, o vetor vem antes) e cortadas no mesmo top-k, com no máximo `GRAPH_MAX_INSERTS` trechos que só o grafo trouxe. O modelo continua recebendo trechos rotulados `[S1..Sn]` vindos do Qdrant e só pode citar esses.
 4. Pergunta sem nada que o grafo reconheça ("idade mínima") dá exatamente o resultado do modo só vetor. Erro no grafo é logado e cai para o vetor; nunca vira encaminhamento.
 
-**Calibração** (`fuseRows` e `graphRank` em `graph-retrieval.ts`, funções puras; o grau sai do mesmo `buildGraph` da indexação, então memória e AGE seguem iguais). O 7.2 do regulamento é citado por 7 itens e, pelos saltos CITA, entrava em 29 das 48 perguntas da avaliação, inclusive fora de resgate, tirando outros itens do top-k. Três ajustes, todos em env, com padrão que reproduz a busca anterior:
+**Calibração** (`fuseRows` e `graphRank` em `graph-retrieval.ts`, funções puras; o grau sai do mesmo `buildGraph` da indexação, então memória e AGE seguem iguais). O 7.2 do regulamento é citado por 7 itens e, pelos saltos CITA, entrava em 29 das 48 perguntas da avaliação, inclusive fora de resgate, tirando outros itens do top-k. Três ajustes, todos em env:
 
-| Env                 | Padrão     | O que faz                                                                                                                                                                                    |
-| ------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GRAPH_HUB_DAMPING` | `0`        | Pontos do grafo ÷ (1 + valor·ln(1 + grau)), grau = itens que citam este. Item pedido pelo número, versão de uma data citada e prioridade declarada não amortecem.                            |
-| `GRAPH_MAX_INSERTS` | sem limite | Máximo de trechos que só o grafo trouxe no top-k; a vaga volta ao próximo da fusão. Com top-k 4 a fusão já intercala no máximo 2, então só 1 ou 0 mudam algo.                                |
-| `GRAPH_RRF_WEIGHT`  | `1`        | Peso da lista do grafo no RRF. Com top-k 4, abaixo de ~0,95 o 1º do grafo não passa o 4º do vetor: o grafo deixa de inserir e só reordena o que as duas listas trazem (equivale a limite 0). |
+| Env                 | Padrão | O que faz                                                                                                                                                                                    |
+| ------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GRAPH_HUB_DAMPING` | `0`    | Pontos do grafo ÷ (1 + valor·ln(1 + grau)), grau = itens que citam este. Item pedido pelo número, versão de uma data citada e prioridade declarada não amortecem.                            |
+| `GRAPH_MAX_INSERTS` | `1`    | Máximo de trechos que só o grafo trouxe no top-k; a vaga volta ao próximo da fusão. Com top-k 4 a fusão já intercala no máximo 2, então só 1 ou 0 mudam algo.                                |
+| `GRAPH_RRF_WEIGHT`  | `1`    | Peso da lista do grafo no RRF. Com top-k 4, abaixo de ~0,95 o 1º do grafo não passa o 4º do vetor: o grafo deixa de inserir e só reordena o que as duas listas trazem (equivale a limite 0). |
 
-Os valores saem do `npm run eval` só de recuperação (abaixo), escolhidos no conjunto de desenvolvimento pela regra fixada antes da medição (maior recuperação, depois MRR, depois menos inserções inúteis, depois a menos intrusiva); o holdout é só reportado.
+Os valores saem do `npm run eval` só de recuperação (abaixo), escolhidos no conjunto de desenvolvimento pela regra fixada antes da medição (maior recuperação, depois MRR, depois menos inserções inúteis, depois a menos intrusiva); o holdout é só reportado. Medição de 2026-12-04 (embeddings Nemotron, top-k 4, continuações reescritas pelo Claude Sonnet):
+
+| Configuração                 | Desenvolvimento: recuperação | MRR   | Inserções (inúteis) | Holdout: recuperação | MRR   |
+| ---------------------------- | ---------------------------- | ----- | ------------------- | -------------------- | ----- |
+| só vetor                     | 27/30                        | 0,744 | 0                   | 11/13                | 0,705 |
+| grafo sem limite (antes)     | 29/30                        | 0,797 | 18 (16)             | 11/13                | 0,795 |
+| **grafo, limite 1 (padrão)** | 29/30                        | 0,797 | 16 (14)             | 11/13                | 0,795 |
+
+Amortecer pelo grau só piorou (0,5: MRR 0,769; 1: 28/30; 2: 27/30): o 7.2 é muitas vezes o item certo, então o fator fica em 0, disponível para outro corpus. Peso 0,9 (ou limite 0) volta a 27/30: as inserções do grafo é que trazem os 2 itens a mais. O limite corta 2 das 16 inserções inúteis sem perder nada; o 7.2 continua sendo a maior parte delas (12 das 18), porque em top-k 4 cada pergunta com menção ganha até uma inserção, e a diferença entre os modos fica pequena perto do ruído de uma rodada.
 
 **Envs:** `GRAPH_RAG=on|off` (padrão `on`; `off` desliga a consulta até o painel ligar; o grafo é construído do mesmo jeito). `GRAPH_DATABASE_URL` (Postgres com AGE); sem ela, o grafo fica em memória no próprio processo, o que basta para o tamanho da base (umas centenas de arestas), mas é reconstruído a cada subida.
 

@@ -14,6 +14,10 @@ import type {
 	IChunksRepository,
 } from "@/modules/questions/interfaces/chunks.repository.interface.js";
 import {
+	type GraphRanked,
+	RRF_K,
+} from "@/modules/questions/services/graph-retrieval.js";
+import {
 	BUSY,
 	type QuestionsService,
 } from "@/modules/questions/services/questions.service.js";
@@ -210,23 +214,67 @@ export class InsightsService {
 			score,
 			...ref(chunk),
 		});
-		const known = new Map(
-			[...t.vector, ...t.linked].map((h) => [h.chunk.id, h.chunk]),
-		);
+		const { chunks } = await this.snapshot();
+		const refOf = (id: string) => {
+			const c = chunks.get(id);
+			return c && ref(c);
+		};
+		// Motivos com rótulo legível: o item de origem do salto vira "arquivo#item"
+		const detail = ({ degree, damping, reasons }: GraphRanked) => ({
+			degree,
+			damping,
+			reasons: reasons.map((r) => {
+				const c = chunks.get(r.de);
+				return {
+					...r,
+					rotulo:
+						(r.tipo === "CITA" || r.tipo === "ALTERA") && c
+							? `${c.document}#${c.item}`
+							: r.de,
+				};
+			}),
+		});
+		const ranked = new Map(t.ranked.map((r) => [r.id, r]));
 		return {
 			question,
 			referenceDate,
 			mentions: { ...t.mentions, dates: t.mentions.dates.map(toIso) },
-			graph: t.ranked.map((r) => {
-				const c = known.get(r.id);
-				return { id: r.id, score: r.score, ...(c && ref(c)) };
-			}),
-			vector: t.vector.map(scored),
-			fused: t.fused.map((h, i) => ({
-				...scored(h),
-				via: h.via ?? ("vetor" as const),
-				rank: i + 1,
+			graph: t.ranked.map((r) => ({
+				id: r.id,
+				score: r.score,
+				...refOf(r.id),
+				...detail(r),
 			})),
+			vector: t.vector.map(scored),
+			fused: t.rows.map((row, i) => {
+				const g = row.graph && ranked.get(row.hit.chunk.id);
+				return {
+					...scored(row.hit),
+					via: row.hit.via ?? ("vetor" as const),
+					rank: i + 1,
+					origin: row.origin,
+					vector: row.vector && { ...row.vector, score: row.hit.score },
+					graph:
+						row.graph && g
+							? { ...row.graph, points: g.score, ...detail(g) }
+							: null,
+					rrfScore: row.score,
+					insertedByGraph: row.inserted,
+				};
+			}),
+			graphDropped: t.graphDropped.map((d) => ({
+				id: d.id,
+				score: d.score,
+				...refOf(d.id),
+				...detail(d),
+				reason: d.reason,
+			})),
+			fusion: {
+				rrfK: RRF_K,
+				vectorWeight: 1,
+				...t.fusion,
+				graphRag: t.graphUsed,
+			},
 			mode: { graphRag: t.graphUsed ? ("on" as const) : ("off" as const) },
 		};
 	}

@@ -121,7 +121,9 @@ describe("rotas de inspeção", () => {
 		expect(Object.keys(body).sort()).toEqual(
 			[
 				"fused",
+				"fusion",
 				"graph",
+				"graphDropped",
 				"mentions",
 				"mode",
 				"question",
@@ -132,6 +134,25 @@ describe("rotas de inspeção", () => {
 		expect(body.fused[0]).toMatchObject({
 			rank: 1,
 			documento: expect.any(String),
+			origin: expect.stringMatching(/^(vetor|grafo|ambos)$/),
+			rrfScore: expect.any(Number),
+			insertedByGraph: expect.any(Boolean),
+		});
+		// Cada trecho diz de que lista veio; quem veio do grafo traz grau, amortecimento e motivos
+		for (const f of body.fused) {
+			expect(f.vector ?? f.graph).not.toBeNull();
+			if (f.graph)
+				expect(Object.keys(f.graph).sort()).toEqual(
+					["damping", "degree", "points", "rank", "reasons", "rrf"].sort(),
+				);
+		}
+		expect(body.fusion).toEqual({
+			rrfK: 60,
+			vectorWeight: 1,
+			graphWeight: 1,
+			hubDamping: 0,
+			maxInserts: null,
+			graphRag: true,
 		});
 		expect(chat.calls).toHaveLength(0);
 	});

@@ -28,6 +28,10 @@ const envSchema = z.object({
 	// memória no próprio processo. off = só a busca vetorial (para comparar no npm run eval).
 	GRAPH_DATABASE_URL: z.string().optional(),
 	GRAPH_RAG: z.enum(["on", "off"]).default("on"),
+	// Calibração da fusão vetor + grafo (README, "Calibração"). Sem valor, o padrão de graph-retrieval.ts.
+	GRAPH_RRF_WEIGHT: z.coerce.number().min(0).optional(),
+	GRAPH_MAX_INSERTS: z.coerce.number().int().min(0).optional(),
+	GRAPH_HUB_DAMPING: z.coerce.number().min(0).optional(),
 	// Ensemble: os mesmos trechos vão a vários assistentes e uma votação determinística escolhe.
 	// Membros: nvidia:<modelo>[@temperatura],gemini:<modelo>[@temperatura],anthropic:<modelo>. Padrão: o Nemotron
 	// de AI_CHAT_MODEL, o Gemini de AI_GEMINI_MODEL e o Nemotron de novo com temperatura 0.7.

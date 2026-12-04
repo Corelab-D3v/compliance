@@ -80,6 +80,29 @@ const Scored = RefSchema.partial().extend({
 	score: z.number(),
 });
 
+/** O que deu pontos ao item no grafo. `de`: conceito, documento, número do item, data ou id do item de origem do salto (CITA/ALTERA); `rotulo`: o mesmo legível ("faq-v1.md#4.2"). */
+const GraphReasonSchema = z.object({
+	tipo: z.enum([
+		"TRATA_DE",
+		"DOCUMENTO",
+		"ITEM",
+		"DATA",
+		"PREVALECE_SOBRE",
+		"CITA",
+		"ALTERA",
+	]),
+	de: z.string(),
+	rotulo: z.string(),
+	pontos: z.number(),
+});
+
+/** Grau = itens que citam este; `damping` = fator aplicado aos pontos (1 = nenhum). */
+const GraphDetail = {
+	degree: z.number(),
+	damping: z.number(),
+	reasons: z.array(GraphReasonSchema),
+};
+
 export const TraceResponseSchema = z.object({
 	question: z.string(),
 	referenceDate: z.iso.date(),
@@ -91,14 +114,59 @@ export const TraceResponseSchema = z.object({
 		),
 		dates: z.array(z.iso.date()),
 	}),
-	/** Ranking do grafo (pontos do grafo, não cosseno). */
-	graph: z.array(Scored),
+	/** Ranking do grafo (pontos do grafo já amortecidos, não cosseno). */
+	graph: z.array(Scored.extend(GraphDetail)),
 	/** Busca vetorial pura (cosseno). */
 	vector: z.array(Scored),
 	/** O que iria ao modelo, na ordem (rank 1 = S1). */
 	fused: z.array(
-		Scored.extend({ via: z.enum(["vetor", "grafo"]), rank: z.number() }),
+		Scored.extend({
+			via: z.enum(["vetor", "grafo"]),
+			rank: z.number(),
+			/** Quem trouxe: só o vetor, só o grafo ou os dois. */
+			origin: z.enum(["vetor", "grafo", "ambos"]),
+			/** Posição (1 = primeiro), cosseno e contribuição RRF na lista do vetor; null se o vetor não trouxe. */
+			vector: z
+				.object({ rank: z.number(), score: z.number(), rrf: z.number() })
+				.nullable(),
+			/** Posição, pontos, grau, amortecimento, motivos e contribuição RRF na lista do grafo; null se o grafo não trouxe. */
+			graph: z
+				.object({
+					rank: z.number(),
+					points: z.number(),
+					rrf: z.number(),
+					...GraphDetail,
+				})
+				.nullable(),
+			/** Soma RRF que ordenou a fusão. */
+			rrfScore: z.number(),
+			/** Só o grafo trouxe e ocupou uma vaga do limite de inserções. */
+			insertedByGraph: z.boolean(),
+		}),
 	),
+	/** O que o grafo pontuou e não foi ao modelo: fora de vigência, abaixo de 25% do melhor, além do top-k do grafo, sem trecho no banco vetorial, cortado pelo limite de inserções ou pela fusão. */
+	graphDropped: z.array(
+		Scored.extend({
+			...GraphDetail,
+			reason: z.enum([
+				"vigencia",
+				"minimo",
+				"top_k",
+				"sem_trecho",
+				"limite_de_insercoes",
+				"fusao",
+			]),
+		}),
+	),
+	/** Parâmetros da fusão em vigor. `maxInserts` null = sem limite. */
+	fusion: z.object({
+		rrfK: z.number(),
+		vectorWeight: z.number(),
+		graphWeight: z.number(),
+		hubDamping: z.number(),
+		maxInserts: z.number().nullable(),
+		graphRag: z.boolean(),
+	}),
 	/** on: o grafo participou; off: GRAPH_RAG=off, grafo não construído ou em falha. */
 	mode: z.object({ graphRag: z.enum(["on", "off"]) }),
 });

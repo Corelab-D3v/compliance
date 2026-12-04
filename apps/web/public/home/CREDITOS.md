@@ -1,8 +1,12 @@
 # Créditos dos vídeos e imagens da página inicial
 
-Estes arquivos são usados **com autorização do autor**. Não estão cobertos pela licença do repositório e **não podem ser reutilizados sem autorização dele**.
+Fonte: vídeo "Stunning New York City Skyline Aerial View", de **Joseph Eulo**, no Pexels:
+<https://www.pexels.com/video/stunning-new-york-city-skyline-aerial-view-37493554/>
+(perfil do autor: <https://www.pexels.com/@josepheulo/>).
 
-Autor: <!-- TODO: nome do autor -->
+Licença: [Pexels License](https://www.pexels.com/license/) — uso livre, inclusive com modificação, sem exigir crédito (damos o crédito mesmo assim). A licença não permite vender cópias sem modificação nem redistribuir o vídeo em outras plataformas de banco de imagens. Por isso estes arquivos **não estão cobertos pela licença MIT do repositório**: quem quiser reutilizá-los deve baixar do Pexels e seguir a licença de lá.
+
+Os arquivos abaixo são cortes, recodificações e quadros desse vídeo. <!-- TODO: confirmar se o hero-night também vem desse vídeo (tratado para a noite) ou de outro do Pexels -->
 
 | Arquivo                  | Descrição                                                     |
 | ------------------------ | ------------------------------------------------------------- |

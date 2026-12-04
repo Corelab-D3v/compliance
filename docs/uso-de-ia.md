@@ -36,4 +36,4 @@ O código, os testes e a documentação foram escritos com apoio de assistentes 
 
 ## Vídeos da página inicial
 
-Os vídeos e as imagens de abertura da página inicial (`apps/web/public/home/hero.mp4`, `hero.webm`, `hero-night.mp4`, `hero-night.webm`, `hero-poster.webp` e `hero-night-poster.webp`) são usados **com autorização do autor**. Não estão cobertos pela licença do repositório e **não podem ser reutilizados sem autorização dele**. Autor: <!-- TODO: nome do autor -->. A lista dos arquivos está em [`apps/web/public/home/CREDITOS.md`](../apps/web/public/home/CREDITOS.md).
+Os vídeos e as imagens de abertura da página inicial (`apps/web/public/home/hero.mp4`, `hero.webm`, `hero-night.mp4`, `hero-night.webm`, `hero-poster.webp` e `hero-night-poster.webp`) vêm do vídeo "Stunning New York City Skyline Aerial View", de Joseph Eulo, no Pexels, sob a Pexels License. Não são gerados pelo projeto e ficam fora da licença MIT do repositório. A lista dos arquivos está em [`apps/web/public/home/CREDITOS.md`](../apps/web/public/home/CREDITOS.md).

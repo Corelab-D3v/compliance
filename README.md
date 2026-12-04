@@ -119,7 +119,7 @@ O código está sob a licença [MIT](LICENSE), em nome do time Corelab-D3v. Os v
 
 - [Uso de IA neste projeto](docs/uso-de-ia.md): quais modelos a Lina usa e para quê, o que sai para fora (os arquivos do cliente vão para a Anthropic) e como a IA foi usada no desenvolvimento.
 - [Segurança da IA](docs/seguranca-ia.md): testes contra prompt injection e manipulação, com resultado, defesa e limite de cada um.
-- **Vídeos da página inicial:** `apps/web/public/home/hero*` são usados com autorização do autor, não estão cobertos pela licença do repositório e não podem ser reutilizados sem autorização dele. Créditos e lista dos arquivos em [`apps/web/public/home/CREDITOS.md`](apps/web/public/home/CREDITOS.md). <!-- TODO: nome do autor -->
+- **Vídeos da página inicial:** `apps/web/public/home/hero*` vêm do vídeo "Stunning New York City Skyline Aerial View", de Joseph Eulo, no [Pexels](https://www.pexels.com/video/stunning-new-york-city-skyline-aerial-view-37493554/), sob a [Pexels License](https://www.pexels.com/license/) (uso livre, sem exigir crédito; não pode ser revendido sem modificação nem redistribuído em bancos de imagens). Por isso ficam fora da licença MIT do repositório. Detalhes em [`apps/web/public/home/CREDITOS.md`](apps/web/public/home/CREDITOS.md).
 
 O edital só aceita dependências com licença permissiva (nada de GPL ou AGPL). Licenças conferidas no `package-lock.json`.
 

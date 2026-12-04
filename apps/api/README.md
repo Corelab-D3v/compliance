@@ -121,7 +121,7 @@ cada modo, até 4, da mais nova para a mais antiga; modo = `promptVersion` (nome
 ```jsonc
 {
   "runs": [{ "id", "createdAt", "name", "chatModel", "embedModel", "topK",
-    "retrievalMode": "vetor+grafo" | "vetor" | null,      // null nas rodadas antigas
+    "retrievalMode": "vetor+grafo" | "vetor" | null,      // antigas sem o campo = "vetor"; null sem relatório
     "ensembleMembers": ["..."] | null,
     "totals": { "pass", "action", "citation", "retrieval" }, // { ok, total } do conjunto total
     "latency": { "total": { "medianMs", "p90Ms" } | null, "generation": ... | null },

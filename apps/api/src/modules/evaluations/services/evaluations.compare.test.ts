@@ -114,7 +114,7 @@ describe("buildComparison", () => {
 		expect(out.questions[0].differs).toBe(true);
 	});
 
-	it("rodada antiga: sem latência nem modo de recuperação vira null", () => {
+	it("rodada antiga: sem latência vira null; sem o modo de recuperação é vetor", () => {
 		const out = buildComparison([
 			{ row: row(), report: { generatedAt: "x", rows: [q("Q01", true)] } },
 			// Só o summary tem latência (relatório sem o bloco): usa a do summary, geração null
@@ -126,7 +126,7 @@ describe("buildComparison", () => {
 			},
 		]);
 		expect(out.runs[0].latency).toEqual({ total: null, generation: null });
-		expect(out.runs[0].retrievalMode).toBeNull();
+		expect(out.runs[0].retrievalMode).toBe("vetor");
 		expect(out.runs[1].latency).toEqual({
 			total: { medianMs: 10, p90Ms: 20 },
 			generation: null,
@@ -150,6 +150,7 @@ describe("buildComparison", () => {
 			{ row: row(), report: { rows: [{ id: "Q01" }, q("Q02", true), "lixo"] } },
 		]);
 		expect(out.runs[0].reportAvailable).toBe(false);
+		expect(out.runs[0].retrievalMode).toBeNull();
 		expect(out.questions.map((x) => x.id)).toEqual(["Q02"]);
 		expect(out.questions[0].results[0]).toBeNull();
 	});

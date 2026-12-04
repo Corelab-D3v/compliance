@@ -95,7 +95,9 @@ const runOf = (
 		chatModel: row.chatModel,
 		embedModel: row.embedModel,
 		topK: row.topK,
-		retrievalMode: report.retrievalMode ?? null,
+		// O grafo e o campo entraram no eval no mesmo commit: relatório sem o campo é só vetor
+		retrievalMode:
+			report.retrievalMode ?? (report.rows.length > 0 ? "vetor" : null),
 		ensembleMembers: report.ensemble?.members ?? null,
 		totals: {
 			pass: total.pass,

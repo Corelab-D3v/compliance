@@ -105,7 +105,7 @@ export const ComparedRunSchema = z.object({
 	chatModel: z.string(),
 	embedModel: z.string(),
 	topK: z.number().int(),
-	/** "vetor" | "vetor+grafo"; null nas rodadas antigas, que não registravam */
+	/** "vetor" | "vetor+grafo" (relatório antigo sem o campo = "vetor", anterior ao grafo); null sem relatório */
 	retrievalMode: z.string().nullable(),
 	ensembleMembers: z.array(z.string()).nullable(),
 	totals: z.object({
@@ -186,7 +186,7 @@ export const ComparisonSchema = z
 					chatModel: "nvidia/nemotron-3-ultra-550b-a55b",
 					embedModel: "nvidia/nemotron-3.5-embed-1b",
 					topK: 4,
-					retrievalMode: null,
+					retrievalMode: "vetor",
 					ensembleMembers: null,
 					totals: {
 						pass: { ok: 44, total: 48 },

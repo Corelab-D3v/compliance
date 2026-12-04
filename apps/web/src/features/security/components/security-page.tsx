@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { AdminOnly } from "@/features/auth/components/admin-only";
@@ -209,6 +210,7 @@ export async function SecurityPage({
   );
   const selectedId = typeof sp.id === "string" ? sp.id : list[0]?.id;
   const selected = all.find((x) => x.id === selectedId);
+  await connection();
   const now = Date.now();
   const open = all.filter((x) => x.status === "open");
   const last = open.toSorted((a, b) =>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
@@ -84,6 +85,7 @@ const Dot = ({ className }: { className: string }) => (
 
 export async function HomePage() {
   const d = await loadDashboard();
+  await connection();
   const now = Date.now();
   const today = todayInSaoPaulo();
 

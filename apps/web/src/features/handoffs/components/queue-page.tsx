@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
@@ -409,6 +410,7 @@ export async function QueuePage({
       : [],
     faqInfo(docs),
   ]);
+  await connection();
   const now = Date.now();
   const counts = stats?.handoffs;
   const oldest =

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Icon } from "@/components/ui/icon";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
 import { AdminOnly } from "@/features/auth/components/admin-only";
@@ -119,6 +120,7 @@ export async function DocumentDetail({
     listDocuments(),
   ]);
   if (!doc) notFound();
+  await connection();
   const today = todayInSaoPaulo();
   const kind = docKind(doc.filename);
   const status = vigenciaOf(doc, today);

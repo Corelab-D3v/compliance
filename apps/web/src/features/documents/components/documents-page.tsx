@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { AdminOnly } from "@/features/auth/components/admin-only";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { byTitle, vigenciaOf } from "@/lib/vigencia";
@@ -22,6 +23,7 @@ export async function DocumentsPage({
 }) {
   const sp = await searchParams;
   const docs = await listDocuments().catch(() => null);
+  await connection();
   const today = todayInSaoPaulo();
 
   const families: DocFamily[] = docs

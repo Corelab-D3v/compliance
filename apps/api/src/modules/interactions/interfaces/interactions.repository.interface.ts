@@ -14,7 +14,7 @@ export interface IInteractionsRepository {
 	): Promise<{ interaction: Interaction; handoff: Handoff | null }>;
 	findAll(
 		query: Required<Pick<ListInteractionsQuery, "page" | "limit">> &
-			Pick<ListInteractionsQuery, "action">,
+			Pick<ListInteractionsQuery, "action" | "q">,
 	): Promise<{ rows: Interaction[]; total: number }>;
 	findById(id: string): Promise<Interaction | null>;
 	countByAction(

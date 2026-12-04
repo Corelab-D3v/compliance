@@ -13,6 +13,7 @@ export interface IHandoffsRepository {
 		page: number;
 		limit: number;
 		status?: HandoffStatus;
+		q?: string;
 	}): Promise<{ rows: HandoffWithInteraction[]; total: number }>;
 	findById(id: string): Promise<HandoffWithInteraction | null>;
 	/** `by`: uid do admin; vira resolvedBy quando o status é resolved. */

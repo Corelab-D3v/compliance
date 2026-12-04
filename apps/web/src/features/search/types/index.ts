@@ -41,5 +41,5 @@ export type SearchHit = z.infer<typeof searchHitSchema>;
 export type SearchGroup = z.infer<typeof searchGroupSchema>;
 
 export const MAX_PER_GROUP = 8;
-/** Quantos itens recentes de cada lista a busca lê (o máximo que a API devolve por página). */
-export const RECENT_LIMIT = 100;
+/** Quantos resultados a busca pede à API por lista (folga sobre MAX_PER_GROUP para ordenar). */
+export const SEARCH_LIMIT = 20;

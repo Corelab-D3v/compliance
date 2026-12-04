@@ -7,7 +7,7 @@ import {
 import type { OfficialDocument } from "@/features/documents/types";
 import {
   listHandoffs,
-  listInteractions,
+  listInteractionPage,
 } from "@/features/handoffs/services/handoffs.service";
 import type { HandoffStatus } from "@/features/handoffs/types";
 import { listIncidentPage } from "@/features/security/services/incidents.service";
@@ -25,13 +25,19 @@ import {
 } from "../lib/match";
 import {
   MAX_PER_GROUP,
-  RECENT_LIMIT,
+  SEARCH_LIMIT,
   type SearchGroup,
   type SearchHit,
   type SearchKind,
 } from "../types";
 
 type Scored = SearchHit & { s: number };
+/** Camadas de um tipo e, quando a API filtrou, quantos bateram ao todo (não só os que vieram). */
+type Found = { layers: Scored[][]; total?: number };
+type Source = (q: string, ts: string[]) => Promise<Found>;
+
+// A API já filtrou: o que bateu num campo que a nota não olha (ex.: a resposta) só fica por último
+const rankOf = (s: number) => (s < 0 ? 3 : s);
 
 // A mesma pergunta aparece muitas vezes no registro: a hora separa uma da outra
 const when = (iso: string) => `${dateBR(iso)}, ${timeBR(iso)}`;
@@ -55,71 +61,82 @@ const LABEL: Record<SearchKind, string> = {
   document: "Documentos",
 };
 
-async function handoffs(ts: string[]): Promise<Scored[][]> {
-  const { data } = await listHandoffs(undefined, RECENT_LIMIT);
-  return [
-    data.map((h) => {
-      const question = cleanQuestion(h.interaction.question);
-      return {
-        id: h.id,
-        title: question,
-        detail: h.resolution ?? "",
-        meta: when(h.createdAt),
-        href: `/equipe/fila?status=${h.status}&id=${h.id}`,
-        badge: HANDOFF[h.status],
-        s: score(ts, question, HANDOFF[h.status].label, h.resolution ?? ""),
-      };
-    }),
-  ];
-}
+const handoffs: Source = async (q, ts) => {
+  const { data, meta } = await listHandoffs(undefined, SEARCH_LIMIT, q);
+  return {
+    total: meta.total,
+    layers: [
+      data.map((h) => {
+        const question = cleanQuestion(h.interaction.question);
+        return {
+          id: h.id,
+          title: question,
+          detail: h.resolution ?? "",
+          meta: when(h.createdAt),
+          href: `/equipe/fila?status=${h.status}&id=${h.id}`,
+          badge: HANDOFF[h.status],
+          s: rankOf(
+            score(ts, question, HANDOFF[h.status].label, h.resolution ?? ""),
+          ),
+        };
+      }),
+    ],
+  };
+};
 
-async function interactions(ts: string[]): Promise<Scored[][]> {
-  const data = await listInteractions(RECENT_LIMIT);
-  return [
-    data.map((it) => {
-      const question = cleanQuestion(it.question);
-      return {
-        id: it.id,
-        title: question,
-        detail: "",
-        meta: when(it.createdAt),
-        href: `/equipe/respostas?id=${it.id}`,
-        action: it.action,
-        s: score(ts, question, DECISION[it.action].label),
-      };
-    }),
-  ];
-}
+const interactions: Source = async (q, ts) => {
+  const { data, meta } = await listInteractionPage({ limit: SEARCH_LIMIT, q });
+  return {
+    total: meta.total,
+    layers: [
+      data.map((it) => {
+        const question = cleanQuestion(it.question);
+        return {
+          id: it.id,
+          title: question,
+          detail: "",
+          meta: when(it.createdAt),
+          href: `/equipe/respostas?id=${it.id}`,
+          action: it.action,
+          s: rankOf(score(ts, question, DECISION[it.action].label)),
+        };
+      }),
+    ],
+  };
+};
 
-async function incidents(ts: string[]): Promise<Scored[][]> {
-  const { data } = await listIncidentPage({ limit: RECENT_LIMIT });
-  return [
-    data.map((x) => {
-      // Só o IP mascarado entra na busca e no resultado
-      const ip = maskIp(x.ip);
-      const summary = maskIpsIn(x.summary);
-      const rule = RULES[x.rule].label;
-      return {
-        id: x.id,
-        title: rule,
-        detail: summary,
-        meta: `${ip} · ${when(x.createdAt)}`,
-        href: `/equipe/seguranca?status=${x.status}&id=${x.id}`,
-        badge: INCIDENT[x.status],
-        s: score(ts, rule, summary, ip, INCIDENT[x.status].label),
-      };
-    }),
-  ];
-}
+const incidents: Source = async (q, ts) => {
+  const { data, meta } = await listIncidentPage({ limit: SEARCH_LIMIT, q });
+  return {
+    total: meta.total,
+    layers: [
+      data.map((x) => {
+        // Só o IP mascarado entra na busca e no resultado
+        const ip = maskIp(x.ip);
+        const summary = maskIpsIn(x.summary);
+        const rule = RULES[x.rule].label;
+        return {
+          id: x.id,
+          title: rule,
+          detail: summary,
+          meta: `${ip} · ${when(x.createdAt)}`,
+          href: `/equipe/seguranca?status=${x.status}&id=${x.id}`,
+          badge: INCIDENT[x.status],
+          s: rankOf(score(ts, rule, summary, ip, INCIDENT[x.status].label)),
+        };
+      }),
+    ],
+  };
+};
 
 const docBadge = (d: OfficialDocument): SearchHit["badge"] =>
   d.active
     ? { label: "Ativo", tone: "green" }
     : { label: "Desativado", tone: "gray" };
 
-async function documents(ts: string[]): Promise<Scored[][]> {
-  const docs = await listDocuments();
-  // Os itens vêm do texto: só das versões ativas (as que a Lina usa). Cada texto fica em cache.
+const documents: Source = async (q, ts) => {
+  // Só os documentos em que a API achou a busca; os itens vêm do texto das versões ativas (cada texto fica em cache)
+  const docs = await listDocuments({ q });
   const texts = await Promise.allSettled(
     docs.filter((d) => d.active).map((d) => getDocument(d.id)),
   );
@@ -145,13 +162,13 @@ async function documents(ts: string[]): Promise<Scored[][]> {
     meta: `v${d.version} · desde ${dateBR(d.validFrom)}`,
     href: `/documentos/${d.id}`,
     badge: docBadge(d),
-    s: score(ts, d.title, `v${d.version}`, d.version, d.filename),
+    s: rankOf(score(ts, d.title, `v${d.version}`, d.version, d.filename)),
   }));
-  // O documento inteiro antes dos itens dele
-  return [whole, items];
-}
+  // O documento inteiro antes dos itens dele; o total conta os dois
+  return { layers: [whole, items] };
+};
 
-const SOURCES: Record<SearchKind, (ts: string[]) => Promise<Scored[][]>> = {
+const SOURCES: Record<SearchKind, Source> = {
   handoff: handoffs,
   interaction: interactions,
   incident: incidents,
@@ -159,14 +176,15 @@ const SOURCES: Record<SearchKind, (ts: string[]) => Promise<Scored[][]>> = {
 };
 
 /**
- * shortcut: busca só nas N mais recentes de cada lista (RECENT_LIMIT, o máximo por página da API);
- * criar ?q= na API se o volume crescer.
+ * A API busca em todo o registro (?q=); aqui só se ordena e se agrupa o que ela devolveu.
  * Cada lista falha sozinha: uma fora do ar vira aviso no grupo, não derruba a busca.
  */
 export async function searchConsole(query: string): Promise<SearchGroup[]> {
   const ts = terms(query);
   const kinds = Object.keys(SOURCES) as SearchKind[];
-  const settled = await Promise.allSettled(kinds.map((k) => SOURCES[k](ts)));
+  const settled = await Promise.allSettled(
+    kinds.map((k) => SOURCES[k](query, ts)),
+  );
   // Nenhuma lista respondeu: é erro, não "nada encontrado"
   if (settled.every((r) => r.status === "rejected"))
     throw new Error("Nenhuma lista respondeu.");
@@ -174,12 +192,12 @@ export async function searchConsole(query: string): Promise<SearchGroup[]> {
     const r = settled[i];
     if (r.status === "rejected")
       return { kind, label: LABEL[kind], hits: [], total: 0, failed: true };
-    const { hits, total } = topHits(r.value, MAX_PER_GROUP);
+    const { hits, total } = topHits(r.value.layers, MAX_PER_GROUP);
     return {
       kind,
       label: LABEL[kind],
       hits: hits.map(({ s: _, ...hit }) => hit),
-      total,
+      total: r.value.total ?? total,
       failed: false,
     };
   });

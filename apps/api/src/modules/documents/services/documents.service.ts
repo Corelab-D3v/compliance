@@ -181,13 +181,14 @@ export class DocumentsService implements IDocumentsService {
 		// Biblioteca do site: lida a cada visita, muda só quando a equipe publica ou desativa
 		return this.cache.remember(
 			LIST_CACHE,
-			`${query.active}:${page}:${limit}`,
+			`${query.active}:${page}:${limit}:${query.q ?? ""}`,
 			CACHE_TTL_SECONDS,
 			async () => {
 				const { rows, total } = await this.repo.findAll({
 					page,
 					limit,
 					active: query.active,
+					q: query.q,
 				});
 				return {
 					data: rows,

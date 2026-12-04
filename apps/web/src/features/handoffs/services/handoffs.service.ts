@@ -10,11 +10,16 @@ import {
   statsSchema,
 } from "../types";
 
-const interactionListSchema = z.object({ data: z.array(interactionSchema) });
+const interactionListSchema = z.object({
+  data: z.array(interactionSchema),
+  meta: z.object({ total: z.number() }),
+});
 
-export function listHandoffs(status?: HandoffStatus, limit = 50) {
+/** `q`: busca por texto feita na API (pergunta, resposta e resolução). */
+export function listHandoffs(status?: HandoffStatus, limit = 50, q?: string) {
   const query = new URLSearchParams({ limit: String(limit) });
   if (status) query.set("status", status);
+  if (q) query.set("q", q);
   return apiGetCached(`/handoff?${query}`, handoffListSchema, {
     life: "live",
     tags: ["handoffs"],
@@ -45,10 +50,15 @@ export function getStats() {
 
 /** As perguntas mais recentes feitas à Lina (com ação, fontes e tempo de resposta). */
 export async function listInteractions(limit = 100) {
-  const { data } = await apiGetCached(
-    `/interaction?limit=${limit}`,
-    interactionListSchema,
-    { life: "live", tags: ["interactions"] },
-  );
-  return data;
+  return (await listInteractionPage({ limit })).data;
+}
+
+/** Uma página com o total; `q` busca na pergunta e na resposta (na API). */
+export function listInteractionPage(p: { limit?: number; q?: string }) {
+  const query = new URLSearchParams({ limit: String(p.limit ?? 100) });
+  if (p.q) query.set("q", p.q);
+  return apiGetCached(`/interaction?${query}`, interactionListSchema, {
+    life: "live",
+    tags: ["interactions"],
+  });
 }

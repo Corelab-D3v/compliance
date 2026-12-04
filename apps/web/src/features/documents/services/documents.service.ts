@@ -2,9 +2,13 @@ import "server-only";
 import { apiGetCached } from "@/lib/api-client";
 import { documentListSchema, documentWithTextSchema } from "../types";
 
-export async function listDocuments(opts: { active?: boolean } = {}) {
+/** `q`: busca na API (título, versão e texto). */
+export async function listDocuments(
+  opts: { active?: boolean; q?: string } = {},
+) {
   const query = new URLSearchParams({ limit: "100" });
   if (opts.active !== undefined) query.set("active", String(opts.active));
+  if (opts.q) query.set("q", opts.q);
   const { data } = await apiGetCached(
     `/document?${query}`,
     documentListSchema,

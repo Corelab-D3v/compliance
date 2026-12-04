@@ -1,4 +1,4 @@
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
 import { handoffs, interactions } from "@/infra/db/schema/index.js";
 import type {
@@ -9,6 +9,7 @@ import type {
 	HandoffStatus,
 	UpdateHandoffBody,
 } from "@/modules/handoffs/schemas/index.js";
+import { matchTerms } from "@/shared/search.js";
 
 const toDto = ({
 	handoffs: { interactionId: _, ...handoff },
@@ -35,12 +36,21 @@ export class HandoffsRepository implements IHandoffsRepository {
 		page,
 		limit,
 		status,
+		q,
 	}: {
 		page: number;
 		limit: number;
 		status?: HandoffStatus;
+		q?: string;
 	}) {
-		const where = status ? eq(handoffs.status, status) : undefined;
+		const where = and(
+			status ? eq(handoffs.status, status) : undefined,
+			matchTerms(q, [
+				interactions.question,
+				interactions.answer,
+				handoffs.resolution,
+			]),
+		);
 		const [rows, [{ value: total }]] = await Promise.all([
 			// Fila: os mais antigos primeiro
 			this.select()
@@ -48,7 +58,12 @@ export class HandoffsRepository implements IHandoffsRepository {
 				.orderBy(asc(handoffs.createdAt))
 				.limit(limit)
 				.offset((page - 1) * limit),
-			this.db.select({ value: count() }).from(handoffs).where(where),
+			// Mesmo join da lista: a busca olha a pergunta e a resposta
+			this.db
+				.select({ value: count() })
+				.from(handoffs)
+				.innerJoin(interactions, eq(handoffs.interactionId, interactions.id))
+				.where(where),
 		]);
 		return { rows: rows.map(toDto), total: Number(total) };
 	}

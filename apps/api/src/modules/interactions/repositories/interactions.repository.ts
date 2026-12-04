@@ -7,6 +7,7 @@ import type {
 	ListInteractionsQuery,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
+import { matchTerms } from "@/shared/search.js";
 
 export class InteractionsRepository implements IInteractionsRepository {
 	private db: Db;
@@ -36,8 +37,15 @@ export class InteractionsRepository implements IInteractionsRepository {
 		page,
 		limit,
 		action,
-	}: { page: number; limit: number } & Pick<ListInteractionsQuery, "action">) {
-		const where = action ? eq(interactions.action, action) : undefined;
+		q,
+	}: { page: number; limit: number } & Pick<
+		ListInteractionsQuery,
+		"action" | "q"
+	>) {
+		const where = and(
+			action ? eq(interactions.action, action) : undefined,
+			matchTerms(q, [interactions.question, interactions.answer]),
+		);
 		const [rows, [{ value: total }]] = await Promise.all([
 			this.db
 				.select()

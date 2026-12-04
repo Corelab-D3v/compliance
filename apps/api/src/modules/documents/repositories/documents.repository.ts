@@ -5,6 +5,7 @@ import { isUniqueViolation } from "@/infra/db/errors.js";
 import { documents, type NewDocumentRow } from "@/infra/db/schema/index.js";
 import type { IDocumentsRepository } from "@/modules/documents/interfaces/documents.repository.interface.js";
 import { supersede } from "@/modules/documents/services/supersede.js";
+import { matchTerms } from "@/shared/search.js";
 
 export class DocumentsRepository implements IDocumentsRepository {
 	private db: Db;
@@ -64,13 +65,17 @@ export class DocumentsRepository implements IDocumentsRepository {
 		page,
 		limit,
 		active,
+		q,
 	}: {
 		page: number;
 		limit: number;
 		active?: boolean;
+		q?: string;
 	}) {
-		const where =
-			active === undefined ? undefined : eq(documents.active, active);
+		const where = and(
+			active === undefined ? undefined : eq(documents.active, active),
+			matchTerms(q, [documents.title, documents.version, documents.text]),
+		);
 		const [rows, [{ value: total }]] = await Promise.all([
 			this.db
 				.select()

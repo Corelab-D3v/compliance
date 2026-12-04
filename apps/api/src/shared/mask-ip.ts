@@ -19,3 +19,17 @@ export function maskIp(ip: string): string {
 export const withMaskedClientIp = <T extends { clientIp: string | null }>(
 	i: T,
 ): T => ({ ...i, clientIp: i.clientIp && maskIp(i.clientIp) });
+
+/**
+ * Interação nas rotas de leitura sem login (/interaction, /handoff): IP mascarado e, para quem não é
+ * admin, sem conversationId — com ele qualquer um abriria a conversa da pessoa no chat (?c=).
+ */
+export const toPublicInteraction = <
+	T extends { clientIp: string | null; conversationId: string | null },
+>(
+	i: T,
+	admin: boolean,
+): T => ({
+	...withMaskedClientIp(i),
+	conversationId: admin ? i.conversationId : null,
+});

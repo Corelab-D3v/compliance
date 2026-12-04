@@ -409,12 +409,13 @@ export function SearchStage({
           : a.action === "abster_e_encaminhar"
             ? "why"
             : "found";
-      if (a.action === "abster_e_encaminhar") {
+      const interactionId = a.interactionId;
+      if (a.action === "abster_e_encaminhar" && interactionId) {
         setProtocol("loading");
-        findProtocol(a.conversationId, t.question).then(async (p) => {
+        findProtocol(interactionId).then(async (p) => {
           if (p || signal.aborted) return setProtocol(p);
           await new Promise((r) => setTimeout(r, 1500));
-          setProtocol(await findProtocol(a.conversationId, t.question));
+          setProtocol(await findProtocol(interactionId));
         });
       }
       const hit = locate(a.sources).find(({ src, i }) =>

@@ -19,7 +19,7 @@ import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
 import { appModules } from "@/modules/index.js";
 import { InteractionsController } from "@/modules/interactions/controllers/interactions.controller.js";
 import type { IInteractionsService } from "@/modules/interactions/interfaces/interactions.service.interface.js";
-import { bearer, registerFakeAuth, USER } from "@/testing/fake-auth.js";
+import { ADMIN, bearer, registerFakeAuth, USER } from "@/testing/fake-auth.js";
 
 const KEY = "test-internal-key-0123456789abcdef";
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
@@ -128,6 +128,28 @@ describe("interactions routes", () => {
 	});
 	afterAll(() => fastify.close());
 	beforeEach(() => vi.resetAllMocks());
+
+	it("leitura sem admin não traz conversationId (abriria a conversa no chat); com admin traz", async () => {
+		const conv = "9d1e2f3a-1c7b-4e11-8b6f-3a526a3f4f1e";
+		service.list.mockResolvedValue({
+			data: [{ ...row, conversationId: conv }],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		service.getById.mockResolvedValue({ ...row, conversationId: conv });
+		for (const url of ["/interaction", `/interaction/${id}`]) {
+			for (const headers of [{}, USER, bearer("invalido")]) {
+				const res = await fastify.inject({ url, headers });
+				expect(res.statusCode).toBe(200);
+				expect(res.body).not.toContain(conv);
+			}
+			const res = await fastify.inject({ url, headers: ADMIN });
+			expect(res.body).toContain(conv);
+		}
+		expect(
+			(await fastify.inject({ url: "/interaction" })).json().data[0]
+				.conversationId,
+		).toBeNull();
+	});
 
 	it("POST exige a chave interna", async () => {
 		for (const headers of [{}, { "x-internal-key": "errada" }]) {
@@ -314,7 +336,8 @@ describe("interactions routes", () => {
 		expect(list.statusCode).toBe(200);
 		expect(list.json().data[0]).toMatchObject({
 			clientIp: "200.1.2.x",
-			conversationId: id,
+			// Sem admin a conversa não vem (ver o teste de conversationId)
+			conversationId: null,
 			rewrittenQuestion: null,
 		});
 		expect(list.body).not.toContain("200.1.2.3");

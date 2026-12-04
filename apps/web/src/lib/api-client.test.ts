@@ -75,6 +75,28 @@ describe("apiFetch", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("token vencido: a pergunta é 401 (não grava anônima); ferramenta aberta do assistente segue anônima", async () => {
+    requestCookies.current.set("lina_session", idToken(-10));
+    await expect(
+      apiFetch(
+        "/question",
+        z.unknown(),
+        { method: "POST" },
+        "http://assistant.test",
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await apiFetch(
+      "/retrieval/trace",
+      z.object({ ok: z.boolean() }),
+      { method: "POST" },
+      "http://assistant.test",
+    );
+    const [[, init]] = fetchMock.mock.calls;
+    expect(init?.headers).not.toHaveProperty("authorization");
+  });
+
   it("token vencido: leitura aberta segue anônima", async () => {
     requestCookies.current.set("lina_session", idToken(-10));
     fetchMock.mockResolvedValue(Response.json({ ok: true }));

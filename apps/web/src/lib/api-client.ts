@@ -67,12 +67,14 @@ export async function apiFetch<T extends z.ZodType>(
   init?: RequestInit,
   baseUrl: string = env.API_URL,
 ): Promise<z.infer<T>> {
-  // Token vencido não vai à API (lá o 401 conta como força bruta): escrita ou /me devolvem 401 aqui,
-  // e o cliente renova o token e repete (withSession). Leitura aberta segue anônima.
-  if (
-    ((init?.method ?? "GET") !== "GET" || path.startsWith("/me")) &&
-    (await sessionState()) === "stale"
-  )
+  // Token vencido não vai à API (lá o 401 conta como força bruta). O que exige login (/me, escritas
+  // da equipe na API) ou grava em nome da pessoa (/question) devolve 401 aqui, e o cliente renova o
+  // token e repete (withSession). O resto segue anônimo.
+  const needsLogin =
+    path.startsWith("/me") ||
+    path === "/question" ||
+    ((init?.method ?? "GET") !== "GET" && baseUrl === env.API_URL);
+  if (needsLogin && (await sessionState()) === "stale")
     throw new ApiError(401, "Sua sessão expirou. Entre de novo.");
   const res = await fetch(new URL(path, baseUrl), {
     ...init,

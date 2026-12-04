@@ -134,6 +134,13 @@
 			"when": 1796423671293,
 			"tag": "0018_memory_consents",
 			"breakpoints": true
+		},
+		{
+			"idx": 19,
+			"version": "7",
+			"when": 1796425468705,
+			"tag": "0019_memory_default_on",
+			"breakpoints": true
 		}
 	]
 }

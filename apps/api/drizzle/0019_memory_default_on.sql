@@ -1,0 +1,1 @@
+ALTER TABLE "memory_consents" ADD COLUMN "enabled" boolean DEFAULT true NOT NULL;

@@ -14,7 +14,7 @@ export const MemoryItemSchema = z.object({
 });
 
 export const MeMemorySchema = z.object({
-	/** "Lembrar das minhas conversas" ligado (padrão desligado). */
+	/** "Lembrar das minhas conversas" ligado (padrão ligado). */
 	enabled: z.boolean(),
 	/** Mais recentes primeiro; vazio com a memória desligada. */
 	items: z.array(MemoryItemSchema),

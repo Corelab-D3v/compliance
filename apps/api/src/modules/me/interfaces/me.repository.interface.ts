@@ -9,7 +9,7 @@ export interface IMeRepository {
 	>;
 	/** Arquivos que saem junto com os dados do uid (conversas dele e encaminhamentos das perguntas dele). */
 	filesOf(uid: string): Promise<{ id: string; r2Key: string }[]>;
-	/** "Lembrar das minhas conversas": sem linha = desligado. */
+	/** "Lembrar das minhas conversas": sem linha = ligado (padrão). */
 	memoryEnabled(uid: string): Promise<boolean>;
 	setMemoryEnabled(uid: string, enabled: boolean): Promise<void>;
 	/** Apaga as linhas dos arquivos (já fora do R2), as interações do uid (encaminhamentos em cascata) e o consentimento da memória. */

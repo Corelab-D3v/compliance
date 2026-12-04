@@ -88,22 +88,21 @@ export class MeRepository implements IMeRepository {
 
 	async memoryEnabled(uid: string) {
 		const [row] = await this.db
-			.select({ uid: memoryConsents.userId })
+			.select({ enabled: memoryConsents.enabled })
 			.from(memoryConsents)
 			.where(eq(memoryConsents.userId, uid));
-		return Boolean(row);
+		// Sem linha = ligado (padrão)
+		return row?.enabled ?? true;
 	}
 
 	async setMemoryEnabled(uid: string, enabled: boolean) {
-		if (enabled)
-			await this.db
-				.insert(memoryConsents)
-				.values({ userId: uid })
-				.onConflictDoNothing();
-		else
-			await this.db
-				.delete(memoryConsents)
-				.where(eq(memoryConsents.userId, uid));
+		await this.db
+			.insert(memoryConsents)
+			.values({ userId: uid, enabled })
+			.onConflictDoUpdate({
+				target: memoryConsents.userId,
+				set: { enabled, enabledAt: new Date() },
+			});
 	}
 
 	deleteAll(uid: string, fileIds: string[]) {

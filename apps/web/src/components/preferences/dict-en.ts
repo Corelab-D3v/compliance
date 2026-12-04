@@ -1394,8 +1394,8 @@ export const EN: Record<string, string> = {
   "A Lina pode lembrar do que você contou antes. Ela nunca usa isso como fonte: as regras vêm sempre dos documentos oficiais.":
     "Lina can remember what you told her before. She never uses it as a source: the rules always come from the official documents.",
   "Lembrar das minhas conversas": "Remember my conversations",
-  "Ligada, a Lina guarda um resumo curto de cada pergunta que você faz logado e pode retomar isso numa conversa nova. CPF, e-mail e telefone saem mascarados, e nada do que está nos seus arquivos é guardado. Desligar apaga tudo.":
-    "When on, Lina keeps a short summary of each question you ask while signed in and can pick it up in a new conversation. CPF, e-mail and phone numbers are masked, and nothing from your files is kept. Turning it off deletes everything.",
+  "Vem ligada: a Lina guarda um resumo curto de cada pergunta que você faz logado e pode retomar isso numa conversa nova. CPF, e-mail e telefone saem mascarados, e nada do que está nos seus arquivos é guardado. Desligar apaga tudo.":
+    "On by default: Lina keeps a short summary of each question you ask while signed in and can pick it up in a new conversation. CPF, e-mail and phone numbers are masked, and nothing from your files is kept. Turning it off deletes everything.",
   "Não consegui carregar a memória agora. Tente de novo em instantes.":
     "I couldn't load the memory right now. Try again in a moment.",
   "Memória ligada. A partir da próxima pergunta, a Lina guarda um resumo aqui.":

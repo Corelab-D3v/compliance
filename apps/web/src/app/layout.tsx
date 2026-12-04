@@ -25,6 +25,8 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: dark)", color: "#15171b" },
   ],
   colorScheme: "light dark",
+  // Teclado virtual encolhe o layout (dvh): o campo do chat sobe junto, em vez de ficar atrás dele
+  interactiveWidget: "resizes-content",
 };
 
 const PREFERENCES = `try{var d=document.documentElement,t=localStorage.getItem("lina:theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("lina:lang")==="en"){d.dataset.lang="en";d.lang="en"}}catch(e){}`;

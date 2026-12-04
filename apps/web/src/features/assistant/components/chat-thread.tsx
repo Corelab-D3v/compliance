@@ -250,7 +250,7 @@ function SourceChip({
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] transition-[border-color,background-color,color] duration-150",
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] pointer-coarse:h-11 transition-[border-color,background-color,color] duration-150",
         on
           ? "border-teal-mist bg-teal-soft text-teal-strong"
           : "border-border bg-surface-2 text-ink-soft hover:border-border-strong hover:text-ink",

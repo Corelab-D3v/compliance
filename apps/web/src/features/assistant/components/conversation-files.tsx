@@ -15,7 +15,7 @@ export function ConversationFiles() {
     <div aria-live="polite" className="space-y-1.5 [&:not(:empty)]:mb-2">
       {files.length ? (
         <details className="group/files px-1 text-[12.5px]">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full text-ink-soft pointer-coarse:min-h-11 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
             {sending ? (
               <span className="size-3 shrink-0 animate-spin rounded-full border-2 border-ink-faint border-t-transparent" />
             ) : (
@@ -92,7 +92,7 @@ export function FilesPrivacy() {
       <button
         type="button"
         onClick={finish}
-        className="rounded text-teal-strong underline-offset-2 hover:underline"
+        className="rounded text-teal-strong underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
       >
         {kept ? "Encerrar" : "Encerrar conversa"}
       </button>

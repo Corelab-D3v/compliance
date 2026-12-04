@@ -37,6 +37,7 @@
   --callout: #f7f7f5;
   --on-accent: #ffffff;
   --inverse: #1f1f1e;
+  --scrim: rgb(31 31 30 / 0.3);
   --on-inverse: #ffffff;
   --hatch: #ececea;
 
@@ -111,6 +112,8 @@
   --callout: #1f2126;
   --on-accent: #ffffff;
   --inverse: #ececea;
+  /* No escuro o fundo de folha escurece; ink/30 clarearia */
+  --scrim: rgb(0 0 0 / 0.55);
   --on-inverse: #15171b;
   --hatch: #2a2d33;
 
@@ -184,6 +187,7 @@
   --color-callout: var(--callout);
   --color-on-accent: var(--on-accent);
   --color-inverse: var(--inverse);
+  --color-scrim: var(--scrim);
   --color-on-inverse: var(--on-inverse);
   --color-pill-green: var(--pill-green);
   --color-pill-green-ink: var(--pill-green-ink);
@@ -1268,7 +1272,7 @@ body {
 }
 .tour-card {
   position: fixed;
-  width: 320px;
+  width: min(320px, calc(100vw - 32px));
   border-radius: 16px;
   background: var(--surface);
   padding: 16px 18px 18px;
@@ -1280,7 +1284,7 @@ body {
     width 300ms var(--ease-out);
 }
 .tour-card.is-wide {
-  width: 460px;
+  width: min(460px, calc(100vw - 32px));
   padding: 26px 28px;
 }
 .tour-card-in {
@@ -1319,6 +1323,17 @@ body {
 }
 .tour-btn:disabled {
   opacity: 0.35;
+}
+@media (max-width: 639px) {
+  .tour-bar {
+    padding: 6px;
+  }
+}
+@media (pointer: coarse) {
+  .tour-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @utility press {

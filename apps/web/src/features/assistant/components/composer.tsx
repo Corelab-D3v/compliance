@@ -15,7 +15,7 @@ function Attach({ onAttach }: { onAttach: (file: File) => void }) {
   return (
     <label
       title="Anexar imagem ou PDF"
-      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-teal has-[:focus-visible]:outline-offset-2"
+      className="grid size-9 shrink-0 cursor-pointer place-items-center pointer-coarse:size-11 rounded-full text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-teal has-[:focus-visible]:outline-offset-2"
     >
       <Icon name="clip" size={18} />
       <span className="sr-only">Anexar imagem ou PDF</span>
@@ -40,7 +40,7 @@ function Send({ ready, busy }: { ready: boolean; busy: boolean }) {
       type="submit"
       disabled={!ready}
       aria-label="Enviar pergunta"
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-teal text-on-accent transition-[scale,opacity] duration-150 active:scale-95 disabled:cursor-default disabled:opacity-35"
+      className="grid size-9 shrink-0 place-items-center rounded-full bg-teal pointer-coarse:size-11 text-on-accent transition-[scale,opacity] duration-150 active:scale-95 disabled:cursor-default disabled:opacity-35"
     >
       {busy ? (
         <span className="size-4 animate-spin rounded-full border-2 border-on-accent/30 border-t-on-accent" />
@@ -129,7 +129,7 @@ export function Composer({
           placeholder={placeholder}
           // biome-ignore lint/a11y/noAutofocus: só na página do chat, onde digitar é a ação principal
           autoFocus={autoFocus}
-          className="field-sizing-content block max-h-40 min-h-11 w-full resize-none bg-transparent px-3 pt-2.5 text-[15.5px] text-ink outline-none placeholder:text-ink-faint"
+          className="field-sizing-content block max-h-40 min-h-11 w-full resize-none bg-transparent px-3 pt-2.5 text-[15.5px] text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
         />
         <div className="mt-1 flex items-center gap-1.5">
           {onAttach ? <Attach onAttach={onAttach} /> : null}

@@ -27,6 +27,7 @@ Licenças e termos de cada modelo estão na seção "Uso de IA e licenças" do [
 
 - **Perguntas** vão para a NVIDIA (e para o Google ou a Anthropic, se o ensemble ou o Claude estiverem ligados).
 - **Arquivos anexados pelo cliente** (PDF ou imagem) vão para a **Anthropic (Claude Sonnet)** para leitura. O arquivo e o que foi lido são apagados ao encerrar a conversa, ou após 2 horas sem atividade, salvo encaminhamento aberto. O texto lido não vai para os logs.
+- **Memória entre conversas** (só logado e com o interruptor "Lembrar das minhas conversas" ligado em Minha conta; desligado por padrão): um resumo curto de cada troca ("Você perguntou: …; a Lina respondeu: …", com CPF, e-mail e telefone mascarados, nada de arquivo) fica no nosso Qdrant, filtrado pelo uid da pessoa, e o texto vai à NVIDIA para virar vetor. Em perguntas novas, até 3 resumos parecidos vão ao modelo como dado da pessoa, nunca como fonte. Apaga-se uma, todas, desligando o interruptor ou excluindo a conta.
 - Todos os dados do projeto são fictícios; as personas de demonstração trazem a faixa "FICTÍCIO". Mesmo assim, a pessoa que anexa um arquivo na demo deve usar só arquivos fictícios.
 - Os fornecedores têm seus próprios termos de retenção e de treinamento; consulte os termos de cada API antes de enviar dados reais.
 

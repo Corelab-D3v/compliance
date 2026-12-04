@@ -35,7 +35,7 @@ O navegador nunca fala com a API. A API valida o token em toda requisição; o N
    num minuto do mesmo IP abrem um incidente de força bruta.
 4. Depois de virar admin (`npm run set-admin`), a pessoa precisa renovar o token para a claim valer:
    `user.getIdToken(true)` e reenviar ao `/api/session` (ou sair e entrar).
-5. Excluir conta: `DELETE /me` (pelo servidor) **e depois** `deleteUser(user)` no SDK, para o e-mail sair
+5. Excluir conta: `DELETE /me` (pelo servidor; apaga também as memórias da Lina no Qdrant) **e depois** `deleteUser(user)` no SDK, para o e-mail sair
    do Firebase. Nessa ordem: sem o token não há como chamar `/me`.
 
 ### Por que cookie e não header
@@ -75,5 +75,15 @@ Saber se a pessoa é admin no front: `(await user.getIdTokenResult()).claims.adm
 | `PATCH /handoff/:id`, `POST /handoff/:id/attachment`, `PATCH /incident/:id` | admin |
 | `POST /document`, `PATCH /document/:id` | chave interna + admin |
 | `GET /me/conversation`, `GET /me/conversation/:id`, `GET /me/export`, `DELETE /me` | login |
+| `GET /me/memory`, `PUT /me/memory`, `DELETE /me/memory`, `DELETE /me/memory/:id` | login |
 
 Detalhes de cada rota: `apps/api/CLAUDE.md` e `/docs` da API.
+
+## Memória entre conversas (LGPD)
+
+Desligada por padrão. Em Minha conta, "Lembrar das minhas conversas" grava o consentimento na API
+(`memory_consents`, por uid; sem linha = desligada). Ligada, o assistente guarda no Qdrant (coleção
+separada da do corpus, cada ponto com o uid) um resumo curto de cada troca respondida ou encaminhada,
+com CPF, e-mail e telefone mascarados e nada de arquivo. A pessoa vê e apaga uma ou todas em Minha
+conta; desligar apaga todas antes de gravar o desligamento (assistente fora → 503, continua ligada);
+`DELETE /me` apaga as memórias antes de tudo; `GET /me/export` traz `memoryEnabled` e `memories`.

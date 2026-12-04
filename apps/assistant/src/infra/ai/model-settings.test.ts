@@ -17,11 +17,14 @@ const ENV = {
 	ENSEMBLE_MEMBERS: undefined,
 	NVIDIA_API_KEY: "nv",
 	GEMINI_API_KEY: "gm",
+	AI_ANTHROPIC_MODEL: "claude-sonnet-5-5",
+	ANTHROPIC_API_KEY: undefined,
 };
 const NEMO = "nvidia:nvidia/nemotron-3-ultra-550b-a55b";
 const NEMO_HOT = `${NEMO}@0.7`;
 const FLASH = "gemini:gemini-2.5-flash@0";
 const LITE = "gemini:gemini-2.5-flash-lite@0";
+const SONNET = "anthropic:claude-sonnet-5-5";
 
 const options = modelOptions(ENV);
 const defaults = settingsFromEnv(ENV);
@@ -51,9 +54,25 @@ const names = (s: ModelSettings) => ({
 
 describe("allowlist", () => {
 	it("tem rótulos legíveis, o padrão das envs e marca provedor sem chave", () => {
-		expect(options.map((o) => o.id)).toEqual([NEMO, NEMO_HOT, FLASH, LITE]);
+		expect(options.map((o) => o.id)).toEqual([
+			NEMO,
+			NEMO_HOT,
+			FLASH,
+			LITE,
+			SONNET,
+		]);
 		expect(options[1].label).toBe("Nemotron 3 Ultra (NVIDIA), temperatura 0,7");
-		expect(options.every((o) => o.available)).toBe(true);
+		// Sem ANTHROPIC_API_KEY o Claude aparece, mas indisponível
+		expect(options.at(-1)).toEqual({
+			id: SONNET,
+			label: "Claude Sonnet 5.5 (Anthropic)",
+			available: false,
+		});
+		expect(
+			modelOptions({ ...ENV, ANTHROPIC_API_KEY: "an" }).every(
+				(o) => o.available,
+			),
+		).toBe(true);
 		const semGemini = modelOptions({ ...ENV, GEMINI_API_KEY: undefined });
 		expect(semGemini.find((o) => o.id === FLASH)?.available).toBe(false);
 		// Membro das envs entra na lista
@@ -79,6 +98,8 @@ describe("allowlist", () => {
 			invalidReason({ ...saved, ...over }, opts);
 		expect(invalidReason(saved, options)).toBeNull();
 		expect(bad({ model: "nvidia:qualquer/um" })).toMatch(/fora da lista/);
+		// Claude sem chave: na lista, mas recusado
+		expect(bad({ model: SONNET })).toMatch(/fora da lista/);
 		expect(bad({ members: [NEMO, "openai:gpt"] })).toMatch(/fora da lista/);
 		expect(bad({ members: [NEMO] })).toMatch(/2 ou 3/);
 		expect(bad({ members: [NEMO, NEMO] })).toMatch(/repetido/);

@@ -53,7 +53,7 @@ function retryWait(res: Response, fallbackMs: number) {
 		: fallbackMs;
 }
 
-/** Uma chamada com timeout e nova tentativa em 429. `label` vai na mensagem de erro, nunca o corpo. */
+/** Uma chamada com timeout e nova tentativa em 429/529. `label` vai na mensagem de erro, nunca o corpo. */
 export async function send(
 	o: Omit<NvidiaOptions, "baseUrl">,
 	url: string,
@@ -63,6 +63,7 @@ export async function send(
 	const delays = o.retryDelaysMs ?? RETRY_DELAYS_MS;
 	const vendor = o.vendor ?? "NVIDIA";
 	let res: Response;
+	let busy = false;
 	for (let attempt = 0; ; attempt++) {
 		try {
 			res = await (o.fetchImpl ?? fetch)(url, {
@@ -77,11 +78,12 @@ export async function send(
 		} catch (error) {
 			throw new AIError(`${vendor} ${label} request failed`, { cause: error });
 		}
-		if (res.status !== 429 || attempt >= delays.length) break;
+		// 529 é o "overloaded" da Anthropic: mesmo tratamento do 429
+		busy = res.status === 429 || res.status === 529;
+		if (!busy || attempt >= delays.length) break;
 		await sleep(retryWait(res, delays[attempt]));
 	}
-	if (res.status === 429)
-		throw new AIBusyError(`${vendor} ${label} answered 429`);
+	if (busy) throw new AIBusyError(`${vendor} ${label} answered ${res.status}`);
 	if (!res.ok) throw new AIError(`${vendor} ${label} answered ${res.status}`);
 	return res;
 }

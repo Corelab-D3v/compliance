@@ -29,12 +29,16 @@ const envSchema = z.object({
 	GRAPH_DATABASE_URL: z.string().optional(),
 	GRAPH_RAG: z.enum(["on", "off"]).default("on"),
 	// Ensemble: os mesmos trechos vão a vários assistentes e uma votação determinística escolhe.
-	// Membros: nvidia:<modelo>[@temperatura],gemini:<modelo>[@temperatura]. Padrão: o Nemotron
+	// Membros: nvidia:<modelo>[@temperatura],gemini:<modelo>[@temperatura],anthropic:<modelo>. Padrão: o Nemotron
 	// de AI_CHAT_MODEL, o Gemini de AI_GEMINI_MODEL e o Nemotron de novo com temperatura 0.7.
 	ENSEMBLE: z.enum(["on", "off"]).default("off"),
 	ENSEMBLE_MEMBERS: z.string().optional(),
 	GEMINI_API_KEY: z.string().optional(),
 	AI_GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+	// Claude (Anthropic), opcional: só aparece no painel (modelo único ou ensemble), nunca no padrão.
+	// Sem chave, a opção fica indisponível e nunca é chamada.
+	ANTHROPIC_API_KEY: z.string().optional(),
+	AI_ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
 	// Cada pergunta gasta cota da NVIDIA: limite por visitante só nesta rota
 	ASK_RATE_LIMIT_MAX: z.coerce.number().int().default(10),
 	// Cada leitura em voz alta também gasta cota: limite próprio por visitante

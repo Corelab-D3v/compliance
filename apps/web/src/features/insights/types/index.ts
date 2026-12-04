@@ -62,7 +62,13 @@ export const traceSchema = z.object({
   mode: z.object({ graphRag: z.enum(["on", "off"]) }),
 });
 
+export const vectorMapSchema = z.object({
+  collection: z.string(),
+  points: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
+});
+
 export type GraphNode = z.infer<typeof graphNodeSchema>;
+export type VectorMap = z.infer<typeof vectorMapSchema>;
 export type Graph = z.infer<typeof graphSchema>;
 export type ItemDetail = z.infer<typeof itemDetailSchema>;
 export type Trace = z.infer<typeof traceSchema>;
@@ -78,6 +84,8 @@ export type PlacedNode = {
   y: number;
   r: number;
   vigente: boolean;
+  sx?: number;
+  sy?: number;
   doc?: string;
   item?: string | null;
   version?: string | null;
@@ -94,4 +102,5 @@ export type PlacedGraph = {
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   docs: { id: string; label: string; group: number; items: number }[];
+  hasMap: boolean;
 };

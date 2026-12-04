@@ -32,12 +32,7 @@ export async function BuscaPage({
     typeof sp.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.data)
       ? sp.data
       : undefined;
-  const day =
-    date ??
-    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
-      new Date(),
-    );
-  const placed = await getPlacedGraph(day).catch((e) => {
+  const placed = await getPlacedGraph(date).catch((e) => {
     if (e instanceof ApiError && e.status === 503) return null;
     throw e;
   });

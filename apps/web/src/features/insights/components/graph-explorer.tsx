@@ -97,7 +97,19 @@ function fitBox(
 
 export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
   const router = useRouter();
-  const { nodes, edges } = graph;
+  const { edges } = graph;
+  const [layout, setLayout] = useState<"ligacoes" | "sentido">("ligacoes");
+  const sentido = layout === "sentido";
+  const nodes = useMemo(
+    () =>
+      sentido
+        ? graph.nodes.map((n) =>
+            n.sx != null && n.sy != null ? { ...n, x: n.sx, y: n.sy } : n,
+          )
+        : graph.nodes,
+    [graph.nodes, sentido],
+  );
+  const shown = (i: number) => !sentido || nodes[i].sx != null;
   const full = useMemo<View>(
     () => ({ x: 0, y: 0, w: graph.width, h: graph.height }),
     [graph.width, graph.height],
@@ -179,6 +191,29 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
     return m;
   }, [nodes, edges]);
 
+  const similar = useMemo(() => {
+    const pts = graph.nodes.flatMap((n, i) =>
+      n.sx != null && n.sy != null ? [{ i, x: n.sx, y: n.sy }] : [],
+    );
+    return graph.nodes.map((n) => {
+      if (n.sx == null || n.sy == null) return new Set<number>();
+      const x = n.sx;
+      const y = n.sy;
+      return new Set(
+        pts
+          .filter((p) => {
+            const o = graph.nodes[p.i];
+            return o !== n && !(o.doc === n.doc && o.item === n.item);
+          })
+          .map((p) => ({ i: p.i, d: Math.hypot(p.x - x, p.y - y) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, 6)
+          .map((p) => p.i),
+      );
+    });
+  }, [graph.nodes]);
+  const links = sentido ? similar : neighbors;
+
   const hulls = useMemo(
     () =>
       graph.docs.map((d) => {
@@ -236,7 +271,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
 
   const active = hover ?? selected;
   const lit = useMemo(() => {
-    if (active != null) return new Set([active, ...neighbors[active]]);
+    if (active != null) return new Set([active, ...links[active]]);
     if (t && phase > 0) {
       const s = new Set<number>(mode === "grafo" ? t.mentions : []);
       if (phase >= 2)
@@ -248,7 +283,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
     if (focusDoc)
       return new Set(nodes.flatMap((n, i) => (n.doc === focusDoc ? [i] : [])));
     return null;
-  }, [active, neighbors, t, phase, mode, ranks, focusDoc, nodes]);
+  }, [active, links, t, phase, mode, ranks, focusDoc, nodes]);
 
   const scale = svg.w ? svg.w / view.w : 0.8;
   const px = (v: number) => v / scale;
@@ -304,6 +339,49 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
     ask(q);
   }, []);
 
+  function switchLayout(next: "ligacoes" | "sentido") {
+    if (next === layout) return;
+    setTouched(true);
+    setFocusDoc(null);
+    setLayout(next);
+    const moved = graph.nodes.map((n) =>
+      next === "sentido" && n.sx != null && n.sy != null
+        ? { ...n, x: n.sx, y: n.sy }
+        : n,
+    );
+    if (
+      selected != null &&
+      (next === "ligacoes" || moved[selected].sx != null)
+    ) {
+      const set = next === "sentido" ? similar : neighbors;
+      animateTo(
+        fitBox(
+          [selected, ...set[selected]].map((k) => moved[k]),
+          full,
+          narrow ? 130 : 70,
+          360,
+        ),
+        700,
+      );
+      return;
+    }
+    setSelected(null);
+    if (t && phase >= 3) {
+      const ids = [...ranks.keys()];
+      animateTo(
+        fitBox(
+          ids.map((k) => moved[k]),
+          full,
+          narrow ? 150 : 80,
+          420,
+        ),
+        700,
+      );
+      return;
+    }
+    animateTo(home, 700);
+  }
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (question.trim().length >= 3) ask(question);
@@ -317,7 +395,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
       return;
     }
     setSelected(i);
-    const pts = [i, ...neighbors[i]].map((k) => nodes[k]);
+    const pts = [i, ...links[i]].map((k) => nodes[k]);
     animateTo(fitBox(pts, full, narrow ? 130 : 70, 360));
   }
 
@@ -404,6 +482,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
     type C = { i: number; p: number; text: string; rank?: number };
     const cands: C[] = [];
     nodes.forEach((n, i) => {
+      if (!shown(i)) return;
       const on = lit?.has(i) ?? true;
       const rank = ranks.get(i);
       if (rank != null) cands.push({ i, p: 0, text: n.label, rank });
@@ -414,7 +493,12 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
         cands.push({ i, p: lit ? 2 : 4, text: n.label });
       else if (active != null && n.tipo !== "item")
         cands.push({ i, p: 3, text: n.label });
-      else if (n.tipo === "item" && scale > 1.6)
+      else if (sentido && lit && n.tipo === "item" && n.vigente)
+        cands.push({ i, p: 3, text: n.label });
+      else if (
+        n.tipo === "item" &&
+        (sentido ? n.vigente && scale > 1.1 : scale > 1.6)
+      )
         cands.push({ i, p: 5, text: n.item ?? "" });
     });
     cands.sort((a, b) => a.p - b.p);
@@ -450,7 +534,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
       }
     }
     return out;
-  }, [nodes, lit, ranks, active, scale]);
+  }, [nodes, lit, ranks, active, scale, sentido]);
 
   const anything = selected != null || trace != null || focusDoc != null;
 
@@ -605,15 +689,16 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                     lit.has(e.b) &&
                     (active == null || touchesActive || ranks.size > 0);
                   const subject = e.tipo === "TRATA_DE";
-                  const opacity = !entered
-                    ? 0
-                    : lit == null
-                      ? subject
-                        ? 0.55
-                        : 0.9
-                      : on
-                        ? 0.9
-                        : 0.08;
+                  const opacity =
+                    !entered || sentido
+                      ? 0
+                      : lit == null
+                        ? subject
+                          ? 0.55
+                          : 0.9
+                        : on
+                          ? 0.9
+                          : 0.08;
                   return (
                     <line
                       // biome-ignore lint/suspicious/noArrayIndexKey: arestas fixas da coleção
@@ -631,9 +716,11 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                             : "stroke-graph-edge",
                       )}
                       style={{
-                        transitionDelay: settled
-                          ? "0ms"
-                          : `${450 + center[e.a] * 500}ms`,
+                        transitionDelay: !settled
+                          ? `${450 + center[e.a] * 500}ms`
+                          : sentido
+                            ? "0ms"
+                            : "550ms",
                       }}
                       strokeWidth={px(on ? 1.3 : subject ? 0.6 : 0.9)}
                       strokeDasharray={
@@ -663,7 +750,13 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                       tabIndex={n.tipo === "item" && rank == null ? -1 : 0}
                       aria-label={`${KIND[n.tipo]}: ${n.label}`}
                       aria-pressed={isSel}
-                      transform={`translate(${n.x} ${n.y})`}
+                      style={{
+                        transform: `translate(${n.x}px, ${n.y}px)`,
+                        transition: settled
+                          ? "transform 700ms var(--ease-out)"
+                          : undefined,
+                        pointerEvents: shown(i) ? undefined : "none",
+                      }}
                       onMouseEnter={() => setHover(i)}
                       onMouseLeave={() => setHover(null)}
                       onFocus={() => setHover(i)}
@@ -683,13 +776,14 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                       <g
                         className="origin-center transition-[opacity,transform] duration-500 ease-[var(--ease-out)] [transform-box:fill-box]"
                         style={{
-                          opacity: !entered
-                            ? 0
-                            : dim
-                              ? 0.13
-                              : n.vigente
-                                ? 1
-                                : 0.4,
+                          opacity:
+                            !entered || !shown(i)
+                              ? 0
+                              : dim
+                                ? 0.13
+                                : n.vigente
+                                  ? 1
+                                  : 0.4,
                           transform: entered ? "scale(1)" : "scale(0.3)",
                           transitionDelay: settled
                             ? "0ms"
@@ -753,7 +847,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                     mode === "grafo" && l.rank != null && t?.onlyGraph.has(l.i);
                   return (
                     <text
-                      key={n.id}
+                      key={`${layout}${n.id}`}
                       x={n.x}
                       y={n.y + l.y}
                       textAnchor="middle"
@@ -787,8 +881,40 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
               </g>
             </svg>
 
+            {graph.hasMap ? (
+              <div
+                role="radiogroup"
+                aria-label="Como arrumar os pontos"
+                className="absolute top-3 left-3 flex rounded-full border border-border bg-surface/95 p-0.5 text-[12.5px] shadow-[var(--shadow-card)] backdrop-blur"
+              >
+                {(
+                  [
+                    ["ligacoes", "Ligações"],
+                    ["sentido", "Sentido do texto"],
+                  ] as const
+                ).map(([l, label]) => (
+                  // biome-ignore lint/a11y/useSemanticElements: botões em grupo de rádio
+                  <button
+                    key={l}
+                    type="button"
+                    role="radio"
+                    aria-checked={layout === l}
+                    onClick={() => switchLayout(l)}
+                    className={cn(
+                      "h-7 rounded-full px-3 transition-colors",
+                      layout === l
+                        ? "bg-ink text-on-accent"
+                        : "text-ink-soft hover:text-ink",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
             {!touched && !trace ? (
-              <p className="pointer-events-none absolute top-3 left-3 rounded-full bg-surface/90 px-3 py-1 text-[12px] text-ink-faint backdrop-blur max-sm:hidden">
+              <p className="pointer-events-none absolute top-14 left-3 rounded-full bg-surface/90 px-3 py-1 text-[12px] text-ink-faint backdrop-blur max-sm:hidden">
                 Arraste para mover · Ctrl + roda para aproximar
               </p>
             ) : null}
@@ -872,6 +998,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
 
         <aside className="border-border max-lg:border-t lg:border-l">
           <Panel
+            sentido={sentido}
             graph={graph}
             selected={selected}
             neighbors={neighbors}
@@ -1011,6 +1138,7 @@ function NodeLink({
 }
 
 function Panel({
+  sentido,
   graph,
   selected,
   neighbors,
@@ -1023,6 +1151,7 @@ function Panel({
   graph: PlacedGraph;
   selected: number | null;
   neighbors: Set<number>[];
+  sentido: boolean;
   onPick: (i: number) => void;
   trace: Trace | null;
   mode: Mode;
@@ -1104,6 +1233,25 @@ function Panel({
       </div>
     );
   }
+
+  if (!n && sentido)
+    return (
+      <div className="p-5">
+        <p className="font-semibold text-[15px] text-ink">
+          Pelo sentido do texto
+        </p>
+        <p className="mt-1 text-[13px] text-ink-soft leading-relaxed">
+          Cada ponto é um trecho dos documentos. Quanto mais perto, mais
+          parecido é o que eles dizem. É assim que a busca por semelhança
+          enxerga a base: sem saber de citações, versões ou assuntos.
+        </p>
+        <p className="mt-3 text-[13px] text-ink-soft leading-relaxed">
+          Toque num ponto para acender os 6 trechos mais parecidos. Numa
+          pergunta, os trechos que só o grafo achou costumam ficar longe dos
+          outros: a semelhança sozinha não chegaria neles.
+        </p>
+      </div>
+    );
 
   if (!n)
     return (

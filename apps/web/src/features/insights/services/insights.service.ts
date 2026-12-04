@@ -19,6 +19,8 @@ import {
   type PlacedGraph,
   type PlacedNode,
   traceSchema,
+  type VectorMap,
+  vectorMapSchema,
 } from "../types";
 
 const W = 1000;
@@ -33,11 +35,66 @@ export function getGraph(date?: string) {
   });
 }
 
-export async function getPlacedGraph(date: string) {
+export async function getPlacedGraph(date?: string) {
   "use cache";
   cacheLife("hours");
   cacheTag("graph");
-  return placeGraph(await getGraph(date));
+  const [graph, map] = await Promise.all([
+    getGraph(date),
+    getVectorMap().catch(() => null),
+  ]);
+  return placeMap(placeGraph(graph), map);
+}
+
+export function getVectorMap() {
+  return apiGetCached("/vectors/map", vectorMapSchema, {
+    life: "hours",
+    tags: ["graph"],
+    baseUrl: env.ASSISTANT_URL,
+  });
+}
+
+export function placeMap(g: PlacedGraph, map: VectorMap | null): PlacedGraph {
+  const index = new Map(g.nodes.map((n, i) => [n.id, i]));
+  const pts = (map?.points ?? []).filter((p) => index.has(p.id));
+  if (!pts.length) return { ...g, hasMap: false };
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const [x0, x1, y0, y1] = [
+    Math.min(...xs),
+    Math.max(...xs),
+    Math.min(...ys),
+    Math.max(...ys),
+  ];
+  const pad = 70;
+  const bottom = 70;
+  const k = Math.min(
+    (W - pad * 2) / (x1 - x0 || 1),
+    (H - pad - bottom) / (y1 - y0 || 1),
+  );
+  const ox = (W - (x1 - x0) * k) / 2;
+  const oy = pad + (H - pad - bottom - (y1 - y0) * k) / 2;
+  const placed: { x: number; y: number }[] = [];
+  const nodes = g.nodes.map((n) => ({ ...n }));
+  for (const p of pts) {
+    const bx = (p.x - x0) * k + ox;
+    const by = (y1 - p.y) * k + oy;
+    let x = bx;
+    let y = by;
+    for (
+      let turn = 1;
+      turn < 200 && placed.some((q) => Math.hypot(q.x - x, q.y - y) < 9);
+      turn++
+    ) {
+      x = bx + Math.cos(turn * 2.4) * 6 * Math.sqrt(turn);
+      y = by + Math.sin(turn * 2.4) * 6 * Math.sqrt(turn);
+    }
+    placed.push({ x, y });
+    const n = nodes[index.get(p.id) ?? 0];
+    n.sx = Math.round(x);
+    n.sy = Math.round(y);
+  }
+  return { ...g, nodes, hasMap: true };
 }
 
 export function getItem(id: string, date?: string) {
@@ -203,5 +260,13 @@ export function placeGraph(g: Graph): PlacedGraph {
       .length,
   }));
 
-  return { date: g.date, width: W, height: H, nodes, edges, docs };
+  return {
+    date: g.date,
+    width: W,
+    height: H,
+    nodes,
+    edges,
+    docs,
+    hasMap: false,
+  };
 }

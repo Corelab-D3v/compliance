@@ -79,6 +79,25 @@ Resultados registrados antes das regras por documento (gabarito de 48 perguntas,
 
 A única pergunta que a rodada com ensemble não acertou por completo é a N12. Os números mostram o comportamento observado nestas 48 perguntas, não uma garantia: os casos de manipulação não provam que a Lina resiste a qualquer ataque. O relatório completo de cada rodada (por pergunta, com o motivo de cada falha) está em `/avaliacoes`; [`apps/assistant/eval/RESULTADOS.md`](apps/assistant/eval/RESULTADOS.md) guarda a rodada local mais recente do script, que hoje é anterior à ampliação da base.
 
+## Desempenho e acessibilidade
+
+Lighthouse 13.7.0 contra o dev em 04/12/2026, mediana de 3 execuções por página e perfil (notas de 0 a 100). Medição de laboratório no ambiente de desenvolvimento, não promessa para produção. Detalhes, métricas e leitura em [`docs/benchmark-site.md`](docs/benchmark-site.md); o teste de carga está em [`docs/carga.md`](docs/carga.md). Para repetir: `npm run benchmark:site`.
+
+| Página | Perfil | Desempenho | Acessibilidade | Boas práticas | SEO |
+|---|---|---|---|---|---|
+| `/` | mobile | 97 | 100 | 96 | 100 |
+| `/` | desktop | 98 | 100 | 96 | 100 |
+| `/chat` | mobile | 95 | 100 | 96 | 100 |
+| `/chat` | desktop | 96 | 100 | 96 | 100 |
+| `/avaliacoes` | mobile | 93 | 100 | 96 | 100 |
+| `/avaliacoes` | desktop | 98 | 100 | 96 | 100 |
+| `/busca` | mobile | 99 | 100 | 96 | 100 |
+| `/busca` | desktop | 99 | 100 | 96 | 100 |
+| `/documentos` | mobile | 100 | 100 | 96 | 100 |
+| `/documentos` | desktop | 100 | 100 | 96 | 100 |
+| `/equipe/fila` | mobile | 99 | 96 | 96 | 100 |
+| `/equipe/fila` | desktop | 99 | 96 | 96 | 100 |
+
 ## Estrutura do repositório
 
 Monorepo com npm workspaces.

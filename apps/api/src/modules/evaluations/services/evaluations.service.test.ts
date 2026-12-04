@@ -241,23 +241,94 @@ describe("EvaluationsService", () => {
 			});
 		});
 
-		it("cacheia por ids; gravar uma rodada invalida", async () => {
+		const cached = () => {
 			const st = storage();
-			const { service, repo } = setup({
+			const redis = fakeRedis();
+			const ctx = setup({
 				storage: { ...st, put: vi.fn().mockResolvedValue(undefined) },
-				cache: new CacheService({ redis: fakeRedis() }),
+				cache: new CacheService({ redis }),
 			});
+			return { ...ctx, st, redis };
+		};
+
+		it("com ids: cache longo; gravar uma rodada não invalida (rodadas não mudam)", async () => {
+			const { service, repo, st } = cached();
+			repo.findByIds.mockResolvedValue([
+				evalRow("a", "v5"),
+				evalRow("b", "v4"),
+			]);
+			const first = await service.compare(["a", "b"]);
+			expect(await service.compare(["a", "b"])).toEqual(
+				JSON.parse(JSON.stringify(first)),
+			);
+			await service.create(body);
+			await service.compare(["a", "b"]);
+			expect(repo.findByIds).toHaveBeenCalledTimes(1);
+			expect(st.get).toHaveBeenCalledTimes(2);
+		});
+
+		it("relatório em cache por id: outra combinação não relê o R2; ordem trocada é outra resposta", async () => {
+			const { service, repo, st, redis } = cached();
 			repo.findByIds.mockResolvedValue([
 				evalRow("a", "v5"),
 				evalRow("b", "v4"),
 			]);
 			await service.compare(["a", "b"]);
-			await service.compare(["a", "b"]);
-			expect(repo.findByIds).toHaveBeenCalledTimes(1);
+			const swapped = await service.compare(["b", "a"]);
 			expect(st.get).toHaveBeenCalledTimes(2);
-			await service.create(body);
-			await service.compare(["a", "b"]);
 			expect(repo.findByIds).toHaveBeenCalledTimes(2);
+			expect(swapped.runs.map((x) => x.id)).toEqual(["b", "a"]);
+			// Guarda só o que a comparação usa, não o relatório inteiro
+			expect(
+				JSON.parse(redis.strings.get("evaluation:report:a") ?? "null"),
+			).toMatchObject({ rows: [{ id: "Q01", pass: true }] });
+		});
+
+		it("relatório ausente ou ilegível não fica em cache", async () => {
+			const { service, repo, st, redis } = cached();
+			repo.findByIds.mockResolvedValue([
+				evalRow("a", "v5"),
+				evalRow("c", "v4"),
+				evalRow("d", "v3"),
+			]);
+			await service.compare(["a", "c", "d"]);
+			await service.compare(["a", "c", "d"]);
+			expect([...redis.strings.keys()]).toEqual(["evaluation:report:a"]);
+			// a: 1 leitura (cache); c e d: relidos a cada vez
+			expect(st.get).toHaveBeenCalledTimes(5);
+		});
+
+		it("sem ids: cache curto que gravar uma rodada invalida", async () => {
+			const { service, repo } = cached();
+			repo.findAll.mockResolvedValue({
+				rows: [evalRow("a", "v5"), evalRow("b", "v4")],
+				total: 2,
+			});
+			await service.compare();
+			await service.compare();
+			expect(repo.findAll).toHaveBeenCalledTimes(1);
+			await service.create(body);
+			await service.compare();
+			expect(repo.findAll).toHaveBeenCalledTimes(2);
+		});
+
+		it("lê os relatórios do R2 em paralelo", async () => {
+			const st = storage();
+			let pending = 0;
+			let peak = 0;
+			st.get.mockImplementation(async (key: string) => {
+				peak = Math.max(peak, ++pending);
+				await new Promise((r) => setTimeout(r, 5));
+				pending--;
+				return reports[key] ?? null;
+			});
+			const { service, repo } = setup({ storage: st });
+			repo.findByIds.mockResolvedValue([
+				evalRow("a", "v5"),
+				evalRow("b", "v4"),
+			]);
+			await service.compare(["a", "b"]);
+			expect(peak).toBe(2);
 		});
 	});
 });

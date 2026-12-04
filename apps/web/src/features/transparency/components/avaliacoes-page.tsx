@@ -53,7 +53,7 @@ function Delta({ pp }: { pp: number | null }) {
 export async function AvaliacoesPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const history = await evaluationHistory();
   const latest = history[0];
@@ -271,7 +271,9 @@ export async function AvaliacoesPage({
             id="calibracao"
             title="Antes x depois da calibração do grafo"
           >
-            <CalibrationCompare />
+            <Suspense fallback={<CompareSkeleton />}>
+              <CalibrationCompare />
+            </Suspense>
           </Section>
 
           <Section id="modelos" title="Comparar modelos">

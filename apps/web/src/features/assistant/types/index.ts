@@ -29,6 +29,20 @@ export const sourceSchema = z.object({
   excerpt: z.string(),
 });
 
+// Só com o ensemble ligado: quantos modelos concordaram e o que cada um citou (nunca o texto deles)
+export const consensusSchema = z.object({
+  agreed: z.number().int(),
+  total: z.number().int(),
+  members: z.array(
+    z.object({
+      model: z.string(),
+      // null: o membro não votou (falhou ou foi reprovado pelas garantias)
+      action: answerActionSchema.nullable(),
+      items: z.array(z.object({ document: z.string(), item: z.string() })),
+    }),
+  ),
+});
+
 export const answerSchema = z.object({
   action: answerActionSchema,
   answer: z.string(),
@@ -39,6 +53,7 @@ export const answerSchema = z.object({
   interactionId: z.uuid().nullish(),
   // Pergunta completa que o assistente usou, quando reescreveu uma de continuação.
   rewrittenQuestion: z.string().nullish(),
+  consensus: consensusSchema.optional(),
 });
 
 export const hitSchema = sourceSchema.extend({
@@ -70,6 +85,7 @@ export type AnswerAction = z.infer<typeof answerActionSchema>;
 export type AskInput = z.infer<typeof askInputSchema>;
 export type Source = z.infer<typeof sourceSchema>;
 export type Answer = z.infer<typeof answerSchema>;
+export type Consensus = z.infer<typeof consensusSchema>;
 
 export type AskResult =
   | { ok: true; data: Answer }

@@ -81,4 +81,5 @@ export const REASON_LABEL: Record<string, string> = {
   invalid_model_reply: "Resposta fora do formato",
   ai_error: "Falha no modelo de IA",
   ai_disabled: "IA desligada no ambiente",
+  ensemble_disagreement: "Os modelos não concordaram; encaminhado à equipe",
 };

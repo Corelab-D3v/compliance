@@ -7,6 +7,13 @@ export const answerActionSchema = z.enum([
   "manter_fontes",
 ]);
 
+// "Responder a mensagem": qual balão de uma troca anterior a pessoa citou
+export const replyKindSchema = z.enum(["lina", "pergunta", "equipe"]);
+export const replyToSchema = z.object({
+  interactionId: z.uuid(),
+  kind: replyKindSchema,
+});
+
 export const askInputSchema = z.object({
   question: z
     .string()
@@ -20,6 +27,8 @@ export const askInputSchema = z.object({
   ),
   // Id da conversa: o navegador cria ao abrir o chat (crypto.randomUUID). Vazio = o assistente cria.
   conversationId: z.preprocess((v) => v || undefined, z.uuid().optional()),
+  // Só o id e o tipo: o texto citado o assistente lê na API (e ignora se não for desta conversa)
+  replyTo: replyToSchema.optional(),
 });
 
 export const sourceSchema = z.object({
@@ -81,6 +90,8 @@ export const streamEventSchema = z.discriminatedUnion("event", [
 export const speechQuerySchema = z.strictObject({ interactionId: z.uuid() });
 
 export type Hit = z.infer<typeof hitSchema>;
+export type ReplyKind = z.infer<typeof replyKindSchema>;
+export type ReplyTo = z.infer<typeof replyToSchema>;
 export type AnswerAction = z.infer<typeof answerActionSchema>;
 export type AskInput = z.infer<typeof askInputSchema>;
 export type Source = z.infer<typeof sourceSchema>;
@@ -103,6 +114,8 @@ export type Turn = {
   hits?: Hit[];
   /** Encaminhamento desta troca (fila da equipe), quando houver. */
   teamReply?: TeamReply;
+  /** Mensagem que esta pergunta citou ("responder a mensagem"). */
+  replyTo?: ReplyTo;
 };
 
 export const conversationSummarySchema = z.object({
@@ -132,6 +145,9 @@ export const interactionSchema = z.object({
   sources: z.array(sourceSchema),
   conversationId: z.uuid().nullable(),
   rewrittenQuestion: z.string().nullable(),
+  // nullish: API antiga ainda não manda
+  replyToInteractionId: z.uuid().nullish(),
+  replyToKind: replyKindSchema.nullish(),
   createdAt: z.string(),
 });
 

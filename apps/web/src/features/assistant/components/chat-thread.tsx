@@ -10,11 +10,13 @@ import { docKind, todayInSaoPaulo } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
 import { useCorpus } from "../hooks/use-search-stage";
 import { morph } from "../lib/morph";
+import { messageAnchor, quoteOf } from "../lib/reply";
 import { isForwarded } from "../lib/team-reply";
-import type { Source, Turn } from "../types";
+import type { ReplyTo, Source, Turn } from "../types";
 import { ConsensusVotes, disagreed } from "./consensus";
 import { iconAction, ListenButton } from "./listen-button";
 import { ProofCard } from "./proof-card";
+import { SentQuote } from "./reply-quote";
 import { TeamReplyBubble, TeamWaiting } from "./team-reply";
 
 export function LinaAvatar({
@@ -115,15 +117,67 @@ function Typing() {
 
 export const sourceKey = (s: Source) => `${s.document}@${s.version}#${s.item}`;
 
+// Alvo da citação: recebe foco (sem entrar no Tab) e o destaque breve do salto
+const anchorClass =
+  "outline-none focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-4";
+
+/** Rola até o balão citado, põe o foco nele (leitor de tela anuncia) e o destaca por um instante. */
+function jumpTo(replyTo: ReplyTo) {
+  const el = document.querySelector<HTMLElement>(
+    `[data-msg="${messageAnchor(replyTo)}"]`,
+  );
+  if (!el) return;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+  el.focus({ preventScroll: true });
+  el.animate(
+    [
+      { boxShadow: "0 0 0 6px var(--teal-mist)" },
+      { boxShadow: "0 0 0 6px transparent" },
+    ],
+    { duration: still ? 600 : 1600, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+  );
+}
+
+// Ações discretas: no hover/foco do balão (no toque, sempre à vista)
+const revealOnQuestion =
+  "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/q:opacity-100 [@media(hover:hover)]:group-hover/q:opacity-100";
+
+function ReplyButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Responder"
+      className={iconAction}
+    >
+      <Icon name="reply" size={15} />
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
 function Message({
   meta,
+  anchor,
   children,
 }: {
   meta?: ReactNode;
+  anchor?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0">
+    <div
+      className={cn("min-w-0", anchor && cn("rounded-[10px]", anchorClass))}
+      data-msg={anchor}
+      tabIndex={anchor ? -1 : undefined}
+    >
       {meta ? <div className="mb-2">{meta}</div> : null}
       <div className="text-[15.5px] text-ink leading-[1.7]">{children}</div>
     </div>
@@ -134,20 +188,49 @@ function Question({
   children,
   morphName,
   first,
+  anchor,
+  quote,
+  onReply,
 }: {
   children: ReactNode;
   morphName: string;
   first?: boolean;
+  anchor?: string;
+  /** Citação da mensagem que esta pergunta respondeu. */
+  quote?: ReactNode;
+  onReply?: () => void;
 }) {
   return (
-    <div className="flex justify-end">
-      <p
+    <div className="group/q flex items-center justify-end gap-1">
+      {onReply ? (
+        <span
+          className={cn(
+            "transition-opacity duration-150 ease-out",
+            revealOnQuestion,
+          )}
+        >
+          <ReplyButton label="Responder à sua pergunta" onClick={onReply} />
+        </span>
+      ) : null}
+      <div
         data-first-q={first || undefined}
+        data-msg={anchor}
+        tabIndex={anchor ? -1 : undefined}
         style={morph(morphName, "lina-part")}
-        className="max-w-[85%] whitespace-pre-line rounded-[20px] rounded-br-[6px] bg-surface-3 px-4 py-2.5 text-[15px] text-ink leading-relaxed"
+        className={cn(
+          "min-w-0 max-w-[85%] rounded-[20px] rounded-br-[6px] bg-surface-3 text-[15px] text-ink leading-relaxed",
+          // Com citação, ela encosta na borda (8 px) e o texto alinha com o dela
+          quote ? "p-2" : "px-4 py-2.5",
+          anchorClass,
+        )}
       >
-        {children}
-      </p>
+        {quote}
+        <p
+          className={cn("whitespace-pre-line", quote ? "px-2.5 pb-0.5" : null)}
+        >
+          {children}
+        </p>
+      </div>
     </div>
   );
 }
@@ -187,10 +270,12 @@ function Resposta({
   onCite,
   onRetry,
   onReplay,
+  onReply,
   split,
   activeKey,
   last,
 }: {
+  onReply?: (r: ReplyTo) => void;
   turn: Turn;
   last?: boolean;
   split?: boolean;
@@ -251,8 +336,14 @@ function Resposta({
       <span>regras de {ref === todayInSaoPaulo() ? "hoje" : dmy(ref)}</span>
     </>
   );
+  const { interactionId } = a;
   return (
     <Message
+      anchor={
+        interactionId
+          ? messageAnchor({ interactionId, kind: "lina" })
+          : undefined
+      }
       meta={
         why || a.consensus ? (
           <details className="group/why text-[12.5px] text-ink-faint">
@@ -319,7 +410,7 @@ function Resposta({
         </div>
       ) : null}
 
-      {a.interactionId || onReplay || main ? (
+      {interactionId || onReplay || main ? (
         // Ações secundárias: na última resposta sempre à vista; nas anteriores, no hover/foco (no toque, sempre)
         <div
           className={cn(
@@ -328,8 +419,14 @@ function Resposta({
               "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/turn:opacity-100 [@media(hover:hover)]:group-hover/turn:opacity-100 [@media(hover:hover)]:has-[[data-active]]:opacity-100",
           )}
         >
-          {a.interactionId ? (
-            <ListenButton interactionId={a.interactionId} />
+          {interactionId && onReply ? (
+            <ReplyButton
+              label="Responder à Lina"
+              onClick={() => onReply({ interactionId, kind: "lina" })}
+            />
+          ) : null}
+          {interactionId ? (
+            <ListenButton interactionId={interactionId} />
           ) : null}
           {main ? (
             <Link
@@ -369,12 +466,15 @@ export function ChatThread({
   onCite,
   onRetry,
   onReplay,
+  onReply,
   compact,
   split,
   activeKey,
   citeFor,
   firstMorph,
 }: {
+  /** Liga a ação "Responder" em cada balão: a pergunta seguinte cita a mensagem escolhida. */
+  onReply?: (r: ReplyTo) => void;
   firstMorph?: string;
   split?: boolean;
   activeKey?: string;
@@ -389,37 +489,71 @@ export function ChatThread({
   const initial = useRef(turns.length);
   return (
     <ol className={cn("space-y-10", compact && "space-y-6")}>
-      {turns.map((t, i) => (
-        <li
-          key={t.id}
-          data-turn={t.id}
-          className={cn(
-            "group/turn space-y-6",
-            i >= initial.current && "animate-rise",
-          )}
-        >
-          <Question
-            first={i === 0}
-            morphName={i === 0 && firstMorph ? firstMorph : `lina-q-${t.id}`}
+      {turns.map((t, i) => {
+        const interactionId = t.answer?.interactionId;
+        const { replyTo, teamReply } = t;
+        return (
+          <li
+            key={t.id}
+            data-turn={t.id}
+            className={cn(
+              "group/turn space-y-6",
+              i >= initial.current && "animate-rise",
+            )}
           >
-            {t.question}
-          </Question>
-          <Resposta
-            turn={t}
-            onCite={citeFor ? citeFor(t.id) : onCite}
-            onRetry={onRetry}
-            onReplay={onReplay}
-            split={split}
-            activeKey={activeKey}
-            last={i === turns.length - 1}
-          />
-          {t.teamReply?.status === "respondida" ? (
-            <TeamReplyBubble reply={t.teamReply} />
-          ) : t.status === "done" && isForwarded(t) ? (
-            <TeamWaiting />
-          ) : null}
-        </li>
-      ))}
+            <Question
+              first={i === 0}
+              morphName={i === 0 && firstMorph ? firstMorph : `lina-q-${t.id}`}
+              anchor={
+                interactionId
+                  ? messageAnchor({ interactionId, kind: "pergunta" })
+                  : undefined
+              }
+              onReply={
+                interactionId && onReply
+                  ? () => onReply({ interactionId, kind: "pergunta" })
+                  : undefined
+              }
+              quote={
+                replyTo ? (
+                  <SentQuote
+                    quote={quoteOf(turns, replyTo)}
+                    onJump={() => jumpTo(replyTo)}
+                  />
+                ) : null
+              }
+            >
+              {t.question}
+            </Question>
+            <Resposta
+              onReply={onReply}
+              turn={t}
+              onCite={citeFor ? citeFor(t.id) : onCite}
+              onRetry={onRetry}
+              onReplay={onReplay}
+              split={split}
+              activeKey={activeKey}
+              last={i === turns.length - 1}
+            />
+            {teamReply?.status === "respondida" ? (
+              <TeamReplyBubble
+                reply={teamReply}
+                onReply={
+                  onReply
+                    ? () =>
+                        onReply({
+                          interactionId: teamReply.interactionId,
+                          kind: "equipe",
+                        })
+                    : undefined
+                }
+              />
+            ) : t.status === "done" && isForwarded(t) ? (
+              <TeamWaiting />
+            ) : null}
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -18,9 +18,10 @@ import { usePanelPref } from "../hooks/use-panel-pref";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
 import { useTeamReplyPoll } from "../hooks/use-team-reply-poll";
 import { morph } from "../lib/morph";
+import { quoteOf } from "../lib/reply";
 import { addDays, buildTimeline } from "../lib/rules-timeline";
 import { loadConversation } from "../services/conversations.action";
-import type { Source, Turn } from "../types";
+import type { ReplyTo, Source, Turn } from "../types";
 import { ChatThread, sourceKey } from "./chat-thread";
 import { ChatTour, type TourControls } from "./chat-tour";
 import { Composer } from "./composer";
@@ -168,6 +169,23 @@ export function ChatPage() {
     [scrollToEnd],
   );
   const [cited, setCited] = useState<Source | null>(null);
+  // Mensagem que a próxima pergunta vai citar; vale só para a conversa em que foi escolhida
+  const [replying, setReplying] = useState<{
+    conversationId?: string;
+    to: ReplyTo;
+  } | null>(null);
+  const replyTo =
+    replying && replying.conversationId === conversationId
+      ? replying.to
+      : undefined;
+  const pickReply = useCallback(
+    (to: ReplyTo) => {
+      setReplying({ conversationId, to });
+      // O foco vai para o campo: a pessoa já pode escrever a resposta
+      document.getElementById("pergunta")?.focus();
+    },
+    [conversationId],
+  );
   const asked = useRef(false);
   const fromLink = useRef(Boolean(params.get("q")));
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -236,7 +254,17 @@ export function ChatPage() {
     <div className="relative z-20" style={morph("lina-composer", "lina-part")}>
       <ConversationFiles />
       <Composer
-        onSend={(q) => ask(q)}
+        onSend={(q) => {
+          if (ask(q, undefined, replyTo)) setReplying(null);
+        }}
+        reply={
+          replyTo
+            ? {
+                quote: quoteOf(turns, replyTo),
+                onCancel: () => setReplying(null),
+              }
+            : undefined
+        }
         busy={busy}
         onAttach={attach}
         tools={dateTool}
@@ -427,7 +455,10 @@ export function ChatPage() {
                       turns={turns}
                       onCite={setCited}
                       citeFor={cite}
-                      onRetry={(t) => ask(t.question, t.referenceDate)}
+                      onRetry={(t) =>
+                        ask(t.question, t.referenceDate, t.replyTo)
+                      }
+                      onReply={pickReply}
                       onReplay={
                         SHOW_SEARCH_STAGE && docs.length > 0
                           ? replay

@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
-import { NavPill } from "@/components/motion/nav-pill";
+import {
+  NavIndicator,
+  usePendingHref,
+} from "@/components/motion/nav-indicator";
 import { PageTransition } from "@/components/motion/page-transition";
 import { NAV_TAB } from "@/components/motion/transition-types";
 import { PreferenceToggles } from "@/components/preferences/preference-toggles";
@@ -35,28 +38,38 @@ const LINKS: {
 ];
 
 function Links({ pathname }: { pathname: string }) {
+  const [going, goTo] = usePendingHref(pathname);
+  const current = LINKS.find((l) =>
+    l.match.some((m) => pathname.startsWith(m)),
+  );
+  const target = going ?? current?.href ?? null;
   return (
     <>
+      <NavIndicator target={target} className="rounded-[8px] bg-teal-soft" />
       {LINKS.map((l) => {
-        const on = l.match.some((m) => pathname.startsWith(m));
+        const on = l.href === current?.href;
+        const lit = l.href === target;
         return (
           <Link
             key={l.href}
             href={l.href}
             prefetch
             transitionTypes={NAV_TAB}
+            onNavigate={() => goTo(l.href)}
+            data-nav-item={l.href}
             aria-current={on ? "page" : undefined}
             className={cn(
               "press relative isolate inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] max-sm:px-2.5",
-              on
+              lit
                 ? "font-medium text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
             )}
           >
             {on ? (
-              <NavPill
-                name="site-nav-pill"
-                className="inset-0 rounded-[8px] bg-teal-soft"
+              // Pílula do HTML do servidor, até a NavIndicator assumir
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 -z-10 rounded-[8px] bg-teal-soft group-data-pill-ready/nav:hidden"
               />
             ) : null}
             <Icon name={l.icon} size={16} className="sm:hidden" />
@@ -87,7 +100,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </Link>
           <nav
             aria-label="Principal"
-            className="flex items-center gap-1 max-sm:gap-0"
+            className="group/nav relative flex items-center gap-1 max-sm:gap-0"
           >
             <Suspense fallback={<Links pathname="" />}>
               <ActiveLinks />

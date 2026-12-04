@@ -3,25 +3,18 @@ import type { ReactNode } from "react";
 import { NavPill } from "@/components/motion/nav-pill";
 import { NAV_TAB } from "@/components/motion/transition-types";
 import { cn } from "@/lib/cn";
-import { dateBR, pct, timeBR } from "@/lib/format";
-import type { Evaluation, Ratio } from "../types";
+import type { Evaluation } from "../types";
 
 const TABS = [
   {
     href: "/avaliacoes",
     n: "01",
-    label: "Avaliações",
-    hint: "A prova com gabarito",
-  },
-  {
-    href: "/conformidade",
-    n: "02",
-    label: "Conformidade",
-    hint: "As regras em números",
+    label: "Como é testada",
+    hint: "A nota, os modelos e os erros",
   },
   {
     href: "/busca",
-    n: "03",
+    n: "02",
     label: "Como ela busca",
     hint: "O grafo e o caminho da pergunta",
   },
@@ -30,7 +23,7 @@ const TABS = [
 export function HubHeader({
   active,
   title = "Como a Lina é testada",
-  lead = "Toda mudança no jeito dela responder passa por uma prova com gabarito. Aqui ficam as notas, o histórico e o que cada regra exige.",
+  lead = "Toda mudança no jeito dela responder passa por uma prova de 55 perguntas com gabarito. Aqui ficam a nota, a comparação entre modelos e onde ela errou.",
 }: {
   active: (typeof TABS)[number]["href"];
   title?: string;
@@ -47,7 +40,7 @@ export function HubHeader({
       </p>
       <nav
         aria-label="Seções da transparência"
-        className="mx-auto mt-10 grid max-w-[760px] grid-cols-3 gap-4 sm:gap-6 text-left"
+        className="mx-auto mt-10 grid max-w-[520px] grid-cols-2 gap-4 sm:gap-6 text-left"
       >
         {TABS.map((t) => {
           const on = t.href === active;
@@ -155,109 +148,6 @@ export function Section({
       </div>
       <div className="mt-4">{children}</div>
     </section>
-  );
-}
-
-const SLOTS = 20;
-
-export const scoreOf = (r?: Ratio) =>
-  r && r.total > 0 ? pct(r.ok, r.total) : null;
-
-const tone = (v: number | null) =>
-  v == null
-    ? "bg-surface-3"
-    : v === 100
-      ? "bg-success"
-      : v >= 85
-        ? "bg-orange"
-        : "bg-danger";
-
-export function RunStrip({
-  label,
-  hint,
-  runs,
-  pick,
-}: {
-  label: string;
-  hint?: string;
-  runs: Evaluation[];
-  pick: (e: Evaluation) => Ratio | undefined;
-}) {
-  const points = runs.map((e) => ({ e, r: pick(e), v: scoreOf(pick(e)) }));
-  const last = points.at(-1);
-  const pad = Math.max(0, SLOTS - points.length);
-  const full = points.filter((p) => p.v === 100).length;
-  return (
-    <div className="py-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-2 text-[14px] text-ink">
-          <span
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              tone(last?.v ?? null),
-            )}
-          />
-          <span className="truncate font-medium">{label}</span>
-          {hint ? (
-            <span className="truncate text-[12.5px] text-ink-faint max-sm:hidden">
-              {hint}
-            </span>
-          ) : null}
-        </p>
-        <p className="shrink-0 text-[12.5px] text-ink-faint tabular-nums">
-          {full} de {points.length} em 100%
-          {last?.r ? (
-            <span className="ml-2 font-medium text-[13px] text-ink">
-              {Math.round(last.v ?? 0)}%
-            </span>
-          ) : null}
-        </p>
-      </div>
-      <ol className="mt-2.5 flex h-8 items-stretch gap-[3px]">
-        {Array.from({ length: pad }, (_, i) => (
-          <li
-            // biome-ignore lint/suspicious/noArrayIndexKey: espaços vazios fixos
-            key={`vazio-${i}`}
-            aria-hidden="true"
-            className="flex-1 rounded-[2px] bg-surface-3 max-sm:hidden"
-          />
-        ))}
-        {points.map(({ e, r, v }) => (
-          <li key={e.id} className="relative flex flex-1">
-            <button
-              type="button"
-              aria-label={`${e.promptVersion}, ${dateBR(e.createdAt)}: ${v == null ? "sem medida" : `${Math.round(v)}%`}`}
-              className="group relative flex-1 outline-none"
-            >
-              <span
-                className={cn(
-                  "block h-full rounded-[2px] transition-opacity group-hover:opacity-70 group-focus-visible:opacity-70",
-                  tone(v),
-                )}
-              />
-              <span
-                role="tooltip"
-                className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-10 hidden w-max max-w-[240px] -translate-x-1/2 rounded-[8px] bg-inverse px-3 py-2 text-left text-[12px] text-on-inverse shadow-lg group-hover:block group-focus-visible:block"
-              >
-                <span className="block font-medium">{e.promptVersion}</span>
-                <span className="block opacity-75">
-                  {dateBR(e.createdAt)} às {timeBR(e.createdAt)}
-                </span>
-                <span className="mt-1 block tabular-nums">
-                  {v == null
-                    ? "sem medida"
-                    : `${Math.round(v)}% · ${r?.ok} de ${r?.total}`}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-1.5 flex justify-between text-[12px] text-ink-faint">
-        <span>{points[0] ? dateBR(points[0].e.createdAt) : ""}</span>
-        <span>última rodada</span>
-      </div>
-    </div>
   );
 }
 

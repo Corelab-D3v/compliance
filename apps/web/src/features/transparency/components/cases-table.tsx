@@ -38,7 +38,13 @@ const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
 };
 
 /** As perguntas da prova, com filtro por tipo; cada uma abre com a resposta e o que foi conferido. */
-export function CasesTable({ rows }: { rows: ReportRow[] }) {
+export function CasesTable({
+  rows,
+  filters = true,
+}: {
+  rows: ReportRow[];
+  filters?: boolean;
+}) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("todas");
   const [open, setOpen] = useState<string | null>(null);
   // O corpo de um caso só entra no DOM depois de aberto uma vez (48 respostas pesam no HTML);
@@ -78,7 +84,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
 
   return (
     <div>
-      <fieldset className="flex flex-wrap gap-2">
+      <fieldset className={cn("flex flex-wrap gap-2", !filters && "hidden")}>
         <legend className="sr-only">Filtrar perguntas</legend>
         {FILTERS.map((f) => {
           const count = rows.filter((r) => match(r, f)).length;

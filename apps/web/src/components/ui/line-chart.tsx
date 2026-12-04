@@ -20,6 +20,7 @@ type LineChartProps = {
   legend?: boolean;
   /** Etiqueta no último ponto da primeira série */
   endBadge?: boolean;
+  dots?: boolean;
 };
 
 /** Linhas suaves com área clara, mira e dica ao passar o mouse. Um eixo só. */
@@ -31,6 +32,7 @@ export function LineChart({
   ariaLabel,
   legend = true,
   endBadge,
+  dots,
 }: LineChartProps) {
   const [hover, setHover] = useState<number | null>(null);
   const [W, setW] = useState(640);
@@ -154,6 +156,24 @@ export function LineChart({
             </text>
           ) : null,
         )}
+        {dots
+          ? series.map((s) =>
+              s.values.map((v, i) =>
+                v == null ? null : (
+                  <circle
+                    // biome-ignore lint/suspicious/noArrayIndexKey: um ponto por rodada, posição fixa
+                    key={`${s.key}-${i}`}
+                    cx={x(i)}
+                    cy={y(v)}
+                    r="3.5"
+                    fill={s.color}
+                    stroke="var(--surface)"
+                    strokeWidth="1.5"
+                  />
+                ),
+              ),
+            )
+          : null}
         {series.map((s) => {
           const d = path(s.values);
           if (!d) return null;

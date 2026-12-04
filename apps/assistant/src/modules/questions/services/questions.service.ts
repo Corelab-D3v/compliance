@@ -42,6 +42,7 @@ import {
 } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
 import { socialReply } from "./social.js";
+import { detectStyle } from "./style.js";
 import { type Checked, type MemberOutcome, vote } from "./vote.js";
 
 export const HANDOFF =
@@ -340,7 +341,11 @@ export class QuestionsService implements IQuestionsService {
 		// Conversa social ("oi", "obrigado"): texto pronto, sem modelo, sem fonte e sem encaminhamento.
 		// Testa o que a pessoa escreveu (nunca a reescrita); com qualquer pergunta junto, segue o fluxo normal.
 		// Com arquivo suspeito na conversa, nem "oi" escapa do encaminhamento
-		const social = files.some(isSuspicious) ? null : socialReply(question);
+		// Tom pelo jeito de a pessoa escrever nesta conversa (o que ela escreveu, nunca a reescrita)
+		const style = detectStyle([...history.map((t) => t.question), question]);
+		const social = files.some(isSuspicious)
+			? null
+			: socialReply(question, style);
 		if (social)
 			return {
 				action: "conversar",
@@ -429,6 +434,7 @@ export class QuestionsService implements IQuestionsService {
 				question,
 				files,
 				memories,
+				style,
 			);
 			if (config.ensemble && models.ensemble) {
 				const members = models.ensemble;

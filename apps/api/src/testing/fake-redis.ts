@@ -3,13 +3,25 @@ import type { Redis } from "ioredis";
 /** Redis em memória com só o que o CacheService usa (sem TTL: os testes não esperam o tempo passar). */
 export function fakeRedis() {
 	const hashes = new Map<string, Map<string, string>>();
+	const strings = new Map<string, string>();
 	const redis = {
 		hashes,
+		strings,
+		async get(key: string) {
+			return strings.get(key) ?? null;
+		},
+		async set(key: string, value: string) {
+			strings.set(key, value);
+			return "OK";
+		},
 		async hget(key: string, field: string) {
 			return hashes.get(key)?.get(field) ?? null;
 		},
 		async del(...keys: string[]) {
-			for (const k of keys) hashes.delete(k);
+			for (const k of keys) {
+				hashes.delete(k);
+				strings.delete(k);
+			}
 			return keys.length;
 		},
 		multi() {
@@ -34,5 +46,8 @@ export function fakeRedis() {
 			return chain;
 		},
 	};
-	return redis as unknown as Redis & { hashes: typeof hashes };
+	return redis as unknown as Redis & {
+		hashes: typeof hashes;
+		strings: typeof strings;
+	};
 }

@@ -6,6 +6,7 @@ import {
 	type NewIncident,
 } from "@/infra/db/schema/index.js";
 import type { IIncidentsRepository } from "@/modules/incidents/interfaces/incidents.repository.interface.js";
+import { createdBetween } from "@/shared/date-range.js";
 import { maskIpSql } from "@/shared/mask-ip.js";
 import { matchTerms } from "@/shared/search.js";
 
@@ -43,16 +44,21 @@ export class IncidentsRepository implements IIncidentsRepository {
 		limit,
 		status,
 		q,
+		from,
+		to,
 	}: {
 		page: number;
 		limit: number;
 		status?: IncidentStatus;
 		q?: string;
+		from?: string;
+		to?: string;
 	}) {
 		// Nunca o IP cru: só a forma mascarada, também dentro do resumo (incidentes antigos o têm inteiro)
 		const ip = maskIpSql(incidents.ip);
 		const where = and(
 			status ? eq(incidents.status, status) : undefined,
+			createdBetween(incidents.createdAt, { from, to }),
 			matchTerms(q, [
 				sql`replace(${incidents.rule}::text, '_', ' ')`,
 				sql`replace(${incidents.summary}, ${incidents.ip}, ${ip})`,

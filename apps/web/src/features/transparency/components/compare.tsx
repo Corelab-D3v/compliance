@@ -462,10 +462,10 @@ export async function ModelsCompare({
   searchParams,
   history,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
   history: Evaluation[];
 }) {
-  const ids = parseIds((await searchParams).rodada);
+  const ids = parseIds((await searchParams)?.rodada);
   const { data, missing } = await load(ids);
   const changed = data?.questions.filter((q) => q.differs).length ?? 0;
   const sentence = data ? tradeoff(data.runs) : null;

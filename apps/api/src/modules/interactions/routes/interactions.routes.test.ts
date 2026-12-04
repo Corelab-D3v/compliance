@@ -117,6 +117,12 @@ describe("interactions routes", () => {
 				getAssistant: vi.fn(),
 				updateAssistant: vi.fn(),
 			}),
+			faqDraftsController: asValue({
+				list: vi.fn(),
+				create: vi.fn(),
+				update: vi.fn(),
+				publish: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);
@@ -429,6 +435,34 @@ describe("interactions routes", () => {
 			page: 2,
 			limit: 5,
 		});
+	});
+
+	it("GET lista aceita dia único com action; período inválido é 400", async () => {
+		service.list.mockResolvedValue({
+			data: [],
+			meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+		});
+		const res = await fastify.inject({
+			url: "/interaction?action=abster_e_encaminhar&from=2026-11-28&to=2026-11-28",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({
+			action: "abster_e_encaminhar",
+			page: 1,
+			limit: 20,
+			from: "2026-11-28",
+			to: "2026-11-28",
+		});
+		service.list.mockClear();
+		for (const q of [
+			"from=2026-02-30",
+			"from=2026-11-02&to=2026-11-01",
+			"from=2026-01-01&to=2027-01-03",
+		])
+			expect(
+				(await fastify.inject({ url: `/interaction?${q}` })).statusCode,
+			).toBe(400);
+		expect(service.list).not.toHaveBeenCalled();
 	});
 
 	it("GET /interaction/stats repassa o período", async () => {

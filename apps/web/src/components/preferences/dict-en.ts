@@ -1237,4 +1237,97 @@ export const EN: Record<string, string> = {
   "Última avaliação, em": "Last evaluation, on",
   "Ver como medimos": "See how we measure",
   "perguntas até hoje.": "questions so far.",
+  "Rascunhos do FAQ": "FAQ drafts",
+  "Respostas da equipe que podem virar item oficial. Nada daqui chega à Lina antes de alguém revisar, aprovar e publicar.":
+    "Team answers that can become official items. Nothing here reaches Lina until someone reviews, approves and publishes it.",
+  "Próxima versão do FAQ": "Next FAQ version",
+  "substitui a v": "replaces v",
+  "a partir de hoje": "starting today",
+  "Não consegui ler o FAQ vigente agora. A versão sai na publicação.":
+    "I couldn't read the current FAQ right now. The version is set when publishing.",
+  "Marque os rascunhos que entram na versão.":
+    "Check the drafts that go into the version.",
+  "Sem rascunhos para publicar.": "No drafts to publish.",
+  "1 rascunho com dado pessoal fica de fora.":
+    "1 draft with personal data is left out.",
+  "{0} rascunhos com dado pessoal ficam de fora.":
+    "{0} drafts with personal data are left out.",
+  "A versão atual continua guardada para perguntas sobre datas passadas. Depois de publicar, a Lina reindexa e a próxima pessoa já recebe a resposta com fonte.":
+    "The current version stays stored for questions about past dates. After publishing, Lina reindexes and the next person gets the answer with a source.",
+  "Aprovar e publicar": "Approve and publish",
+  "Publicar agora": "Publish now",
+  "Publicando…": "Publishing…",
+  "Isso muda a base oficial que a Lina cita.":
+    "This changes the official base Lina cites.",
+  "Salve as alterações antes de publicar.":
+    "Save your changes before publishing.",
+  Publicados: "Published",
+  Descartados: "Discarded",
+  Descartado: "Discarded",
+  "Nada esperando revisão. Quando alguém da equipe responder uma dúvida na fila e tocar em Propor ao FAQ, o rascunho aparece aqui.":
+    "Nothing waiting for review. When a team member answers a question in the queue and taps Propose to FAQ, the draft shows up here.",
+  "Nenhum rascunho virou item do FAQ ainda.":
+    "No draft has become a FAQ item yet.",
+  "Nenhum rascunho descartado.": "No discarded drafts.",
+  "Ir para a fila": "Go to the queue",
+  "Entra na próxima versão": "Goes into the next version",
+  Rascunho: "Draft",
+  "Proposto em": "Proposed on",
+  "Pergunta (vira o título do item)": "Question (becomes the item title)",
+  "Dado pessoal no texto: tire antes de aprovar.":
+    "Personal data in the text: remove it before approving.",
+  "O FAQ é público.": "The FAQ is public.",
+  "nome de cliente": "client name",
+  telefone: "phone",
+  ". Salve para conferir de novo.": ". Save to check again.",
+  "Ao publicar, isto vira regra oficial citável pela Lina.":
+    "Once published, this becomes an official rule Lina can cite.",
+  "Se a resposta vem da prática da equipe e não de um documento, confirme que ela deve mesmo valer como regra.":
+    "If the answer comes from team practice and not from a document, confirm it really should apply as a rule.",
+  Descartar: "Discard",
+  "Descartar de vez?": "Discard for good?",
+  "Propor ao FAQ": "Propose to FAQ",
+  "Rascunho criado": "Draft created",
+  "Enviando…": "Sending…",
+  "Vira um rascunho para revisão. Depois de aprovado, a próxima pessoa que perguntar isso recebe a resposta na hora, com fonte.":
+    "It becomes a draft for review. Once approved, the next person who asks this gets the answer right away, with a source.",
+  "Rascunho · previsto para o FAQ v": "Draft · planned for FAQ v",
+  "Revisar em Rascunhos do FAQ": "Review in FAQ drafts",
+  "Rascunho criado para revisão.": "Draft created for review.",
+  "Rascunho salvo.": "Draft saved.",
+  "Rascunho descartado.": "Draft discarded.",
+  "A pergunta e a resposta precisam ter pelo menos 3 letras.":
+    "The question and the answer need at least 3 letters.",
+  "Escolha pelo menos um rascunho.": "Choose at least one draft.",
+  "Confirmar publicação": "Confirm publishing",
+  "FAQ v{0} publicado com {1}. A Lina já está reindexando.":
+    "FAQ v{0} published with {1}. Lina is already reindexing.",
+  // Filtro por período (date-range-picker)
+  "Período:": "Period:",
+  "Qualquer data": "Any date",
+  "Últimos 7 dias": "Last 7 days",
+  "Últimos 30 dias": "Last 30 days",
+  "Limpar período": "Clear dates",
+  "Escolher período": "Choose dates",
+  "Mostrar o que chegou em": "Show what came in on",
+  "7 dias": "7 days",
+  "30 dias": "30 days",
+  Tudo: "All",
+  "Mês anterior": "Previous month",
+  "Próximo mês": "Next month",
+  "Toque no primeiro e no último dia.": "Tap the first and the last day.",
+  De: "From",
+  "até o dia que você tocar.": "to the day you tap.",
+  "Só este dia": "Just this day",
+  "Nada neste período": "Nothing in this period",
+  "Escolha outras datas ou veja a fila inteira.":
+    "Pick other dates or see the whole queue.",
+  "Escolha outras datas ou veja todas as respostas.":
+    "Pick other dates or see every answer.",
+  "Escolha outras datas ou veja todos os incidentes.":
+    "Pick other dates or see every incident.",
+  "no período": "in this period",
+  "50 incidentes mais recentes": "50 most recent incidents",
+  "No período": "In this period",
+  "chegadas em 14 dias": "arrivals over 14 days",
 };

@@ -41,6 +41,13 @@ const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
 export function CasesTable({ rows }: { rows: ReportRow[] }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("todas");
   const [open, setOpen] = useState<string | null>(null);
+  // O corpo de um caso só entra no DOM depois de aberto uma vez (48 respostas pesam no HTML);
+  // continua montado para a animação de fechar.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const openCase = (id: string | null) => {
+    setOpen(id);
+    if (id) setOpened((s) => new Set(s).add(id));
+  };
   const match = (r: ReportRow, f: (typeof FILTERS)[number]) =>
     f === "todas"
       ? true
@@ -57,6 +64,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
       if (!id || id === location.hash) return;
       setFilter("todas");
       setOpen(id);
+      setOpened((s) => new Set(s).add(id));
       requestAnimationFrame(() =>
         document
           .getElementById(`caso-${id}`)
@@ -98,7 +106,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
             <li key={r.id} id={`caso-${r.id}`} className="scroll-mt-24">
               <button
                 type="button"
-                onClick={() => setOpen(isOpen ? null : r.id)}
+                onClick={() => openCase(isOpen ? null : r.id)}
                 aria-expanded={isOpen}
                 className="grid w-full grid-cols-[44px_1fr_auto] items-center gap-3 px-2 py-3.5 text-left transition-colors hover:bg-surface-2/60 sm:grid-cols-[52px_1fr_120px_90px_20px]"
               >
@@ -148,70 +156,76 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
                 )}
               >
                 <div className="min-h-0 overflow-hidden">
-                  <div className="grid gap-6 px-2 pt-1 pb-5 sm:grid-cols-[1fr_220px] sm:pl-[64px]">
-                    <div>
-                      <p className="text-[12.5px] text-ink-faint">
-                        A Lina decidiu {ACTION_LABEL[r.action] ?? r.action}; o
-                        esperado era{" "}
-                        {r.expected
-                          .map((e) => ACTION_LABEL[e] ?? e)
-                          .join(" ou ")}
-                        .
-                      </p>
-                      <p className="mt-1.5 text-[15px] text-ink leading-[1.7]">
-                        {r.answer}
-                      </p>
-                      {r.sources.length > 0 ? (
-                        <ul className="mt-3 flex flex-wrap gap-1.5">
-                          {r.sources.map((s) => (
-                            <li
-                              key={`${s.document}${s.item}`}
-                              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
-                            >
-                              <Icon name="docs" size={13} />
-                              {docKind(s.document).label}
-                              <span className="opacity-70">
-                                v{s.version} · item {s.item}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                    <div className="space-y-2 text-[13px]">
-                      {(
-                        [
-                          ["Achou o trecho certo", r.retrieval],
-                          ["Agiu certo", r.actionOk],
-                          ["Citou certo", r.citationOk],
-                        ] as const
-                      ).map(([k, ok]) => (
-                        <p
-                          key={k}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          <span className="text-ink-soft">{k}</span>
-                          <span
-                            className={
-                              ok === false
-                                ? "text-danger"
-                                : ok
-                                  ? "text-success"
-                                  : "text-ink-soft"
-                            }
-                          >
-                            {ok == null ? "não se aplica" : ok ? "sim" : "não"}
-                          </span>
+                  {opened.has(r.id) ? (
+                    <div className="grid gap-6 px-2 pt-1 pb-5 sm:grid-cols-[1fr_220px] sm:pl-[64px]">
+                      <div>
+                        <p className="text-[12.5px] text-ink-faint">
+                          A Lina decidiu {ACTION_LABEL[r.action] ?? r.action}; o
+                          esperado era{" "}
+                          {r.expected
+                            .map((e) => ACTION_LABEL[e] ?? e)
+                            .join(" ou ")}
+                          .
                         </p>
-                      ))}
-                      <Link
-                        href={`/chat?q=${encodeURIComponent(r.question)}&data=${r.referenceDate}`}
-                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97]"
-                      >
-                        Refazer no chat <Icon name="arrowRight" size={14} />
-                      </Link>
+                        <p className="mt-1.5 text-[15px] text-ink leading-[1.7]">
+                          {r.answer}
+                        </p>
+                        {r.sources.length > 0 ? (
+                          <ul className="mt-3 flex flex-wrap gap-1.5">
+                            {r.sources.map((s) => (
+                              <li
+                                key={`${s.document}${s.item}`}
+                                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
+                              >
+                                <Icon name="docs" size={13} />
+                                {docKind(s.document).label}
+                                <span className="opacity-70">
+                                  v{s.version} · item {s.item}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                      <div className="space-y-2 text-[13px]">
+                        {(
+                          [
+                            ["Achou o trecho certo", r.retrieval],
+                            ["Agiu certo", r.actionOk],
+                            ["Citou certo", r.citationOk],
+                          ] as const
+                        ).map(([k, ok]) => (
+                          <p
+                            key={k}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <span className="text-ink-soft">{k}</span>
+                            <span
+                              className={
+                                ok === false
+                                  ? "text-danger"
+                                  : ok
+                                    ? "text-success"
+                                    : "text-ink-soft"
+                              }
+                            >
+                              {ok == null
+                                ? "não se aplica"
+                                : ok
+                                  ? "sim"
+                                  : "não"}
+                            </span>
+                          </p>
+                        ))}
+                        <Link
+                          href={`/chat?q=${encodeURIComponent(r.question)}&data=${r.referenceDate}`}
+                          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97]"
+                        >
+                          Refazer no chat <Icon name="arrowRight" size={14} />
+                        </Link>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
                 </div>
               </div>
             </li>

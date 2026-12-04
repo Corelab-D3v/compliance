@@ -5,10 +5,11 @@ import { AvaliacoesPage } from "@/features/transparency/components/avaliacoes-pa
 
 export const metadata: Metadata = { title: "Avaliações" };
 
-export default function Page({ searchParams }: PageProps<"/avaliacoes">) {
+// Sem searchParams: a página é estática. `?rodada=…` cai em ./comparar (rewrite no next.config).
+export default function Page() {
   return (
     <Suspense fallback={<HubSkeleton />}>
-      <AvaliacoesPage searchParams={searchParams} />
+      <AvaliacoesPage />
     </Suspense>
   );
 }

@@ -120,6 +120,13 @@
 			"when": 1796417888057,
 			"tag": "0016_interactions_created_idx",
 			"breakpoints": true
+		},
+		{
+			"idx": 17,
+			"version": "7",
+			"when": 1796419265031,
+			"tag": "0017_faq_drafts",
+			"breakpoints": true
 		}
 	]
 }

@@ -1,0 +1,286 @@
+{
+  "data": "2026-12-04",
+  "ambiente": "https://compliance-web-dev.apps.spacego.store",
+  "lighthouse": "13.7.0",
+  "rodadas": 3,
+  "pausaSegundos": 20,
+  "resultados": [
+    {
+      "pagina": "/",
+      "perfil": "mobile",
+      "rodadas": 3,
+      "notas": {
+        "performance": 97,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 1600.298,
+        "cls": 0.06991609031954714,
+        "tbt": 117.5,
+        "fcp": 1315.08
+      },
+      "reprovadas": []
+    },
+    {
+      "pagina": "/",
+      "perfil": "desktop",
+      "rodadas": 3,
+      "notas": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 659.6800000000001,
+        "cls": 0.045570716115051216,
+        "tbt": 0,
+        "fcp": 544.5889999999999
+      },
+      "reprovadas": [
+        {
+          "id": "speed-index",
+          "titulo": "Speed Index",
+          "nota": 0.88,
+          "valor": "1.4 s"
+        }
+      ]
+    },
+    {
+      "pagina": "/chat",
+      "perfil": "mobile",
+      "rodadas": 3,
+      "notas": {
+        "performance": 95,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 2514.04,
+        "cls": 0.0015249381916866002,
+        "tbt": 120.5,
+        "fcp": 1164.04
+      },
+      "reprovadas": [
+        {
+          "id": "largest-contentful-paint",
+          "titulo": "Largest Contentful Paint",
+          "nota": 0.89,
+          "valor": "2.5 s"
+        },
+        {
+          "id": "speed-index",
+          "titulo": "Speed Index",
+          "nota": 0.85,
+          "valor": "3.7 s"
+        }
+      ]
+    },
+    {
+      "pagina": "/chat",
+      "perfil": "desktop",
+      "rodadas": 3,
+      "notas": {
+        "performance": 96,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 752.0125,
+        "cls": 0.0006248174415550302,
+        "tbt": 0,
+        "fcp": 512.0125
+      },
+      "reprovadas": [
+        {
+          "id": "speed-index",
+          "titulo": "Speed Index",
+          "nota": 0.65,
+          "valor": "1.9 s"
+        }
+      ]
+    },
+    {
+      "pagina": "/avaliacoes",
+      "perfil": "mobile",
+      "rodadas": 3,
+      "notas": {
+        "performance": 93,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 1978.089,
+        "cls": 0.0006572810850392405,
+        "tbt": 84,
+        "fcp": 1612.695
+      },
+      "reprovadas": [
+        {
+          "id": "largest-contentful-paint",
+          "titulo": "Largest Contentful Paint",
+          "nota": 0.79,
+          "valor": "3.0 s"
+        },
+        {
+          "id": "speed-index",
+          "titulo": "Speed Index",
+          "nota": 0.86,
+          "valor": "3.6 s"
+        }
+      ]
+    },
+    {
+      "pagina": "/avaliacoes",
+      "perfil": "desktop",
+      "rodadas": 3,
+      "notas": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 597.901,
+        "cls": 0.0003861124244812188,
+        "tbt": 0,
+        "fcp": 557.901
+      },
+      "reprovadas": [
+        {
+          "id": "speed-index",
+          "titulo": "Speed Index",
+          "nota": 0.85,
+          "valor": "1.5 s"
+        }
+      ]
+    },
+    {
+      "pagina": "/busca",
+      "perfil": "mobile",
+      "rodadas": 3,
+      "notas": {
+        "performance": 99,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 1477.821,
+        "cls": 0.0006572810850392405,
+        "tbt": 55,
+        "fcp": 1477.821
+      },
+      "reprovadas": []
+    },
+    {
+      "pagina": "/busca",
+      "perfil": "desktop",
+      "rodadas": 3,
+      "notas": {
+        "performance": 99,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 576.034,
+        "cls": 0.0003861124244812188,
+        "tbt": 0,
+        "fcp": 570.506
+      },
+      "reprovadas": []
+    },
+    {
+      "pagina": "/documentos",
+      "perfil": "mobile",
+      "rodadas": 3,
+      "notas": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 1155.701,
+        "cls": 0.0006572810850392405,
+        "tbt": 59,
+        "fcp": 1155.701
+      },
+      "reprovadas": []
+    },
+    {
+      "pagina": "/documentos",
+      "perfil": "desktop",
+      "rodadas": 3,
+      "notas": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 474.73699999999997,
+        "cls": 0.0003861124244812188,
+        "tbt": 0,
+        "fcp": 474.73699999999997
+      },
+      "reprovadas": []
+    },
+    {
+      "pagina": "/equipe/fila",
+      "perfil": "mobile",
+      "rodadas": 3,
+      "notas": {
+        "performance": 99,
+        "accessibility": 96,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 1595.6125,
+        "cls": 0.002658468435561288,
+        "tbt": 101.5,
+        "fcp": 1295.6125
+      },
+      "reprovadas": [
+        {
+          "id": "color-contrast",
+          "titulo": "Background and foreground colors do not have a sufficient contrast ratio.",
+          "nota": 0,
+          "valor": null
+        }
+      ]
+    },
+    {
+      "pagina": "/equipe/fila",
+      "perfil": "desktop",
+      "rodadas": 3,
+      "notas": {
+        "performance": 99,
+        "accessibility": 96,
+        "best-practices": 96,
+        "seo": 100
+      },
+      "metricas": {
+        "lcp": 529.649,
+        "cls": 0.0022284173890202257,
+        "tbt": 0,
+        "fcp": 529.649
+      },
+      "reprovadas": [
+        {
+          "id": "color-contrast",
+          "titulo": "Background and foreground colors do not have a sufficient contrast ratio.",
+          "nota": 0,
+          "valor": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { apiGetCached } from "@/lib/api-client";
+import { type DayRange, rangeApi } from "@/lib/day-range";
 import {
   attachmentListSchema,
   type HandoffStatus,
@@ -15,9 +16,17 @@ const interactionListSchema = z.object({
   meta: z.object({ total: z.number() }),
 });
 
-/** `q`: busca por texto feita na API (pergunta, resposta e resolução). */
-export function listHandoffs(status?: HandoffStatus, limit = 50, q?: string) {
-  const query = new URLSearchParams({ limit: String(limit) });
+/** `q`: busca por texto feita na API (pergunta, resposta e resolução); `range`: dias de chegada. */
+export function listHandoffs(
+  status?: HandoffStatus,
+  limit = 50,
+  q?: string,
+  range?: DayRange,
+) {
+  const query = new URLSearchParams({
+    limit: String(limit),
+    ...rangeApi(range),
+  });
   if (status) query.set("status", status);
   if (q) query.set("q", q);
   return apiGetCached(`/handoff?${query}`, handoffListSchema, {
@@ -41,11 +50,22 @@ export function listAttachments(id: string) {
   });
 }
 
-export function getStats() {
-  return apiGetCached("/interaction/stats", statsSchema, {
-    life: "live",
-    tags: ["interactions"],
-  });
+/** Total de uma situação da fila (no período, se houver) sem trazer a lista. */
+export async function countHandoffs(status: HandoffStatus, range?: DayRange) {
+  return (await listHandoffs(status, 1, undefined, range)).meta.total;
+}
+
+/** `range`: as contagens por decisão ficam no período (a fila por situação, não). */
+export function getStats(range?: DayRange) {
+  const q = new URLSearchParams(rangeApi(range));
+  return apiGetCached(
+    `/interaction/stats${q.size ? `?${q}` : ""}`,
+    statsSchema,
+    {
+      life: "live",
+      tags: ["interactions"],
+    },
+  );
 }
 
 /** As perguntas mais recentes feitas à Lina (com ação, fontes e tempo de resposta). */

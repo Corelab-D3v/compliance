@@ -77,7 +77,8 @@ const CHECKS = [
 const pair = (s: { medianMs: number; p90Ms: number } | null | undefined) =>
 	s ? { medianMs: Math.round(s.medianMs), p90Ms: Math.round(s.p90Ms) } : null;
 
-const parseReport = (report: unknown) => {
+/** Só o que a comparação usa do relatório; aplicar de novo na saída devolve o mesmo (dá para guardar em cache). */
+export const parseReport = (report: unknown) => {
 	const parsed = ReportSchema.safeParse(report);
 	const data = parsed.success ? parsed.data : {};
 	const rows = (data.rows ?? []).flatMap((r) => {

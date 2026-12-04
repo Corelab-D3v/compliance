@@ -12,6 +12,8 @@ export interface IIncidentsRepository {
 		limit: number;
 		status?: IncidentStatus;
 		q?: string;
+		from?: string;
+		to?: string;
 	}): Promise<{ rows: Incident[]; total: number }>;
 	findById(id: string): Promise<Incident | null>;
 	updateStatus(

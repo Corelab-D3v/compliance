@@ -94,6 +94,35 @@ describe("incidents routes", () => {
 		).toBe(400);
 	});
 
+	it("período (from/to) chega ao service com status, q e página; inválido é 400", async () => {
+		service.list.mockResolvedValue({
+			data: [],
+			meta: { total: 0, page: 2, limit: 20, totalPages: 0 },
+		});
+		const res = await fastify.inject({
+			url: "/incident?status=open&q=varredura&page=2&from=2026-11-01&to=2026-11-30",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({
+			status: "open",
+			q: "varredura",
+			page: 2,
+			limit: 20,
+			from: "2026-11-01",
+			to: "2026-11-30",
+		});
+		service.list.mockClear();
+		for (const q of [
+			"from=2026-02-30",
+			"from=2026-11-02&to=2026-11-01",
+			"from=2026-01-01&to=2027-01-03",
+		])
+			expect((await fastify.inject({ url: `/incident?${q}` })).statusCode).toBe(
+				400,
+			);
+		expect(service.list).not.toHaveBeenCalled();
+	});
+
 	it("404 quando não existe", async () => {
 		service.getById.mockRejectedValue(new NotFoundError("Incident", id));
 		expect((await fastify.inject({ url: `/incident/${id}` })).statusCode).toBe(

@@ -2,19 +2,27 @@ import { randomUUID } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import { AppError, NotFoundError } from "@/core/errors/index.js";
 import type { CacheService } from "@/infra/cache/cache.service.js";
+import type { EvaluationRow } from "@/infra/db/schema/index.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IEvaluationsRepository } from "@/modules/evaluations/interfaces/evaluations.repository.interface.js";
 import type { IEvaluationsService } from "@/modules/evaluations/interfaces/evaluations.service.interface.js";
 import {
 	COMPARE_MAX,
+	type Comparison,
 	type CreateEvaluationBody,
 	type ListEvaluationsQuery,
 } from "@/modules/evaluations/schemas/index.js";
-import { buildComparison, latestPerMode } from "./evaluations.compare.js";
+import {
+	buildComparison,
+	latestPerMode,
+	parseReport,
+} from "./evaluations.compare.js";
 
 // Painel lê a cada visita; só muda quando uma rodada de avaliação é gravada
 export const EVALUATIONS_CACHE = "cache:evaluations";
 const CACHE_TTL_SECONDS = 30;
+// Rodada e relatório não mudam depois de gravados: cache longo por id, fora do grupo que `create` apaga
+const IMMUTABLE_TTL_SECONDS = 7 * 24 * 60 * 60;
 // shortcut: o modo padrão só olha as últimas 100 rodadas; um modo sem rodada nelas some do padrão (passar ids resolve)
 const DEFAULT_SCAN = 100;
 
@@ -114,38 +122,54 @@ export class EvaluationsService implements IEvaluationsService {
 	/** Com ids: essas rodadas, na ordem pedida. Sem: a mais recente de cada modo, até 4. */
 	async compare(ids?: string[]) {
 		const storage = this.requireStorage();
-		return this.cache.remember(
-			EVALUATIONS_CACHE,
-			`compare:${ids?.join(",") ?? "default"}`,
-			CACHE_TTL_SECONDS,
-			async () => {
-				const rows = ids ? await this.byIds(ids) : await this.latestModes();
-				const reports = await Promise.all(
-					rows.map(async (row) => {
-						const text = await storage.get(row.r2Key);
-						if (text === null) {
-							this.logger.warn(
-								{ id: row.id },
-								"Relatório da avaliação ausente no R2",
-							);
-							return null;
-						}
-						try {
-							return JSON.parse(text) as unknown;
-						} catch {
-							this.logger.warn(
-								{ id: row.id },
-								"Relatório da avaliação ilegível",
-							);
-							return null;
-						}
-					}),
-				);
-				return buildComparison(
-					rows.map((row, i) => ({ row, report: reports[i] })),
-				);
-			},
+		if (!ids)
+			return this.cache.remember(
+				EVALUATIONS_CACHE,
+				"compare:default",
+				CACHE_TTL_SECONDS,
+				async () => (await this.build(storage, await this.latestModes())).data,
+			);
+		// A ordem dos ids é a das colunas (e desempata a ordem das perguntas): entra na chave como veio
+		const key = `evaluation:compare:${ids.join(",")}`;
+		const hit = await this.cache.get<Comparison>(key);
+		if (hit) return hit;
+		const { data, complete } = await this.build(storage, await this.byIds(ids));
+		if (complete) await this.cache.set(key, data, IMMUTABLE_TTL_SECONDS);
+		return data;
+	}
+
+	private async build(storage: IStorage, rows: EvaluationRow[]) {
+		const reports = await Promise.all(
+			rows.map((row) => this.report(storage, row)),
 		);
+		return {
+			data: buildComparison(
+				rows.map((row, i) => ({ row, report: reports[i] })),
+			),
+			complete: reports.every((r) => r !== null),
+		};
+	}
+
+	/** Só os campos que a comparação usa, por id. Ausente ou ilegível não fica em cache (pode ser falha passageira do R2). */
+	private async report(storage: IStorage, row: EvaluationRow) {
+		const key = `evaluation:report:${row.id}`;
+		const hit = await this.cache.get<ReturnType<typeof parseReport>>(key);
+		if (hit) return hit;
+		const text = await storage.get(row.r2Key);
+		if (text === null) {
+			this.logger.warn({ id: row.id }, "Relatório da avaliação ausente no R2");
+			return null;
+		}
+		let json: unknown;
+		try {
+			json = JSON.parse(text);
+		} catch {
+			this.logger.warn({ id: row.id }, "Relatório da avaliação ilegível");
+			return null;
+		}
+		const report = parseReport(json);
+		await this.cache.set(key, report, IMMUTABLE_TTL_SECONDS);
+		return report;
 	}
 
 	private async byIds(ids: string[]) {

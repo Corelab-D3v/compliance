@@ -33,8 +33,8 @@ export const evaluationListSchema = z.object({
   data: z.array(evaluationSchema),
 });
 
+// Só os campos que a página mostra: o zod descarta o resto (trechos citados, motivo), que não vai ao navegador
 export const reportSchema = z.object({
-  generatedAt: z.string(),
   rows: z.array(
     z.object({
       id: z.string(),
@@ -44,9 +44,10 @@ export const reportSchema = z.object({
       holdout: z.boolean(),
       expected: z.array(z.string()),
       action: z.string(),
-      reason: z.string(),
       answer: z.string(),
-      sources: z.array(sourceSchema),
+      sources: z.array(
+        sourceSchema.pick({ document: true, version: true, item: true }),
+      ),
       retrieval: z.boolean().nullable().optional(),
       actionOk: z.boolean(),
       citationOk: z.boolean(),

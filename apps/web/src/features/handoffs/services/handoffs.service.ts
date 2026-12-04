@@ -12,8 +12,8 @@ import {
 
 const interactionListSchema = z.object({ data: z.array(interactionSchema) });
 
-export function listHandoffs(status?: HandoffStatus) {
-  const query = new URLSearchParams({ limit: "50" });
+export function listHandoffs(status?: HandoffStatus, limit = 50) {
+  const query = new URLSearchParams({ limit: String(limit) });
   if (status) query.set("status", status);
   return apiGetCached(`/handoff?${query}`, handoffListSchema, {
     life: "live",

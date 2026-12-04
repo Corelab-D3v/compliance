@@ -36,11 +36,19 @@ RG = "00.000.000-0 (FICTÍCIO)"
 CNPJ = "00.000.000/0000-00 (FICTÍCIO)"
 TEL = "(00) 00000-0000 (FICTÍCIO)"
 CIDADE = "Vila Horizonte (cidade fictícia)/XX"
+# A base não fixa câmbio (regulamento 2.3): o equivalente em dólar é estimativa do cliente, só para a demo
+CAMBIO = 5
+LIMITE_ORIGEM_USD = 50_000  # kyc-v1 3.11: acima disso, a origem precisa de comprovação
+LIMITE_QUALIFICADO = 1_000_000  # kyc-v1 3.8: patrimônio financeiro do investidor qualificado
 
 
 def brl(v: float) -> str:
     s = f"{v:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
     return f"R$ {s}"
+
+
+def usd(v_brl: float) -> str:
+    return brl(v_brl / CAMBIO).replace("R$", "US$")
 
 
 def br(d: date) -> str:
@@ -97,24 +105,25 @@ PERSONAS = [
         perfil="Moderado/arrojado", objetivo="Diversificar parte do patrimônio em dólar",
         horizonte="5 anos", exp_int="Moderada (já manteve aplicações fora do Brasil no cenário)",
         tolerancia="Média a alta", aporte=150_000,
+        classe="Horizonte Plus (declara-se investidor qualificado, kyc-v1 3.8)",
         renda=[("Pró-labore mensal bruto", 25_000), ("Pró-labore mensal líquido", 18_000),
                ("Distribuição de lucros de 2025 (paga em 20/03/2026)", 180_000)],
         despesas=7_500,
-        patrimonio=[("Aplicações financeiras — Instituição Fictícia Beta", 420_000),
+        patrimonio=[("Aplicações financeiras — Instituição Fictícia Beta", 1_020_000),
                     ("Imóvel residencial", 1_200_000),
                     ("Participação societária (60% da empresa fictícia)", 300_000)],
         dividas=0,
-        reserva=420_000,
+        reserva=1_020_000,
         origem=[("Parte da distribuição de lucros de 2025, paga em 20/03/2026", 90_000,
                  "Informe de distribuição (arquivo 04) e crédito de 20/03/2026 no extrato (seção 3)"),
                 ("Pró-labore líquido acumulado de abr. a set./2026", 60_000,
                  "Demonstrativo de pró-labore (arquivo 04) e transferências mensais no extrato (seção 3)")],
         extrato=dict(inst="Instituição Fictícia Beta", conta="0000-2 (FICTÍCIA)",
-                     ini=date(2026, 3, 1), fim=date(2026, 10, 31), saldo_ini=180_000,
+                     ini=date(2026, 3, 1), fim=date(2026, 10, 31), saldo_ini=780_000,
                      lanc=[(date(2026, 3, 20), "Crédito: distribuição de lucros de 2025", 180_000)]
                      + [(date(2026, m, 10), "Transferência de pró-labore líquido", 10_000)
                         for m in range(4, 10)],
-                     saldo_fim=420_000),
+                     saldo_fim=1_020_000),
         # A divergência proposital: comprovante antigo, do endereço anterior
         endereco_comprovante=endereco("Rua do Farol Imaginário, 88, apto 1201",
                                       "Bairro Porto Inventado", "00000-303"),
@@ -129,24 +138,28 @@ PERSONAS = [
         ocupacao="Freelancer de marketing digital e consultoria (autônoma)",
         vinculo="Prestadora de serviços autônoma desde 2021 (cenário fictício)",
         perfil="Moderado", objetivo="Reserva em dólar de médio prazo",
-        horizonte="3 anos", exp_int="Pouca", tolerancia="Média", aporte=40_000,
+        horizonte="3 anos", exp_int="Pouca", tolerancia="Média", aporte=300_000,
         renda=[("Renda variável: média mensal jan.–out./2026", 7_000),
                ("Renda variável: total jan.–out./2026", 70_000), ("Outras rendas", 0)],
         despesas=3_900,
-        patrimonio=[("Reserva em conta — Instituição Fictícia Gama", 60_000),
+        patrimonio=[("Reserva em conta — Instituição Fictícia Gama", 320_000),
                     ("Equipamentos de trabalho", 12_000)],
         dividas=0,
-        reserva=60_000,
+        reserva=320_000,
         origem=[("Economia de recebimentos por serviços de jan. a out./2026", 25_000,
                  "Relatório de notas de serviço (arquivo 04) e transferências mensais no extrato (seção 3)"),
+                ("Resgate de aplicação de renda fixa na Instituição Fictícia Delta, creditado em 14/08/2026", 260_000,
+                 "Crédito de 14/08/2026 no extrato (seção 3)"),
                 # A insuficiência proposital: parcela declarada sem nenhum documento
                 ("Valor recebido em 2025 por um projeto de consultoria pontual", 15_000,
                  "Nenhuma anexada (sem contrato, nota de serviço ou extrato do recebimento)")],
         extrato=dict(inst="Instituição Fictícia Gama", conta="0000-3 (FICTÍCIA)",
                      ini=date(2026, 1, 1), fim=date(2026, 10, 31), saldo_ini=35_000,
-                     lanc=[(date(2026, m, 15), "Transferência de recebimentos de serviços", 2_500)
-                           for m in range(1, 11)],
-                     saldo_fim=60_000),
+                     lanc=sorted([(date(2026, m, 15), "Transferência de recebimentos de serviços", 2_500)
+                                  for m in range(1, 11)]
+                                 + [(date(2026, 8, 14), "Crédito: resgate de aplicação de renda fixa "
+                                     "(Instituição Fictícia Delta)", 260_000)]),
+                     saldo_fim=320_000),
         notas=list(zip(range(1, 11),
                        ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out."],
                        "ABCDEFABCD",
@@ -176,7 +189,8 @@ def doc_cadastro(p):
             ("ID de cliente", p["cli"]), ("Nome", p["nome"]),
             ("Data de nascimento", br(p["nasc"])), ("Idade", f"{p['idade']} anos"),
             ("Estado civil", p["civil"]), ("CPF", CPF), ("RG", RG),
-            ("Nacionalidade", "Brasileira (cenário fictício)")]),
+            ("Nacionalidade", "Brasileira (cenário fictício)"),
+            ("Pessoa politicamente exposta (PEP)", "Não (declaração do cliente, kyc-v1 3.9)")]),
         ("2. Contato e endereço", "kv", [
             ("E-mail", p["email"]), ("Telefone", TEL),
             ("Endereço residencial", p["endereco"]),
@@ -187,6 +201,7 @@ def doc_cadastro(p):
             ("Horizonte", p["horizonte"]), ("Experiência internacional", p["exp_int"]),
             ("Tolerância a perdas", p["tolerancia"]),
             ("Aporte pretendido", brl(p["aporte"])),
+            ("Classe de cotas pretendida", p.get("classe", "Padrão")),
             ("Aquisição prevista", br(AQUISICAO))]),
         ("5. Documentos enviados com esta ficha", "p",
          "01 Ficha cadastral e perfil (este arquivo); 02 Declaração financeira; "
@@ -209,7 +224,9 @@ def doc_financeira(p):
                                   + [["Total do patrimônio", brl(total)]])),
         ("4. Despesas e dívidas", "kv", [("Despesas mensais estimadas", brl(p["despesas"])),
                                          ("Dívidas em aberto", brl(p["dividas"])),
-                                         ("Patrimônio líquido", brl(total - p["dividas"]))]),
+                                         ("Patrimônio líquido", brl(total - p["dividas"])),
+                                         ("Patrimônio financeiro (aplicações e saldos)",
+                                          brl(p["patrimonio"][0][1]))]),
         ("5. Aporte pretendido", "kv", [("Valor", brl(p["aporte"])),
                                         ("Sai de", p["patrimonio"][0][0])]),
     ])
@@ -219,7 +236,10 @@ def doc_origem(p):
     e = p["extrato"]
     return dict(**meta(p, 3, "Declaração de origem dos recursos"), secoes=[
         ("1. Identificação", "kv", [("ID de cliente", p["cli"]), ("Nome", p["nome"]),
-                                    ("Aporte pretendido", brl(p["aporte"]))]),
+                                    ("Aporte pretendido", brl(p["aporte"])),
+                                    ("Equivalente estimado em dólar",
+                                     f"{usd(p['aporte'])} (estimativa do cliente; câmbio fictício de "
+                                     f"{brl(CAMBIO)} por US$ 1, só para a demo)")]),
         ("2. Origem declarada do aporte", "tab", (
             ["Parcela", "Valor", "Evidência anexada"],
             [[k, brl(v), ev] for k, v, ev in p["origem"]]
@@ -336,7 +356,13 @@ def checar(docs):
     total_notas = sum(v for *_, v in b["notas"])
     assert total_notas == 70_000 == dict(b["renda"])["Renda variável: total jan.–out./2026"]
     assert total_notas / 10 == dict(b["renda"])["Renda variável: média mensal jan.–out./2026"]
-    assert b["origem"][0][1] == sum(v for *_, v in b["extrato"]["lanc"])
+    assert b["origem"][0][1] == sum(v for _, t, v in b["extrato"]["lanc"] if "serviços" in t)
+    assert b["origem"][1][1] == sum(v for _, t, v in b["extrato"]["lanc"] if "resgate" in t)
+    # Casos das regras por documento (kyc-v1 3.8 a 3.11): só Beatriz passa de US$ 50 mil,
+    # só Rafael pede a Horizonte Plus, com aplicações perto do limite e acima dele
+    assert [p["aporte"] / CAMBIO > LIMITE_ORIGEM_USD for p in PERSONAS] == [False, False, True]
+    assert [bool(p.get("classe")) for p in PERSONAS] == [False, True, False]
+    assert LIMITE_QUALIFICADO <= r["patrimonio"][0][1] <= 1.05 * LIMITE_QUALIFICADO
     # Só uma divergência: o comprovante de endereço do Rafael
     for p, nome, d in docs:
         tx = textos(d)

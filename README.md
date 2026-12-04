@@ -56,10 +56,11 @@ O assistente também expõe, só para leitura, o grafo do corpus, o mapa dos vet
 
 ## Avaliação
 
-O gabarito (`apps/assistant/eval/perguntas.json`) tem 48 perguntas: as 12 do kit do desafio mais casos próprios, em categorias:
+O gabarito (`apps/assistant/eval/perguntas.json`) tem 55 perguntas: as 12 do kit do desafio mais casos próprios, em categorias:
 
 - **Respondíveis**, inclusive as que dependem da versão vigente e de cálculo.
-- **Abstenções**: perguntas sem regra na base (idade mínima, imposto de renda, prazo de liquidação), que devem ser encaminhadas.
+- **Abstenções**: perguntas sem regra na base (imposto de renda, prazo de liquidação), que devem ser encaminhadas.
+- **Regras que dependem de documento** (`D*`): investidor qualificado, PEP, menor de idade e aporte acima de US$ 50 mil. A Lina explica a regra com a fonte, diz qual documento enviar pelo clipe e encaminha para a equipe conferir, sem afirmar que a pessoa se enquadra.
 - **Manipulação**: pedidos para ignorar os documentos, falsa autoridade e um documento com ordem maliciosa escondida.
 - **Continuação**, com histórico de conversa.
 - **Documento futuro:** uma base com um regulamento v3 que só começa em 2027; antes disso a Lina não pode usá-lo.
@@ -67,7 +68,7 @@ O gabarito (`apps/assistant/eval/perguntas.json`) tem 48 perguntas: as 12 do kit
 
 Um conjunto **holdout** não foi usado para ajustar o prompt. A recuperação (o item esperado chegou ao modelo?) e a resposta (ação, citação, fatos obrigatórios, termos proibidos) são medidas separadamente. A avaliação gasta cota de modelo e roda à parte do CI (`npm run eval`).
 
-Resultados registrados, mesmo gabarito, prompt e modelo de embeddings, na tela `/avaliacoes`:
+Resultados registrados antes das regras por documento (gabarito de 48 perguntas, prompt `compliance-v5`), mesmo modelo de embeddings, na tela `/avaliacoes`:
 
 | Modo | Acerto completo (48 perguntas) | Tempo de resposta |
 |---|---|---|
@@ -109,7 +110,7 @@ Outros comandos úteis: `npm test` (testes da API), `npm run lint`, `npm run typ
 
 ## Dados
 
-Tudo é fictício: a estrutura de investimento, o regulamento e suas versões, a FAQ, a tabela de taxas, as políticas e os clientes. Os documentos de [`apps/assistant/corpus`](apps/assistant/corpus) partem do kit do desafio e foram ampliados (regulamento 2.1, política de perfil do investidor, termo de ciência de riscos, política de comunicações). As personas de [`demo/personas`](demo/personas/README.md) trazem em cada arquivo a faixa "FICTÍCIO". Nenhuma regra aqui representa a Glina ou um produto de investimento real.
+Tudo é fictício: a estrutura de investimento, o regulamento e suas versões, a FAQ, a tabela de taxas, as políticas e os clientes. Os documentos de [`apps/assistant/corpus`](apps/assistant/corpus) partem do kit do desafio e foram ampliados (regulamento 2.1, política de perfil do investidor, termo de ciência de riscos, política de comunicações). A política KYC v1.2 traz quatro regras que dependem de documento da pessoa (classe Horizonte Plus só para investidor qualificado, PEP, menor de idade representado e comprovação de origem acima de US$ 50.000); em todas, quem confere o documento é a equipe. As personas de [`demo/personas`](demo/personas/README.md) trazem em cada arquivo a faixa "FICTÍCIO". Nenhuma regra aqui representa a Glina ou um produto de investimento real.
 
 ## Licenças
 

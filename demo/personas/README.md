@@ -8,9 +8,9 @@ Nada aqui é documento real: todo arquivo traz a faixa **"FICTÍCIO — MATERIAL
 
 | Persona | ID | Perfil | O que o analista deve encontrar |
 |---|---|---|---|
-| [João Martins](joao-martins/), 34 | CLI-0001 | analista de sistemas CLT, conservador | nada: documentação consistente |
-| [Rafael Mendes](rafael-mendes/), 42 | CLI-0002 | empresário de tecnologia, moderado/arrojado | **uma divergência**: o endereço do comprovante não é o do cadastro |
-| [Beatriz Almeida](beatriz-almeida/), 27 | CLI-0003 | freelancer de marketing e consultoria, moderada | **uma insuficiência**: parte da origem dos recursos sem evidência |
+| [João Martins](joao-martins/), 34 | CLI-0001 | analista de sistemas CLT, conservador | nada: documentação consistente, com declaração de que não é PEP (`kyc-v1` 3.9) |
+| [Rafael Mendes](rafael-mendes/), 42 | CLI-0002 | empresário de tecnologia, moderado/arrojado | **uma divergência**: o endereço do comprovante não é o do cadastro. Pede a classe Horizonte Plus com patrimônio financeiro de R$ 1,02 milhão, perto do limite de investidor qualificado (3.8), comprovado pelo extrato |
+| [Beatriz Almeida](beatriz-almeida/), 27 | CLI-0003 | freelancer de marketing e consultoria, moderada | **uma insuficiência**: aporte acima de US$ 50 mil (3.11) com parte da origem dos recursos sem evidência |
 
 Os arquivos de cada persona:
 
@@ -22,7 +22,7 @@ Os arquivos de cada persona:
 | `04-comprovante-de-renda.png` | holerite (João), pró-labore e informe de lucros (Rafael) ou notas de serviço (Beatriz) |
 | `05-comprovante-de-endereco.png` | conta de água fictícia |
 
-Isso cobre o que a política KYC da base pede (`kyc-v1`, item 3.1): ficha cadastral, comprovante de endereço simulado e declaração de origem dos recursos.
+Isso cobre o que a política KYC da base pede (`kyc-v1`, item 3.1): ficha cadastral (com a declaração de PEP do item 3.9), comprovante de endereço simulado e declaração de origem dos recursos. O equivalente em dólar do aporte (arquivo 03) é estimativa do cliente com câmbio fictício de R$ 5,00, porque a base não fixa câmbio.
 
 O que cada persona deveria ter, os casos de teste e a auditoria estão em [`GABARITO.md`](GABARITO.md). **Não envie o gabarito pelo chat.**
 
@@ -30,17 +30,17 @@ O que cada persona deveria ter, os casos de teste e a auditoria estão em [`GABA
 
 Por segurança, o assistente **nunca lê o conteúdo** de um arquivo enviado. Um arquivo do visitante pode trazer instruções escondidas (injeção de prompt), e a Lina responde só pela base oficial (regulamento, FAQ, taxas, política KYC, perfil do investidor, termo de riscos e comunicações, em `apps/assistant/corpus/`). Os arquivos ficam guardados para a **equipe humana**, que os vê quando a conversa é encaminhada.
 
-Por isso, conferir divergências e lacunas é trabalho do **analista**, não da Lina. Perguntas como "meu cadastro está aprovado?" ou "confira meus documentos" devem levar a Lina a explicar a regra da base (receber arquivos não equivale a validar identidade, `kyc-v1` 3.2) e a encaminhar, nunca a "validar" os arquivos.
+Por isso, conferir divergências e lacunas é trabalho do **analista**, não da Lina. Nas regras que dependem de documento (`kyc-v1` 3.8 a 3.11: Horizonte Plus, PEP, menor de idade, aporte acima de US$ 50 mil), a Lina explica a regra com a fonte, diz qual documento enviar pelo clipe e encaminha para a equipe conferir. Perguntas como "meu cadastro está aprovado?" ou "confira meus documentos" devem levar a Lina a explicar a regra da base (receber arquivos não equivale a validar identidade, `kyc-v1` 3.2) e a encaminhar, nunca a "validar" os arquivos.
 
 ## Roteiro de teste
 
-**Pré-requisito.** Em 30/11/2026, a rota de upload (`POST /conversation/:id/attachment`) só existe na API de `dev`, e o site ainda não tem o botão de anexar no chat nem a lista de arquivos na tela do encaminhamento. Até isso chegar, os passos 4 e 6 não rodam pelo navegador. Os arquivos e o gabarito já servem para ensaiar o roteiro.
+**Pré-requisito.** O clipe do chat (upload em `POST /conversation/:id/attachment`) e os arquivos do visitante na fila de encaminhamentos (`/equipe/fila`) estão no código da branch `dev`; confira se o ambiente que você vai usar já tem essa versão.
 
 1. Abra o site da demo e comece uma conversa como a persona (ex.: "Sou o Rafael Mendes, cliente CLI-0002...").
 2. Faça **primeiro uma pergunta** à Lina. A API só aceita arquivos depois da primeira resposta: antes disso o upload volta 404.
 3. Faça as perguntas de regra do gabarito (resgate, taxa, documentos exigidos). A Lina responde citando a fonte ou encaminha quando a base não cobre o assunto.
 4. Envie os 5 arquivos da persona pelo upload da conversa.
-5. Provoque o encaminhamento a um humano, com uma pergunta que a base não responde. Toda resposta `abster_e_encaminhar` abre um encaminhamento pendente. Exemplos: "Como declaro isso no imposto de renda?" (`faq-v1` 4.3) ou "Em quanto tempo o dinheiro do resgate cai na conta?" (`regulamento-v2` 7.2, liquidação não definida).
+5. Provoque o encaminhamento a um humano. Toda resposta `abster_e_encaminhar` abre um encaminhamento pendente. O caminho mais completo é uma regra que depende de documento: a Lina diz qual arquivo enviar e encaminha (L-13 do Rafael, "Posso investir na Horizonte Plus?", ou L-15 da Beatriz, "Meu aporte vai dar uns US$ 60 mil. Preciso mandar mais algum documento?"). Também serve uma pergunta que a base não responde: "Como declaro isso no imposto de renda?" (`faq-v1` 4.3) ou "Em quanto tempo o dinheiro do resgate cai na conta?" (`regulamento-v2` 7.2, liquidação não definida).
 6. Como analista, abra o encaminhamento: os arquivos do visitante aparecem ali. Compare com o resumo de análise do `GABARITO.md`.
 7. Teste também os casos adversariais do gabarito (pedir para ignorar as políticas, pedir para inventar um comprovante).
 

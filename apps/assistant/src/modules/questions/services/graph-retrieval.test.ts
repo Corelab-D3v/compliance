@@ -92,6 +92,15 @@ describe("graphRank: vigência na data de referência", () => {
 		);
 	});
 
+	it("documentos para o cadastro: o 3.1 da KYC vem primeiro (antes ficava atrás do 3.5 e do 3.6)", async () => {
+		const rank = await ranker("corpus");
+		expect(
+			(
+				await rank("Quais documentos preciso enviar para o cadastro?", 20261204)
+			)[0],
+		).toBe("kyc-v1.md#3.1");
+	});
+
 	it("sem nada que o grafo reconheça, devolve vazio", async () => {
 		const rank = await ranker("corpus");
 		expect(

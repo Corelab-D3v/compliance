@@ -55,7 +55,7 @@ export function ConfirmDialog({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       className={cn(
-        "max-h-none max-w-none bg-surface p-0 text-ink backdrop:bg-scrim open:backdrop:animate-fade",
+        "max-h-none max-w-none bg-surface p-0 text-left text-ink backdrop:bg-scrim open:backdrop:animate-fade",
         // Celular: folha de baixo
         "m-0 mt-auto w-full rounded-t-[20px] open:animate-[sheet-up_420ms_var(--ease-drawer)_both]",
         // A partir de sm: caixa centralizada

@@ -11,11 +11,15 @@ type AnthropicOptions = {
 	retryDelaysMs?: number[];
 };
 
+/** A API respondeu, mas o texto não é o JSON pedido (cortado, vazio ou malformado): vale pedir de novo. */
+export class AIReplyError extends AIError {}
+
 /** Um pedido à Messages API cuja resposta de texto é um JSON (parseado; a validação fica com quem chama). */
 async function messagesJson(
 	o: AnthropicOptions,
 	system: string,
 	content: string | unknown[],
+	maxTokens = 8192,
 ) {
 	const base = o.baseUrl ?? "https://api.anthropic.com/v1";
 	const res = await send(
@@ -36,7 +40,7 @@ async function messagesJson(
 				system,
 				messages: [{ role: "user", content }],
 				// O raciocínio conta no teto de saída: teto baixo cortaria a resposta
-				max_tokens: 8192,
+				max_tokens: maxTokens,
 				// Pergunta curta sobre trechos já recuperados: pouco raciocínio, menos espera
 				output_config: { effort: "low" },
 				...(o.temperature !== undefined && { temperature: o.temperature }),
@@ -53,7 +57,7 @@ async function messagesJson(
 		throw new AIError("Anthropic answer is not JSON", { cause: error });
 	}
 	if (body.stop_reason === "max_tokens")
-		throw new AIError("Answer truncated by max_tokens");
+		throw new AIReplyError("Answer truncated by max_tokens");
 	if (body.stop_reason === "refusal")
 		throw new AIError("Refused by content filter");
 	// Blocos de raciocínio (thinking) não são a resposta
@@ -64,11 +68,11 @@ async function messagesJson(
 		.trim();
 	// Sem modo JSON nativo sem schema: tira a cerca ```json se o modelo puser
 	const json = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-	if (!json) throw new AIError("Empty answer");
+	if (!json) throw new AIReplyError("Empty answer");
 	try {
 		return JSON.parse(json);
 	} catch (error) {
-		throw new AIError("Answer is not valid JSON", { cause: error });
+		throw new AIReplyError("Answer is not valid JSON", { cause: error });
 	}
 }
 
@@ -102,17 +106,23 @@ export function anthropicReader(o: AnthropicOptions): DocumentReader {
 	return {
 		model: o.model,
 		readJson: (system, { mime, data }, instruction) =>
-			messagesJson(o, system, [
-				{
-					type: mime === "application/pdf" ? "document" : "image",
-					source: {
-						type: "base64",
-						media_type: mime,
-						data: data.toString("base64"),
+			messagesJson(
+				o,
+				system,
+				[
+					{
+						type: mime === "application/pdf" ? "document" : "image",
+						source: {
+							type: "base64",
+							media_type: mime,
+							data: data.toString("base64"),
+						},
 					},
-				},
-				// Documento antes do texto, como a API recomenda
-				{ type: "text", text: instruction },
-			]),
+					// Documento antes do texto, como a API recomenda
+					{ type: "text", text: instruction },
+				],
+				// Arquivo com muitos valores (extrato) gera JSON longo; o raciocínio também conta no teto
+				16384,
+			),
 	};
 }

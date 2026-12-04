@@ -75,6 +75,7 @@ export const extractionSchema = z.object({
           "instrucao_suspeita",
           "dados_incompletos",
           "possivel_adulteracao",
+          "valores_truncados",
         ]),
       ),
     })

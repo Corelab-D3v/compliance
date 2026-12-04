@@ -1,15 +1,35 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import type { DocumentReader } from "@/infra/ai/anthropic.js";
+import { AIReplyError, type DocumentReader } from "@/infra/ai/anthropic.js";
 import { AIError } from "@/infra/ai/nvidia.js";
 import type { IAttachmentBytes } from "@/infra/api/attachment-bytes.js";
+import { toAmount } from "@/modules/extractions/schemas/index.js";
 import { silentLog } from "@/testing/fakes.js";
 import {
 	EXTRACTION_SYSTEM_PROMPT,
 	ExtractionsService,
 } from "./extractions.service.js";
 
+/** Resposta longa no formato que derrubou a leitura em dev (Beatriz, 03-origem-dos-recursos.pdf). */
+const BEATRIZ = JSON.parse(
+	readFileSync(
+		new URL(
+			"./fixtures/beatriz-origem-dos-recursos.reply.json",
+			import.meta.url,
+		),
+		"utf8",
+	),
+);
+const BEATRIZ_PDF = readFileSync(
+	new URL(
+		"../../../../../../demo/personas/beatriz-almeida/03-origem-dos-recursos.pdf",
+		import.meta.url,
+	),
+);
+
 const ID = "4b1c2d3e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
 const PNG = { attachmentId: ID, mime: "image/png" as const };
+const PDF = { attachmentId: ID, mime: "application/pdf" as const };
 const good = {
 	tipoDocumento: "comprovante_endereco",
 	campos: {
@@ -23,15 +43,19 @@ const good = {
 };
 
 const fakeReader = (
-	reply: unknown | (() => unknown),
-): DocumentReader & { calls: { system: string; mime: string }[] } => {
-	const calls: { system: string; mime: string }[] = [];
+	reply: unknown | ((call: number) => unknown),
+): DocumentReader & {
+	calls: { system: string; mime: string; instruction: string }[];
+} => {
+	const calls: { system: string; mime: string; instruction: string }[] = [];
 	return {
 		model: "fake-claude",
 		calls,
-		async readJson(system, file) {
-			calls.push({ system, mime: file.mime });
-			return typeof reply === "function" ? (reply as () => unknown)() : reply;
+		async readJson(system, file, instruction) {
+			calls.push({ system, mime: file.mime, instruction });
+			return typeof reply === "function"
+				? (reply as (call: number) => unknown)(calls.length)
+				: reply;
 		},
 	};
 };
@@ -54,10 +78,11 @@ describe("ExtractionsService", () => {
 			legivel: true,
 			alertas: [],
 		});
-		expect(reader.calls[0]).toEqual({
+		expect(reader.calls[0]).toMatchObject({
 			system: EXTRACTION_SYSTEM_PROMPT,
 			mime: "image/png",
 		});
+		expect(reader.calls).toHaveLength(1);
 	});
 
 	it("JSON inválido, falha do modelo, sem leitor ou sem bytes → indisponível (503)", async () => {
@@ -143,5 +168,94 @@ describe("ExtractionsService", () => {
 		const logged = JSON.stringify(lines);
 		expect(logged).not.toContain("Rafael");
 		expect(logged).not.toContain("Farol");
+	});
+
+	it("caso de dev: PDF real da Beatriz com a resposta longa (valores em R$, data null, alerta inventado) é lido", async () => {
+		const reader = fakeReader(BEATRIZ);
+		const res = await service(reader, bytes(BEATRIZ_PDF)).extract(PDF);
+		expect(reader.calls).toHaveLength(1);
+		expect(res.tipoDocumento).toBe("declaracao_origem");
+		// O item sem valor sai; os outros ficam, em número e código ISO
+		expect(res.campos.valores).toHaveLength(19);
+		expect(res.campos.valores?.[0]).toEqual({
+			descricao: "Aporte pretendido",
+			valor: 300000,
+			moeda: "BRL",
+		});
+		expect(res.campos.valores?.[1]).toMatchObject({
+			valor: 60000,
+			moeda: "USD",
+		});
+		expect(res.campos.valores?.[7]).toMatchObject({ valor: 2500 });
+		expect(res.campos.parcelasSemEvidencia).toEqual([
+			expect.objectContaining({ valor: 15000, moeda: "BRL" }),
+		]);
+		expect(res.campos.datas?.map((d) => d.data)).toEqual([
+			"2026-11-25",
+			"2026-08-14",
+		]);
+		expect(res.alertas).toEqual(["dados_incompletos"]);
+	});
+
+	it("valores além do teto: os primeiros ficam e o alerta valores_truncados avisa", async () => {
+		const many = {
+			...BEATRIZ,
+			campos: {
+				...BEATRIZ.campos,
+				valores: [...BEATRIZ.campos.valores, ...BEATRIZ.campos.valores],
+			},
+		};
+		const res = await service(fakeReader(many)).extract(PNG);
+		expect(res.campos.valores).toHaveLength(24);
+		expect(res.alertas).toEqual(["dados_incompletos", "valores_truncados"]);
+	});
+
+	it("primeira resposta inválida ou cortada: uma nova tentativa pedindo para corrigir o JSON", async () => {
+		for (const first of [
+			() => ({ ...good, legivel: "talvez" }),
+			() => {
+				throw new AIReplyError("Answer truncated by max_tokens");
+			},
+		]) {
+			const reader = fakeReader((call: number) =>
+				call === 1 ? first() : good,
+			);
+			await expect(service(reader).extract(PNG)).resolves.toMatchObject({
+				tipoDocumento: "comprovante_endereco",
+			});
+			expect(reader.calls).toHaveLength(2);
+			expect(reader.calls[1].instruction).toContain(
+				"Sua resposta anterior não era um JSON válido",
+			);
+		}
+	});
+
+	it("duas respostas inválidas → 503, sem terceira; falha da chamada não se repete", async () => {
+		const invalid = fakeReader({ ...good, legivel: "talvez" });
+		await expect(service(invalid).extract(PNG)).rejects.toMatchObject({
+			statusCode: 503,
+		});
+		expect(invalid.calls).toHaveLength(2);
+		const down = fakeReader(() => {
+			throw new AIError("Anthropic messages answered 500");
+		});
+		await expect(service(down).extract(PNG)).rejects.toMatchObject({
+			statusCode: 503,
+		});
+		expect(down.calls).toHaveLength(1);
+	});
+});
+
+describe("toAmount", () => {
+	it("formato brasileiro, americano, com sinal e moeda viram número sem sinal", () => {
+		expect(toAmount("R$ 2.500,00")).toBe(2500);
+		expect(toAmount("+ R$ 260.000,00")).toBe(260000);
+		expect(toAmount("1.234.567,89")).toBe(1234567.89);
+		expect(toAmount("2,500.50")).toBe(2500.5);
+		expect(toAmount("35.000")).toBe(35000);
+		expect(toAmount(-100)).toBe(100);
+		expect(toAmount(87.5)).toBe(87.5);
+		for (const v of [null, "", "sem valor", Number.NaN, {}])
+			expect(toAmount(v)).toBeUndefined();
 	});
 });

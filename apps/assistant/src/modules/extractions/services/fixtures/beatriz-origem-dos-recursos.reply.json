@@ -1,0 +1,134 @@
+{
+	"tipoDocumento": "declaracao_origem",
+	"campos": {
+		"nome": "Beatriz Almeida",
+		"documentoIdentificador": "CLI-0003",
+		"endereco": null,
+		"valores": [
+			{
+				"descricao": "Aporte pretendido",
+				"valor": "R$ 300.000,00",
+				"moeda": "R$"
+			},
+			{
+				"descricao": "Equivalente estimado em dólar",
+				"valor": "US$ 60.000,00",
+				"moeda": "US$"
+			},
+			{
+				"descricao": "Economia de recebimentos por serviços (jan. a out./2026)",
+				"valor": 25000,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Resgate de aplicação de renda fixa (Instituição Fictícia Delta)",
+				"valor": 260000.0,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Projeto de consultoria pontual (2025)",
+				"valor": 15000,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Total",
+				"valor": 300000,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Saldo inicial do período",
+				"valor": "35.000,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/01/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/02/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/03/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/04/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/05/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/06/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/07/2026",
+				"valor": "+ R$ 2.500,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Crédito: resgate de aplicação de renda fixa 14/08/2026",
+				"valor": "+ R$ 260.000,00",
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/08/2026",
+				"valor": 2500,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/09/2026",
+				"valor": 2500,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Transferência de recebimentos de serviços 15/10/2026",
+				"valor": 2500,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Saldo final do período",
+				"valor": 320000,
+				"moeda": "BRL"
+			},
+			{
+				"descricao": "Tarifas do período",
+				"valor": null,
+				"moeda": "BRL"
+			}
+		],
+		"parcelasSemEvidencia": [
+			{
+				"descricao": "Valor recebido em 2025 por um projeto de consultoria pontual",
+				"valor": "R$ 15.000,00",
+				"moeda": "R$"
+			}
+		],
+		"datas": [
+			{
+				"descricao": "Data de criação",
+				"data": "2026-11-25"
+			},
+			{
+				"descricao": "Recebimento da consultoria",
+				"data": null
+			},
+			{
+				"descricao": "Crédito do resgate",
+				"data": "2026-08-14"
+			}
+		],
+		"pep": null
+	},
+	"legivel": true,
+	"alertas": ["parcela_sem_evidencia", "dados_incompletos", "dados_incompletos"]
+}

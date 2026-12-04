@@ -24,7 +24,7 @@ export const ExtractionDataSchema = z.object({
 		nome: z.string().max(160).nullish(),
 		documentoIdentificador: z.string().max(60).nullish(),
 		endereco: z.string().max(240).nullish(),
-		valores: z.array(Money).max(12).nullish(),
+		valores: z.array(Money).max(24).nullish(),
 		parcelasSemEvidencia: z.array(Money).max(6).nullish(),
 		datas: z
 			.array(
@@ -41,9 +41,10 @@ export const ExtractionDataSchema = z.object({
 				"instrucao_suspeita",
 				"dados_incompletos",
 				"possivel_adulteracao",
+				"valores_truncados",
 			]),
 		)
-		.max(3),
+		.max(4),
 });
 
 export const AttachmentExtractionSchema = z.object({

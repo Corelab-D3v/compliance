@@ -154,8 +154,12 @@ export class InteractionsService implements IInteractionsService {
 	async metrics(query: MetricsQuery) {
 		const bucket = query.bucket ?? "week";
 		const to = query.to ?? todayInSaoPaulo();
-		// Padrão: 8 semanas ou 30 dias até hoje
-		const from = query.from ?? addDays(to, bucket === "week" ? -55 : -29);
+		// Padrão: a semana de hoje e as 7 anteriores (desde uma segunda) ou 30 dias até hoje
+		const from =
+			query.from ??
+			(bucket === "week"
+				? addDays(bucketStarts(to, to, "week")[0], -49)
+				: addDays(to, -29));
 		if (from > to || Date.parse(to) - Date.parse(from) > 366 * DAY)
 			throw new AppError(
 				"Período inválido: from antes de to e no máximo 366 dias",

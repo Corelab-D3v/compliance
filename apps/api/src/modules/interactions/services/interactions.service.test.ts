@@ -279,9 +279,11 @@ describe("InteractionsService.metrics", () => {
 	it("sem período usa as últimas 8 semanas; sem perguntas a taxa é null", async () => {
 		const { repo, service } = setup();
 		const res = await service.metrics({ bucket: "week" });
-		const { from, to } = repo.metrics.mock.calls[0][0];
-		expect((Date.parse(to) - Date.parse(from)) / 86_400_000).toBe(55);
-		expect(res.series.length).toBeGreaterThanOrEqual(8);
+		const { from } = repo.metrics.mock.calls[0][0];
+		// Começa numa segunda: 8 baldes certinhos, o último é a semana de hoje
+		expect(new Date(from).getUTCDay()).toBe(1);
+		expect(res.series).toHaveLength(8);
+		expect(res.series[0].start).toBe(from);
 		expect(res.totals.abstentionRate).toBeNull();
 	});
 

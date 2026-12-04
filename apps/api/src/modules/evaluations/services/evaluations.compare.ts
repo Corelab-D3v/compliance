@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EvaluationRow } from "@/infra/db/schema/index.js";
 import {
 	type ComparedRun,
+	type CompareOption,
 	type Comparison,
 	type EvaluationSummary,
 	FusionSchema,
@@ -113,6 +115,7 @@ const runOf = (
 		// O grafo e o campo entraram no eval no mesmo commit: relatório sem o campo é só vetor
 		report.retrievalMode ?? (report.rows.length > 0 ? "vetor" : null);
 	const total = summary.sets.find((s) => s.name === "total") ?? summary.sets[0];
+	const ids = [...new Set(report.rows.map((r) => r.id))].sort();
 	return {
 		id: row.id,
 		createdAt: row.createdAt,
@@ -135,6 +138,12 @@ const runOf = (
 			generation: pair(report.latency?.generation),
 		},
 		categories: summary.categories,
+		// Sem relatório não há ids: o total do summary conta as perguntas e o conjunto fica desconhecido
+		questionCount: ids.length > 0 ? ids.length : total.pass.total,
+		questionSet:
+			ids.length > 0
+				? createHash("sha1").update(ids.join(",")).digest("hex").slice(0, 8)
+				: null,
 		reportAvailable: report.rows.length > 0,
 	};
 };
@@ -180,9 +189,58 @@ export function buildComparison(
 			differs: passes.size > 1,
 		};
 	});
+	const runs = parsed.map(({ row, report }) => runOf(row, report));
 	return {
-		runs: parsed.map(({ row, report }) => runOf(row, report)),
+		runs,
+		// Conjunto desconhecido (sem relatório) não prova que a prova foi a mesma
+		sameQuestionSet:
+			runs[0]?.questionSet != null &&
+			runs.every((x) => x.questionSet === runs[0].questionSet),
 		// sort é estável: dentro de cada grupo fica a ordem do gabarito
 		questions: questions.sort((a, b) => Number(b.differs) - Number(a.differs)),
+	};
+}
+
+const MODEL_NAMES: [RegExp, string][] = [
+	[/^claude-(\w+)-(\d+)-(\d+)$/, "Claude $1 $2.$3"],
+	[/^gemini-([\d.]+)-(.+)$/, "Gemini $1 $2"],
+	[/^nemotron-(\d+)-(\w+).*$/, "Nemotron $1 $2"],
+];
+const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+/** Nome legível do modelo: sem temperatura (`@0`) nem fornecedor (`nvidia/`); ensemble vira "Ensemble (N modelos)". */
+export function modelLabel(chatModel: string): string {
+	if (chatModel.startsWith("ensemble:"))
+		return `Ensemble (${chatModel.slice(9).split(" + ").length} modelos)`;
+	const id = chatModel.replace(/@.*$/, "").replace(/^[^/]+\//, "");
+	for (const [re, out] of MODEL_NAMES)
+		if (re.test(id)) return titleCase(id.replace(re, out));
+	return id;
+}
+
+const MODE_LABEL = {
+	"sem grafo": "vetor",
+	"antes da calibração": "vetor + grafo",
+	calibrado: "vetor + grafo calibrado",
+} as const;
+
+/** Uma linha do seletor: `Claude Sonnet 5.5 · v14 · vetor + grafo calibrado · 53/55`. Relatório null = rodada sem relatório. */
+export function optionOf(row: EvaluationRow, report: unknown): CompareOption {
+	const run = runOf(row, parseReport(report));
+	const version = /v\d+/.exec(run.name)?.[0] ?? run.name;
+	const model = modelLabel(run.chatModel);
+	const { ok, total } = run.totals.pass;
+	const mode = run.graphCalibration && MODE_LABEL[run.graphCalibration];
+	return {
+		id: run.id,
+		createdAt: run.createdAt,
+		label: [model, version, mode, `${ok}/${total}`].filter(Boolean).join(" · "),
+		model,
+		promptVersion: version,
+		retrievalMode: run.retrievalMode,
+		graphCalibration: run.graphCalibration,
+		pass: run.totals.pass,
+		questionCount: run.questionCount,
+		questionSet: run.questionSet,
 	};
 }

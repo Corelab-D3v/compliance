@@ -63,6 +63,7 @@ describe("evaluations routes", () => {
 		latest: vi.fn(),
 		reportUrl: vi.fn(),
 		compare: vi.fn(),
+		compareOptions: vi.fn(),
 	};
 
 	beforeAll(async () => {
@@ -234,6 +235,36 @@ describe("evaluations routes", () => {
 		);
 	});
 
+	describe("GET /evaluation/compare/options", () => {
+		it("devolve as opções do serviço e documenta com exemplo", async () => {
+			service.compareOptions.mockResolvedValue([
+				{
+					id,
+					createdAt: new Date("2026-12-04T23:27:00Z"),
+					label: "Claude Sonnet 5.5 · v14 · vetor + grafo calibrado · 53/55",
+					model: "Claude Sonnet 5.5",
+					promptVersion: "v14",
+					retrievalMode: "vetor+grafo",
+					graphCalibration: "calibrado",
+					pass: r(53, 55),
+					questionCount: 55,
+					questionSet: "9f2c41ab",
+				},
+			]);
+			const res = await fastify.inject({ url: "/evaluation/compare/options" });
+			expect(res.statusCode).toBe(200);
+			expect(res.json()[0].label).toContain("Claude Sonnet 5.5");
+			const spec = fastify.swagger() as {
+				paths: Record<string, { get: { responses: Record<string, unknown> } }>;
+			};
+			expect(
+				JSON.stringify(
+					spec.paths["/evaluation/compare/options"].get.responses["200"],
+				),
+			).toContain("Gemini 2.5 Flash");
+		});
+	});
+
 	describe("GET /evaluation/compare", () => {
 		const id2 = "2c7f4b63-7b4f-4f2e-8e1f-3f4b2d8c0f22";
 		const ids = (n: number) =>
@@ -262,9 +293,12 @@ describe("evaluations routes", () => {
 					},
 					latency: { total: null, generation: null },
 					categories: summary.categories,
+					questionCount: 21,
+					questionSet: "a1b2c3d4",
 					reportAvailable: true,
 				},
 			],
+			sameQuestionSet: true,
 			questions: [
 				{
 					id: "Q01",

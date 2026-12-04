@@ -4,6 +4,7 @@ import { container } from "@/core/di/container.js";
 import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import type { EvaluationsController } from "@/modules/evaluations/controllers/evaluations.controller.js";
 import {
+	CompareOptionsSchema,
 	CompareQuerySchema,
 	ComparisonSchema,
 	CreateEvaluationBodySchema,
@@ -87,6 +88,24 @@ export async function evaluationsRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.compare,
+	);
+
+	fastify.get(
+		"/compare/options",
+		{
+			schema: {
+				tags: ["Evaluations"],
+				summary: "Opções do seletor de comparação",
+				description:
+					"A rodada mais recente de cada modo (`promptVersion` + `chatModel`), da que mais acertou para a que menos, para montar o <select> de `GET /evaluation/compare?ids=a,b`. `questionSet` igual = mesma prova; rodada sem relatório tem `questionSet` null e `questionCount` do resumo.",
+				response: {
+					200: CompareOptionsSchema,
+					404: ErrorResponseSchema,
+					503: ErrorResponseSchema,
+				},
+			},
+		},
+		controller.compareOptions,
 	);
 
 	fastify.get(

@@ -15,6 +15,7 @@ import {
 import {
 	buildComparison,
 	latestPerMode,
+	optionOf,
 	parseReport,
 } from "./evaluations.compare.js";
 
@@ -130,12 +131,44 @@ export class EvaluationsService implements IEvaluationsService {
 				async () => (await this.build(storage, await this.latestModes())).data,
 			);
 		// A ordem dos ids é a das colunas (e desempata a ordem das perguntas): entra na chave como veio
-		const key = `evaluation:compare:${ids.join(",")}`;
+		const key = `evaluation:compare:v2:${ids.join(",")}`;
 		const hit = await this.cache.get<Comparison>(key);
 		if (hit) return hit;
 		const { data, complete } = await this.build(storage, await this.byIds(ids));
 		if (complete) await this.cache.set(key, data, IMMUTABLE_TTL_SECONDS);
 		return data;
+	}
+
+	/** A mais recente de cada modo (sem o teto de 4 do padrão), mais acertos primeiro; empate: a mais nova. */
+	async compareOptions() {
+		const storage = this.requireStorage();
+		return this.cache.remember(
+			EVALUATIONS_CACHE,
+			"compare:options",
+			CACHE_TTL_SECONDS,
+			async () => {
+				const { rows } = await this.repo.findAll({
+					page: 1,
+					limit: DEFAULT_SCAN,
+				});
+				if (rows.length === 0)
+					throw new AppError(
+						"Nenhuma avaliação registrada ainda.",
+						404,
+						"NOT_FOUND",
+					);
+				const latest = latestPerMode(rows, rows.length);
+				const reports = await Promise.all(
+					latest.map((row) => this.report(storage, row)),
+				);
+				const rate = (o: { pass: { ok: number; total: number } }) =>
+					o.pass.total ? o.pass.ok / o.pass.total : 0;
+				// sort é estável e `latest` já vem da mais nova para a mais antiga
+				return latest
+					.map((row, i) => optionOf(row, reports[i]))
+					.sort((a, b) => rate(b) - rate(a));
+			},
+		);
 	}
 
 	private async build(storage: IStorage, rows: EvaluationRow[]) {

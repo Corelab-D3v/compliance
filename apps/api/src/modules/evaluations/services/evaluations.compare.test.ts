@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { EvaluationRow } from "@/infra/db/schema/index.js";
 import { ComparisonSchema } from "@/modules/evaluations/schemas/index.js";
-import { buildComparison, latestPerMode } from "./evaluations.compare.js";
+import {
+	buildComparison,
+	latestPerMode,
+	modelLabel,
+	optionOf,
+} from "./evaluations.compare.js";
 
 const r = (ok: number, total: number) => ({ ok, total });
 const summary = (pass: number, latency?: object) => ({
@@ -248,5 +253,113 @@ describe("latestPerMode", () => {
 			},
 		];
 		expect(latestPerMode(rows, 4).map((x) => x.id)).toEqual(["vetor", "grafo"]);
+	});
+});
+
+const ids = (n: number) =>
+	Array.from({ length: n }, (_, i) =>
+		q(`Q${String(i + 1).padStart(2, "0")}`, true),
+	);
+
+describe("questionSet e sameQuestionSet", () => {
+	const cmp = (...counts: number[]) =>
+		buildComparison(
+			counts.map((n) => ({ row: row(), report: { rows: ids(n) } })),
+		);
+
+	it("mesmo conjunto (em qualquer ordem) tem o mesmo hash; 48 x 55 difere", () => {
+		const a = buildComparison([
+			{ row: row(), report: { rows: ids(48) } },
+			{ row: row(), report: { rows: [...ids(48)].reverse() } },
+		]);
+		expect(a.runs[0].questionSet).toMatch(/^[0-9a-f]{8}$/);
+		expect(a.runs[0].questionSet).toBe(a.runs[1].questionSet);
+		expect(a.sameQuestionSet).toBe(true);
+		const b = cmp(48, 55);
+		expect(b.runs.map((x) => x.questionCount)).toEqual([48, 55]);
+		expect(b.runs[0].questionSet).not.toBe(b.runs[1].questionSet);
+		expect(b.sameQuestionSet).toBe(false);
+		expect(ComparisonSchema.parse(b)).toBeTruthy();
+	});
+
+	it("sem relatório: questionSet null, count do summary e sameQuestionSet false", () => {
+		const out = buildComparison([
+			{ row: row(), report: { rows: ids(10) } },
+			{ row: row(), report: null },
+		]);
+		expect(out.runs[1]).toMatchObject({ questionSet: null, questionCount: 10 });
+		expect(out.sameQuestionSet).toBe(false);
+	});
+
+	it("categorias vêm por rodada", () => {
+		expect(cmp(3, 3).runs.every((x) => x.categories.length > 0)).toBe(true);
+	});
+});
+
+describe("modelLabel / optionOf", () => {
+	it("nomes legíveis", () => {
+		expect(modelLabel("claude-sonnet-5-5")).toBe("Claude Sonnet 5.5");
+		expect(modelLabel("gemini-2.5-flash@0")).toBe("Gemini 2.5 Flash");
+		expect(modelLabel("nvidia/nemotron-3-ultra-550b-a55b")).toBe(
+			"Nemotron 3 Ultra",
+		);
+		expect(
+			modelLabel(
+				"ensemble:nvidia/nemotron-3-ultra-550b-a55b + gemini-2.5-flash@0 + nvidia/nemotron-3-ultra-550b-a55b@0.7",
+			),
+		).toBe("Ensemble (3 modelos)");
+		expect(modelLabel("modelo-novo")).toBe("modelo-novo");
+	});
+
+	it("label completo para Sonnet, Gemini, Nemotron e ensemble", () => {
+		const o = (
+			promptVersion: string,
+			chatModel: string,
+			retrievalMode?: string,
+			pass = 8,
+		) =>
+			optionOf(row({ promptVersion, chatModel, summary: summary(pass) }), {
+				...(retrievalMode && { retrievalMode }),
+				rows: ids(10),
+			}).label;
+		expect(
+			o("compliance-v5+claude-sonnet-5-5", "claude-sonnet-5-5", "vetor", 9),
+		).toBe("Claude Sonnet 5.5 · v5 · vetor · 9/10");
+		expect(
+			o("compliance-v11+gemini-2.5-flash", "gemini-2.5-flash@0", "vetor"),
+		).toBe("Gemini 2.5 Flash · v11 · vetor · 8/10");
+		expect(
+			o("compliance-v5", "nvidia/nemotron-3-ultra-550b-a55b", "vetor"),
+		).toBe("Nemotron 3 Ultra · v5 · vetor · 8/10");
+		expect(
+			o("compliance-v5+grafo+ensemble", "ensemble:a + b + c", "vetor+grafo"),
+		).toBe("Ensemble (3 modelos) · v5 · vetor + grafo · 8/10");
+	});
+
+	it("grafo calibrado, e rodada sem relatório omite o modo", () => {
+		const fusion = {
+			rrfK: 60,
+			vectorWeight: 1,
+			graphWeight: 1,
+			hubDamping: 0,
+			maxInserts: 1,
+		};
+		const calibrated = optionOf(
+			row({
+				promptVersion: "compliance-v14+grafo-calibrado+claude-sonnet-5-5",
+				chatModel: "claude-sonnet-5-5",
+				summary: { ...summary(8), fusion },
+			}),
+			{ retrievalMode: "vetor+grafo", rows: ids(10) },
+		);
+		expect(calibrated.label).toBe(
+			"Claude Sonnet 5.5 · v14 · vetor + grafo calibrado · 8/10",
+		);
+		const bare = optionOf(row({ chatModel: "claude-sonnet-5-5" }), null);
+		expect(bare).toMatchObject({
+			label: "Claude Sonnet 5.5 · v5 · 8/10",
+			questionSet: null,
+			questionCount: 10,
+		});
 	});
 });

@@ -9,9 +9,11 @@ import { docKind } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
 import { useCorpus } from "../hooks/use-search-stage";
 import { morph } from "../lib/morph";
+import { isForwarded } from "../lib/team-reply";
 import type { AnswerAction, Source, Turn } from "../types";
 import { ListenButton } from "./listen-button";
 import { ProofCard } from "./proof-card";
+import { TeamReplyBubble, TeamWaiting } from "./team-reply";
 
 export function LinaAvatar({
   size = 44,
@@ -382,6 +384,11 @@ export function ChatThread({
             split={split}
             activeKey={activeKey}
           />
+          {t.teamReply?.status === "respondida" ? (
+            <TeamReplyBubble reply={t.teamReply} />
+          ) : t.status === "done" && isForwarded(t) ? (
+            <TeamWaiting />
+          ) : null}
         </li>
       ))}
     </ol>

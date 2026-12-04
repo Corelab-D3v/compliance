@@ -85,6 +85,8 @@ export type Turn = {
   error?: string;
   rewritten?: string;
   hits?: Hit[];
+  /** Encaminhamento desta troca (fila da equipe), quando houver. */
+  teamReply?: TeamReply;
 };
 
 export const conversationSummarySchema = z.object({
@@ -117,12 +119,39 @@ export const interactionSchema = z.object({
   createdAt: z.string(),
 });
 
+// Encaminhamento de uma troca: aberto = aguardando_equipe sem texto; resolvido = respondida com o texto
+export const teamReplySchema = z.object({
+  type: z.literal("equipe"),
+  interactionId: z.uuid(),
+  status: z.enum(["aguardando_equipe", "respondida"]),
+  text: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
+  updatedAt: z.string(),
+});
+
+// GET /conversation/:id/team-reply: só o que mudou desde `since`; `checkedAt` vira o próximo `since`
+export const teamRepliesSchema = z.object({
+  checkedAt: z.string(),
+  waiting: z.number().int(),
+  data: z.array(teamReplySchema),
+});
+
+export const teamReplyQuerySchema = z.strictObject({
+  conversationId: z.uuid(),
+  since: z.iso.datetime({ offset: true }).optional(),
+});
+
 export const conversationSchema = z.object({
   id: z.uuid(),
   startedAt: z.string(),
   lastAt: z.string(),
   turns: z.array(interactionSchema),
+  // default: API antiga ainda não manda
+  teamReplies: z.array(teamReplySchema).default([]),
 });
+
+export type TeamReply = z.infer<typeof teamReplySchema>;
+export type TeamReplies = z.infer<typeof teamRepliesSchema>;
 
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
 export type ConversationList = z.infer<typeof conversationListSchema>;

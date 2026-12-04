@@ -2,6 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
+import {
+  TeamReplyBubble,
+  TeamWaiting,
+} from "@/features/assistant/components/team-reply";
 import type { ConversationSummary } from "@/features/assistant/types";
 import { cn } from "@/lib/cn";
 import { dateBR, timeBR } from "@/lib/format";
@@ -9,8 +13,8 @@ import { loadMyConversation, type MyConversation } from "../services/me.action";
 
 const ACTION: Record<string, string> = {
   responder: "Respondeu",
-  encaminhar: "Encaminhou à equipe",
-  recusar: "Recusou",
+  abster_e_encaminhar: "Encaminhou à equipe",
+  manter_fontes: "Recusou",
 };
 
 function Row({ c }: { c: ConversationSummary }) {
@@ -61,22 +65,32 @@ function Row({ c }: { c: ConversationSummary }) {
             </p>
           ) : (
             <ol className="space-y-4 border-border border-l-2 pl-4">
-              {data.turns.map((t) => (
-                <li key={t.id}>
-                  <p className="font-medium text-[14px] text-ink">
-                    {t.question}
-                  </p>
-                  <p className="mt-1 whitespace-pre-line text-[13.5px] text-ink-soft leading-relaxed">
-                    {t.answer}
-                  </p>
-                  <p className="mt-1.5 text-[12px] text-ink-faint">
-                    {ACTION[t.action] ?? t.action}
-                    {t.sources.length
-                      ? ` · ${t.sources.length === 1 ? "1 fonte" : `${t.sources.length} fontes`}`
-                      : ""}
-                  </p>
-                </li>
-              ))}
+              {data.turns.map((t) => {
+                const reply = data.teamReplies.find(
+                  (r) => r.interactionId === t.id,
+                );
+                return (
+                  <li key={t.id}>
+                    <p className="font-medium text-[14px] text-ink">
+                      {t.question}
+                    </p>
+                    <p className="mt-1 whitespace-pre-line text-[13.5px] text-ink-soft leading-relaxed">
+                      {t.answer}
+                    </p>
+                    <p className="mt-1.5 text-[12px] text-ink-faint">
+                      {ACTION[t.action] ?? t.action}
+                      {t.sources.length
+                        ? ` · ${t.sources.length === 1 ? "1 fonte" : `${t.sources.length} fontes`}`
+                        : ""}
+                    </p>
+                    {reply?.status === "respondida" ? (
+                      <TeamReplyBubble reply={reply} className="mt-3" />
+                    ) : reply || t.action === "abster_e_encaminhar" ? (
+                      <TeamWaiting className="mt-2" />
+                    ) : null}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>

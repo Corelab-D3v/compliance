@@ -16,6 +16,7 @@ import { dmy } from "@/lib/vigencia";
 import { useLinaChat } from "../hooks/use-lina-chat";
 import { usePanelPref } from "../hooks/use-panel-pref";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
+import { useTeamReplyPoll } from "../hooks/use-team-reply-poll";
 import { morph } from "../lib/morph";
 import { addDays, buildTimeline, familyLabel } from "../lib/rules-timeline";
 import { loadConversation } from "../services/conversations.action";
@@ -81,6 +82,7 @@ export function ChatPage() {
     date,
     setDate,
   } = useLinaChat();
+  const teamAnnouncement = useTeamReplyPoll();
   const [history, setHistory] = useState(false);
   const [tour, setTour] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -254,6 +256,9 @@ export function ChatPage() {
 
   return (
     <div className="flex h-[calc(100dvh-56px)] w-full lg:h-[calc(100dvh-60px)]">
+      <p aria-live="polite" className="sr-only">
+        {teamAnnouncement}
+      </p>
       <aside
         aria-label="Conversas"
         data-min={sideMin || undefined}

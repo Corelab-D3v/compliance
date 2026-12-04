@@ -83,7 +83,7 @@ export function Composer({
   useEffect(() => {
     if (typed !== undefined) setValue(typed);
   }, [typed]);
-  const ready = value.trim().length >= 3 && !busy;
+  const ready = value.trim().length >= 2 && !busy;
   const send = () => {
     if (!ready) return;
     onSend(value);

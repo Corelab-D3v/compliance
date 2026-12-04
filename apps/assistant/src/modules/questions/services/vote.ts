@@ -1,11 +1,11 @@
 import type {
-	AnswerAction,
 	Consensus,
+	ModelAction,
 } from "@/modules/questions/schemas/index.js";
 
 /** Resposta de um membro que passou pelas garantias do service (as mesmas do modo de um modelo só). */
 export type Checked = {
-	action: AnswerAction;
+	action: ModelAction;
 	answer: string;
 	sources: {
 		document: string;

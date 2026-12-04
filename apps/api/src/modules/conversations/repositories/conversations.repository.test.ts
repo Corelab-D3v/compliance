@@ -21,7 +21,7 @@ const fakeDb = (rowsFor: (sql: string) => unknown[][] = () => []) => {
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 
 describe("ConversationsRepository.recentContext", () => {
-	it("filtra pelo IP de quem pergunta, sem manter_fontes, limite 3 e janela de 30 min, do mais antigo ao mais novo", async () => {
+	it("filtra pelo IP de quem pergunta, sem manter_fontes nem conversar, limite 3 e janela de 30 min, do mais antigo ao mais novo", async () => {
 		// O banco devolve do mais novo ao mais antigo (ORDER BY created_at DESC)
 		const { db, queries } = fakeDb(() => [
 			["terceira", "r3", "responder", null],
@@ -39,7 +39,7 @@ describe("ConversationsRepository.recentContext", () => {
 		expect(q.text).toMatch(/"conversation_id" = \$1/);
 		// Igualdade exclui client_ip nulo
 		expect(q.text).toMatch(/"client_ip" = \$2/);
-		expect(q.text).toMatch(/"action" <> \$3/);
+		expect(q.text).toMatch(/"action" not in \(\$3, \$4\)/);
 		// Resposta da equipe só de encaminhamento resolvido, pela troca (left join)
 		expect(q.text).toMatch(
 			/case when "handoffs"\."status" = 'resolved' then "handoffs"\."resolution" end/,
@@ -49,12 +49,20 @@ describe("ConversationsRepository.recentContext", () => {
 		);
 		// Janela: troca recente ou resposta da equipe recente
 		expect(q.text).toMatch(
-			/\("interactions"\."created_at" > now\(\) - make_interval\(mins => \$4\) or "handoffs"\."resolved_at" > now\(\) - make_interval\(mins => \$5\)\)/,
+			/\("interactions"\."created_at" > now\(\) - make_interval\(mins => \$5\) or "handoffs"\."resolved_at" > now\(\) - make_interval\(mins => \$6\)\)/,
 		);
 		expect(q.text).toMatch(
-			/order by "interactions"\."created_at" desc limit \$6/,
+			/order by "interactions"\."created_at" desc limit \$7/,
 		);
-		expect(q.values).toEqual([id, "200.1.2.3", "manter_fontes", 30, 30, 3]);
+		expect(q.values).toEqual([
+			id,
+			"200.1.2.3",
+			"manter_fontes",
+			"conversar",
+			30,
+			30,
+			3,
+		]);
 		expect(turns[1].teamReply).toBe("Resposta da equipe");
 		expect(turns.map((t) => t.question)).toEqual([
 			"primeira",
@@ -78,10 +86,17 @@ describe("ConversationsRepository.quotedTurn", () => {
 		const [q] = queries;
 		expect(q.text).toMatch(/"conversation_id" = \$1/);
 		expect(q.text).toMatch(/"client_ip" = \$2/);
-		expect(q.text).toMatch(/"action" <> \$3/);
-		expect(q.text).toMatch(/"interactions"\."id" = \$4/);
+		expect(q.text).toMatch(/"action" not in \(\$3, \$4\)/);
+		expect(q.text).toMatch(/"interactions"\."id" = \$5/);
 		expect(q.text).not.toMatch(/make_interval/);
-		expect(q.values).toEqual([id, "200.1.2.3", "manter_fontes", quoted, 1]);
+		expect(q.values).toEqual([
+			id,
+			"200.1.2.3",
+			"manter_fontes",
+			"conversar",
+			quoted,
+			1,
+		]);
 		expect(turn).toEqual({
 			question: "Qual o prazo?",
 			answer: "30 dias.",

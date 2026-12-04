@@ -352,7 +352,8 @@ function Resposta({
           : undefined
       }
       meta={
-        why || a.consensus ? (
+        // Conversa social: nenhuma regra foi usada, então sem selo de decisão nem data das regras
+        a.action === "conversar" ? undefined : why || a.consensus ? (
           <details className="group/why text-[12.5px] text-ink-faint">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
               {meta}

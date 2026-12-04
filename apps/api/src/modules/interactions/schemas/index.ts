@@ -11,6 +11,8 @@ export const AnswerActionSchema = z.enum([
 	"responder",
 	"abster_e_encaminhar",
 	"manter_fontes",
+	// Conversa social (oi, obrigado): sem regra, sem fonte, sem encaminhamento e fora da taxa de abstenção
+	"conversar",
 ]);
 
 export const SourceSchema = z.object({
@@ -83,8 +85,10 @@ export const StatsSchema = z.object({
 		responder: count,
 		abster_e_encaminhar: count,
 		manter_fontes: count,
+		/** Conversa social: fora do `total` (não é pergunta sobre regra). */
+		conversar: count,
 	}),
-	/** Encaminhadas ÷ total; null quando não há interações. */
+	/** Encaminhadas ÷ total (sem a conversa social); null quando não há interações. */
 	abstentionRate: z.number().nullable(),
 	handoffs: z.object({ pending: count, in_progress: count, resolved: count }),
 });

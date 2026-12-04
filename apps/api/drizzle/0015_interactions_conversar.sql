@@ -1,0 +1,1 @@
+ALTER TYPE "public"."answer_action" ADD VALUE 'conversar';

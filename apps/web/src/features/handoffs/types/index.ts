@@ -130,4 +130,5 @@ export const REASON_LABEL: Record<string, string> = {
   ai_disabled: "IA desligada no ambiente",
   ensemble_disagreement: "Os modelos não concordaram; encaminhado à equipe",
   suspicious_file: "Arquivo do cliente com instrução suspeita",
+  conversa: "Cumprimento ou agradecimento, sem regra",
 };

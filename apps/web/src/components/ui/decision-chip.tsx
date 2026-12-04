@@ -1,7 +1,11 @@
 import { Icon, type IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
-export type Decision = "responder" | "abster_e_encaminhar" | "manter_fontes";
+export type Decision =
+  | "responder"
+  | "abster_e_encaminhar"
+  | "manter_fontes"
+  | "conversar";
 
 export const DECISION: Record<
   Decision,
@@ -24,6 +28,13 @@ export const DECISION: Record<
     short: "Recusou",
     icon: "close",
     cls: "bg-pill-purple text-pill-purple-ink",
+  },
+  // "Oi", "obrigado": sem regra nem fonte, por isso neutro
+  conversar: {
+    label: "Conversa, sem regra",
+    short: "Conversa",
+    icon: "chat",
+    cls: "bg-surface-2 text-ink-soft",
   },
 };
 

@@ -107,7 +107,7 @@ export function useVoiceMode({
       rec.current = null;
       if (phaseRef.current !== "listening") return;
       const q = text.trim();
-      if (q.length >= 3) {
+      if (q.length >= 2) {
         waitFrom.current = -1;
         if (askRef.current(q)) {
           setPhase("thinking");

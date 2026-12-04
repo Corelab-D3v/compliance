@@ -90,6 +90,23 @@ describe("InteractionsService.create", () => {
 		expect(repo.create).toHaveBeenNthCalledWith(1, expect.anything(), false);
 		expect(repo.create).toHaveBeenNthCalledWith(2, expect.anything(), false);
 	});
+
+	it("conversa social (conversar) é gravada sem handoff nem evento de segurança", async () => {
+		const { repo, service, incidentsService } = setup();
+		const res = await service.create({
+			...body("conversar"),
+			question: "oi",
+			answer: "Oi! Eu sou a Lina.",
+			reason: "conversa",
+			clientIp: "203.0.113.9",
+		});
+		expect(repo.create).toHaveBeenCalledWith(
+			expect.objectContaining({ action: "conversar", reason: "conversa" }),
+			false,
+		);
+		expect(res.handoffId).toBeNull();
+		expect(incidentsService.track).not.toHaveBeenCalled();
+	});
 });
 
 describe("InteractionsService.stats", () => {
@@ -110,12 +127,18 @@ describe("InteractionsService.stats", () => {
 
 	it("stats calcula a taxa e preenche zeros", async () => {
 		const { service } = setup(
-			{ responder: 3, abster_e_encaminhar: 1 },
+			{ responder: 3, abster_e_encaminhar: 1, conversar: 5 },
 			{ pending: 1 },
 		);
+		// A conversa social aparece à parte e fica fora do total e da taxa de abstenção
 		expect(await service.stats({})).toEqual({
 			total: 4,
-			byAction: { responder: 3, abster_e_encaminhar: 1, manter_fontes: 0 },
+			byAction: {
+				responder: 3,
+				abster_e_encaminhar: 1,
+				manter_fontes: 0,
+				conversar: 5,
+			},
 			abstentionRate: 0.25,
 			handoffs: { pending: 1, in_progress: 0, resolved: 0 },
 		});

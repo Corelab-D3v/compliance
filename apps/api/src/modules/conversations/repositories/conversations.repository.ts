@@ -7,7 +7,7 @@ import {
 	eq,
 	gt,
 	isNotNull,
-	ne,
+	notInArray,
 	or,
 	sql,
 } from "drizzle-orm";
@@ -178,10 +178,13 @@ export class ConversationsRepository implements IConversationsRepository {
 	}
 }
 
-/** Trocas desta conversa feitas pelo mesmo IP (nulo nunca casa) e sem tentativa de manipulação. */
+/**
+ * Trocas desta conversa feitas pelo mesmo IP (nulo nunca casa), sem tentativa de manipulação e sem
+ * conversa social ("oi" não é contexto: a pergunta seguinte continua sozinha, sem reescrita).
+ */
 const sameAsker = (id: string, clientIp: string) =>
 	and(
 		eq(conversationId, id),
 		eq(interactions.clientIp, clientIp),
-		ne(interactions.action, "manter_fontes"),
+		notInArray(interactions.action, ["manter_fontes", "conversar"]),
 	);

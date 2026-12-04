@@ -16,6 +16,8 @@ export const answerAction = pgEnum("answer_action", [
 	"responder",
 	"abster_e_encaminhar",
 	"manter_fontes",
+	// Cumprimento/agradecimento: texto pronto do assistente, sem fonte e sem encaminhamento
+	"conversar",
 ]);
 
 export type InteractionSource = {

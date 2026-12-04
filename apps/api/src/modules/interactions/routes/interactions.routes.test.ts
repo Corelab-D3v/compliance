@@ -240,6 +240,21 @@ describe("interactions routes", () => {
 		expect(bad.statusCode).toBe(400);
 	});
 
+	it("POST aceita a conversa social (conversar) do assistente", async () => {
+		service.create.mockResolvedValue({ ...row, handoffId: null });
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/interaction",
+			payload: { ...payload, action: "conversar", reason: "conversa" },
+			headers: { "x-internal-key": KEY },
+		});
+		expect(res.statusCode).toBe(201);
+		expect(service.create).toHaveBeenLastCalledWith(
+			expect.objectContaining({ action: "conversar", reason: "conversa" }),
+			null,
+		);
+	});
+
 	it("POST rejeita ação fora do vocabulário do assistente", async () => {
 		const res = await fastify.inject({
 			method: "POST",
@@ -418,7 +433,12 @@ describe("interactions routes", () => {
 	it("GET /interaction/stats repassa o período", async () => {
 		service.stats.mockResolvedValue({
 			total: 0,
-			byAction: { responder: 0, abster_e_encaminhar: 0, manter_fontes: 0 },
+			byAction: {
+				responder: 0,
+				abster_e_encaminhar: 0,
+				manter_fontes: 0,
+				conversar: 0,
+			},
 			abstentionRate: null,
 			handoffs: { pending: 0, in_progress: 0, resolved: 0 },
 		});

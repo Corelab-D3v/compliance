@@ -45,7 +45,7 @@ export function TeamWaiting({ className }: { className?: string }) {
       )}
     >
       <Icon name="clock" size={14} className="shrink-0" />
-      Aguardando a equipe · a resposta aparece aqui
+      Aguardando a equipe
     </p>
   );
 }

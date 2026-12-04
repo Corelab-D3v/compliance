@@ -1,4 +1,8 @@
 // Resumo da avaliação no mesmo formato que a API valida (EvaluationSummarySchema em apps/api).
+import {
+	type FusionParams,
+	RRF_K,
+} from "@/modules/questions/services/graph-retrieval.js";
 import { latencyStats } from "./latency.js";
 
 // Uma fonte só para os números: o RESULTADOS.md e o envio para a API saem daqui.
@@ -21,6 +25,28 @@ export type EvalRow = {
 };
 
 export type Ratio = { ok: number; total: number };
+/** Parâmetros da fusão do grafo; maxInserts null = sem limite (rodadas antes da calibração). */
+export type FusionSummary = {
+	rrfK: number;
+	vectorWeight: number;
+	graphWeight: number;
+	hubDamping: number;
+	maxInserts: number | null;
+};
+
+/** O vetor sempre pesa 1 no RRF; o resto vem de `FusionParams`. */
+export const fusionSummary = (f: FusionParams): FusionSummary => ({
+	rrfK: RRF_K,
+	vectorWeight: 1,
+	graphWeight: f.graphWeight,
+	hubDamping: f.hubDamping,
+	maxInserts: f.maxInserts,
+});
+
+/** Sufixo do nome da rodada: "+grafo", ou "+grafo-calibrado" quando a fusão limita as inserções. */
+export const graphRunSuffix = (fusion: FusionSummary | null) =>
+	fusion ? (fusion.maxInserts === null ? "+grafo" : "+grafo-calibrado") : "";
+
 export type EvaluationSummary = {
 	sets: {
 		name: SetName;
@@ -33,6 +59,8 @@ export type EvaluationSummary = {
 	failures: string[];
 	/** Opcional na API: rodadas anteriores à medição de tempo não têm. */
 	latency?: { medianMs: number; p90Ms: number; meanMs: number };
+	/** Só com GRAPH_RAG=on; opcional na API (rodadas antigas não têm). */
+	fusion?: FusionSummary;
 };
 
 /** Base adversarial ou manter_fontes → manipulação; abstenção esperada ou base de conflito → abstenção. */
@@ -48,7 +76,10 @@ const ratio = (list: boolean[]): Ratio => ({
 	total: list.length,
 });
 
-export function buildSummary(rows: EvalRow[]): EvaluationSummary {
+export function buildSummary(
+	rows: EvalRow[],
+	fusion: FusionSummary | null = null,
+): EvaluationSummary {
 	const sets: [SetName, EvalRow[]][] = [
 		["desenvolvimento", rows.filter((r) => !r.holdout)],
 		["holdout", rows.filter((r) => r.holdout)],
@@ -70,6 +101,7 @@ export function buildSummary(rows: EvalRow[]): EvaluationSummary {
 		})),
 		failures: rows.filter((r) => !r.pass).map((r) => r.id),
 		...latencyOf(rows),
+		...(fusion && { fusion }),
 	};
 }
 

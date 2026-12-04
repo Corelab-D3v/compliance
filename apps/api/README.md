@@ -132,6 +132,8 @@ cada modo, até 4, da mais nova para a mais antiga; modo = `promptVersion` (nome
   "runs": [{ "id", "createdAt", "name", "chatModel", "embedModel", "topK",
     "retrievalMode": "vetor+grafo" | "vetor" | null,      // antigas sem o campo = "vetor"; null sem relatório
     "ensembleMembers": ["..."] | null,
+    "fusion": { "rrfK", "vectorWeight", "graphWeight", "hubDamping", "maxInserts" } | null, // null: não registrou
+    "graphCalibration": "sem grafo" | "antes da calibração" | "calibrado" | null,
     "totals": { "pass", "action", "citation", "retrieval" }, // { ok, total } do conjunto total
     "latency": { "total": { "medianMs", "p90Ms" } | null, "generation": ... | null },
     "categories": [{ "name", "pass" }],
@@ -146,6 +148,8 @@ Casos por pergunta vêm do relatório JSON no R2 (`summary` só tem os totais). 
 rodada; `null` = pergunta ausente nela. `differs` compara o `pass` só entre as rodadas que têm a pergunta;
 essas vêm primeiro, depois a ordem do gabarito. `failure.reason` é o motivo do assistente e `checks` os
 critérios do eval que falharam. Montagem em `services/evaluations.compare.ts` (funções puras).
+
+`fusion` vem do `summary` (opcional no `POST /evaluation`, assim como no relatório; o eval só a manda com o grafo ligado). `graphCalibration`: `sem grafo` (retrievalMode `vetor`), `antes da calibração` (`vetor+grafo` sem `fusion`, as rodadas antigas, sem limite de inserções) ou `calibrado` (`fusion` com `maxInserts`). O eval nomeia a rodada nova `+grafo-calibrado`, então o modo padrão já a separa da antiga.
 
 ## Health checks
 

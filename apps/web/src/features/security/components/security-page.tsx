@@ -3,11 +3,14 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Pager, pageParam } from "@/components/ui/pager";
+import { PeriodFilter } from "@/components/ui/period-filter";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { AdminOnly } from "@/features/auth/components/admin-only";
 import { getStats } from "@/features/handoffs/services/handoffs.service";
 import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import { type DayRange, parseRange, rangeParams } from "@/lib/day-range";
+import { todayInSaoPaulo } from "@/lib/documents";
 import { ago, dateBR, timeBR } from "@/lib/format";
 import {
   countIncidents,
@@ -55,8 +58,9 @@ function href(p: {
   rule?: string;
   page?: number;
   id?: string;
+  range?: DayRange;
 }) {
-  const q = new URLSearchParams();
+  const q = new URLSearchParams(rangeParams(p.range));
   if (p.status) q.set("status", p.status);
   if (p.rule) q.set("rule", p.rule);
   if (p.page && p.page > 1) q.set("page", String(p.page));
@@ -228,12 +232,14 @@ export async function SecurityPage({
   const page = pageParam(sp.page);
   const askedId = typeof sp.id === "string" ? sp.id : undefined;
   const id = z.uuid().safeParse(askedId).data;
+  const range = parseRange(sp);
+  const link = (p: Parameters<typeof href>[0]) => href({ ...p, range });
 
-  // Lista e contagens filtradas na API; os 50 recentes só alimentam a visão geral
+  // Lista e contagens filtradas na API (no período, se houver); os 50 recentes só alimentam a visão geral
   const [all, list, counts, stats] = await Promise.all([
-    listIncidents(),
-    listIncidentPage({ status, page, limit: LIMIT }),
-    Promise.all(statuses.map(countIncidents)).then(
+    listIncidents(range),
+    listIncidentPage({ status, page, limit: LIMIT, range }),
+    Promise.all(statuses.map((st) => countIncidents(st, range))).then(
       (n) =>
         Object.fromEntries(statuses.map((st, i) => [st, n[i]])) as Record<
           IncidentStatus,
@@ -248,11 +254,14 @@ export async function SecurityPage({
     : null;
   await connection();
   const now = Date.now();
+  const today = todayInSaoPaulo();
   const last = all.find((x) => x.status === "open");
 
   const DAYS = 14;
   const dayMs = 86_400_000;
-  const startDay = Math.floor(now / dayMs) - (DAYS - 1);
+  // Com período, o gráfico termina no último dia dele
+  const end = range ? Date.parse(`${range.to}T12:00:00Z`) : now;
+  const startDay = Math.floor(end / dayMs) - (DAYS - 1);
   const daily = Array.from({ length: DAYS }, () => 0);
   for (const x of all) {
     if (rule && x.rule !== rule) continue;
@@ -312,6 +321,13 @@ export async function SecurityPage({
             fazer agora.
           </p>
         </div>
+        {/* O período vale para a página toda: visão geral, regras e alertas */}
+        <PeriodFilter
+          path="/equipe/seguranca"
+          params={{ status, rule }}
+          value={range}
+          today={today}
+        />
       </header>
 
       <section
@@ -361,7 +377,7 @@ export async function SecurityPage({
               return (
                 <Link
                   key={m.label}
-                  href={href({ status, rule: m.key })}
+                  href={link({ status, rule: m.key })}
                   scroll={false}
                   aria-current={on ? "true" : undefined}
                   className={cn(
@@ -386,8 +402,8 @@ export async function SecurityPage({
           <div className="p-5">
             <div className="flex items-baseline justify-between gap-3 text-[12.5px] text-ink-faint">
               <span>
-                Eventos por dia{rule ? ` · ${RULES[rule].label}` : ""} · 50
-                incidentes mais recentes
+                Eventos por dia{rule ? ` · ${RULES[rule].label}` : ""} ·{" "}
+                {range ? "no período" : "50 incidentes mais recentes"}
               </span>
               <span className="tabular-nums">{totalEvents} em 14 dias</span>
             </div>
@@ -422,7 +438,7 @@ export async function SecurityPage({
             <div className="mt-1.5 flex justify-between text-[11.5px] text-ink-faint tabular-nums">
               <span>{dayLabel(0)}</span>
               <span>{dayLabel(Math.floor(DAYS / 2))}</span>
-              <span>hoje</span>
+              <span>{range ? dayLabel(DAYS - 1) : "hoje"}</span>
             </div>
           </div>
         </div>
@@ -443,7 +459,7 @@ export async function SecurityPage({
                 return (
                   <Link
                     key={st}
-                    href={href({ status: st, rule })}
+                    href={link({ status: st, rule })}
                     scroll={false}
                     aria-current={on ? "page" : undefined}
                     className={cn(
@@ -470,24 +486,30 @@ export async function SecurityPage({
               <p className="mt-4 font-medium text-[14.5px] text-ink">
                 {page > 1
                   ? "Esta página está vazia"
-                  : status === "open"
-                    ? "Nada aberto agora"
-                    : `Nenhum incidente ${SITUACAO[status].label.toLowerCase()}`}
+                  : range
+                    ? "Nada neste período"
+                    : status === "open"
+                      ? "Nada aberto agora"
+                      : `Nenhum incidente ${SITUACAO[status].label.toLowerCase()}`}
               </p>
               <p className="mt-1 text-[13px] text-ink-soft">
                 {page > 1
                   ? "A lista encolheu desde que você abriu."
-                  : status === "open"
-                    ? "Novas detecções chegam sozinhas, com e-mail para a equipe."
-                    : "Mude a situação para ver os outros."}
+                  : range
+                    ? "Escolha outras datas ou veja todos os incidentes."
+                    : status === "open"
+                      ? "Novas detecções chegam sozinhas, com e-mail para a equipe."
+                      : "Mude a situação para ver os outros."}
               </p>
-              {page > 1 ? (
+              {page > 1 || range ? (
                 <Link
-                  href={href({ status, rule })}
+                  href={
+                    page > 1 ? link({ status, rule }) : href({ status, rule })
+                  }
                   scroll={false}
                   className="mt-4 inline-flex h-8 items-center rounded-full border border-border px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
                 >
-                  Voltar à primeira página
+                  {page > 1 ? "Voltar à primeira página" : "Limpar período"}
                 </Link>
               ) : null}
             </div>
@@ -498,7 +520,7 @@ export async function SecurityPage({
                 return (
                   <li key={x.id}>
                     <Link
-                      href={href({ status, rule, page, id: x.id })}
+                      href={link({ status, rule, page, id: x.id })}
                       scroll={false}
                       aria-current={on ? "true" : undefined}
                       className={cn(
@@ -550,7 +572,7 @@ export async function SecurityPage({
           <Pager
             page={page}
             totalPages={list.meta.totalPages}
-            href={(p) => href({ status, rule, page: p })}
+            href={(p) => link({ status, rule, page: p })}
             label="Páginas de alertas"
             className="border-border border-t px-2 py-1.5"
           />
@@ -559,7 +581,7 @@ export async function SecurityPage({
           {selected ? (
             <Detail
               incident={selected}
-              back={href({ status, rule, page, id: selected.id })}
+              back={link({ status, rule, page, id: selected.id })}
             />
           ) : (
             <div className="grid h-64 place-items-center rounded-[14px] border border-border bg-surface px-6 text-center text-[14px] text-ink-soft">
@@ -584,7 +606,7 @@ export async function SecurityPage({
                   Quando dispara
                 </th>
                 <th className="px-4 py-2 text-right font-normal">
-                  Nos 50 recentes
+                  {range ? "No período" : "Nos 50 recentes"}
                 </th>
               </tr>
             </thead>

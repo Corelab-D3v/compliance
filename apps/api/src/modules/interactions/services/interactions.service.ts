@@ -114,6 +114,8 @@ export class InteractionsService implements IInteractionsService {
 			limit,
 			action: query.action,
 			q: query.q,
+			from: query.from,
+			to: query.to,
 		});
 		return {
 			data: rows,

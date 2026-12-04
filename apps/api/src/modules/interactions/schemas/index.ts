@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkDateRange, DateRangeShape } from "@/shared/date-range.js";
 import {
 	DateTimeSchema,
 	PaginatedResponse,
@@ -74,7 +75,8 @@ export const ListInteractionsQuerySchema = PaginationQuerySchema.extend({
 	/** Busca por texto, sem acento nem maiúscula (cada palavra em algum campo). */
 	q: SearchQuerySchema,
 	action: AnswerActionSchema.optional(),
-});
+	...DateRangeShape,
+}).superRefine(checkDateRange);
 
 export const StatsQuerySchema = z.object({
 	from: z.iso.date().optional(),

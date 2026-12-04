@@ -9,6 +9,7 @@ import type {
 	HandoffStatus,
 	UpdateHandoffBody,
 } from "@/modules/handoffs/schemas/index.js";
+import { createdBetween } from "@/shared/date-range.js";
 import { matchTerms } from "@/shared/search.js";
 
 const toDto = ({
@@ -37,14 +38,19 @@ export class HandoffsRepository implements IHandoffsRepository {
 		limit,
 		status,
 		q,
+		from,
+		to,
 	}: {
 		page: number;
 		limit: number;
 		status?: HandoffStatus;
 		q?: string;
+		from?: string;
+		to?: string;
 	}) {
 		const where = and(
 			status ? eq(handoffs.status, status) : undefined,
+			createdBetween(handoffs.createdAt, { from, to }),
 			matchTerms(q, [
 				interactions.question,
 				interactions.answer,

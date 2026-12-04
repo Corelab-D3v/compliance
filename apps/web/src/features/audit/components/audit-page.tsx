@@ -5,11 +5,13 @@ import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
 import { LinaMark } from "@/components/ui/lina";
 import { Pager, pageParam } from "@/components/ui/pager";
+import { PeriodFilter } from "@/components/ui/period-filter";
 import { getStats } from "@/features/handoffs/services/handoffs.service";
 import { REASON_LABEL } from "@/features/handoffs/types";
 import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import { docKind, protocolOf } from "@/lib/documents";
+import { type DayRange, parseRange, rangeParams } from "@/lib/day-range";
+import { docKind, protocolOf, todayInSaoPaulo } from "@/lib/documents";
 import { ago, dateBR, timeBR } from "@/lib/format";
 import { dmy } from "@/lib/vigencia";
 import { getInteraction, listInteractionPage } from "../services/audit.service";
@@ -47,8 +49,13 @@ function sourcesOf(it: Interaction) {
     .join(" · ");
 }
 
-function href(p: { action?: AnswerAction; page?: number; id?: string }) {
-  const q = new URLSearchParams();
+function href(p: {
+  action?: AnswerAction;
+  page?: number;
+  id?: string;
+  range?: DayRange;
+}) {
+  const q = new URLSearchParams(rangeParams(p.range));
   if (p.action) q.set("action", p.action);
   if (p.page && p.page > 1) q.set("page", String(p.page));
   if (p.id) q.set("id", p.id);
@@ -204,10 +211,12 @@ export async function AuditPage({
   const page = pageParam(sp.page);
   const askedId = typeof sp.id === "string" ? sp.id : undefined;
   const id = z.uuid().safeParse(askedId).data;
+  const range = parseRange(sp);
+  const link = (p: Parameters<typeof href>[0]) => href({ ...p, range });
 
   const [list, stats] = await Promise.all([
-    listInteractionPage({ action: tab.action, page, limit: LIMIT }),
-    getStats(),
+    listInteractionPage({ action: tab.action, page, limit: LIMIT, range }),
+    getStats(range),
   ]);
   const items = list.data;
   const selectedId = askedId ? id : items[0]?.id;
@@ -216,6 +225,7 @@ export async function AuditPage({
     : null;
   await connection();
   const now = Date.now();
+  const today = todayInSaoPaulo();
 
   const counts: Record<string, number> = {
     Todas: stats.total,
@@ -237,7 +247,7 @@ export async function AuditPage({
           {stats.total ? (
             <span className="text-ink">
               {stats.byAction.abster_e_encaminhar} de {stats.total} perguntas
-              foram encaminhadas à equipe.
+              foram encaminhadas à equipe{range ? " no período" : ""}.
             </span>
           ) : null}
         </p>
@@ -247,7 +257,7 @@ export async function AuditPage({
             return (
               <Link
                 key={t.label}
-                href={href({ action: t.action })}
+                href={link({ action: t.action })}
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors",
@@ -268,6 +278,12 @@ export async function AuditPage({
               </Link>
             );
           })}
+          <PeriodFilter
+            path="/equipe/respostas"
+            params={{ action: tab.action }}
+            value={range}
+            today={today}
+          />
         </nav>
       </header>
 
@@ -282,18 +298,35 @@ export async function AuditPage({
                 <Icon name="history" size={22} />
               </span>
               <p className="mt-4 font-medium text-[14.5px] text-ink">
-                {page > 1 ? "Esta página está vazia" : "Nada registrado aqui"}
+                {page > 1
+                  ? "Esta página está vazia"
+                  : range
+                    ? "Nada neste período"
+                    : "Nada registrado aqui"}
               </p>
               <p className="mt-1 text-[13px] text-ink-soft">
                 {page > 1
                   ? "A lista encolheu desde que você abriu."
-                  : "Quando a Lina responder, a pergunta aparece aqui."}
+                  : range
+                    ? "Escolha outras datas ou veja todas as respostas."
+                    : "Quando a Lina responder, a pergunta aparece aqui."}
               </p>
               <Link
-                href={page > 1 ? href({ action: tab.action }) : "/chat"}
+                href={
+                  page > 1
+                    ? link({ action: tab.action })
+                    : range
+                      ? href({ action: tab.action })
+                      : "/chat"
+                }
+                scroll={false}
                 className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
               >
-                {page > 1 ? "Voltar à primeira página" : "Testar a Lina"}
+                {page > 1
+                  ? "Voltar à primeira página"
+                  : range
+                    ? "Limpar período"
+                    : "Testar a Lina"}
               </Link>
             </div>
           ) : (
@@ -303,7 +336,7 @@ export async function AuditPage({
                 return (
                   <li key={it.id}>
                     <Link
-                      href={href({ action: tab.action, page, id: it.id })}
+                      href={link({ action: tab.action, page, id: it.id })}
                       scroll={false}
                       aria-current={on ? "true" : undefined}
                       className={cn(
@@ -349,7 +382,7 @@ export async function AuditPage({
           <Pager
             page={page}
             totalPages={list.meta.totalPages}
-            href={(p) => href({ action: tab.action, page: p })}
+            href={(p) => link({ action: tab.action, page: p })}
             label="Páginas de respostas"
             className="border-border border-t px-2 py-1.5"
           />

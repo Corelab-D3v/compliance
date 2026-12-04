@@ -9,6 +9,8 @@ import {
 	InteractionParamsSchema,
 	InteractionSchema,
 	ListInteractionsQuerySchema,
+	MetricsQuerySchema,
+	MetricsSchema,
 	PaginatedInteractionsSchema,
 	StatsQuerySchema,
 	StatsSchema,
@@ -69,6 +71,22 @@ export async function interactionsRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.stats,
+	);
+
+	fastify.get(
+		"/metrics",
+		{
+			schema: {
+				tags: ["Interactions"],
+				summary:
+					"Série por dia/semana, tempo de resposta, modelos e o que mais vai para a equipe",
+				description:
+					"Só agregados. Período from/to inclusivo (AAAA-MM-DD, dias em America/Sao_Paulo; padrão: 8 semanas ou 30 dias até hoje; no máximo 366 dias). A conversa social fica à parte: fora do total, da taxa de abstenção e dos percentis. topHandoffs agrupa as perguntas encaminhadas sem acento/caixa, com e-mail e CPF mascarados.",
+				querystring: MetricsQuerySchema,
+				response: { 200: MetricsSchema, 400: ErrorResponseSchema },
+			},
+		},
+		controller.metrics,
 	);
 
 	fastify.get(

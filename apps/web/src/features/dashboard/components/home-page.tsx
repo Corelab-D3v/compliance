@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { NAV_TAB } from "@/components/motion/transition-types";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
@@ -11,6 +11,7 @@ import { docKind, protocolOf, todayInSaoPaulo } from "@/lib/documents";
 import { ago, norm, pct } from "@/lib/format";
 import { byTitle, dmy, vigenciaOf } from "@/lib/vigencia";
 import { loadDashboard } from "../services/dashboard.service";
+import { LinaMetrics, LinaMetricsSkeleton } from "./lina-metrics";
 
 const SLA_HOURS = 24;
 
@@ -302,6 +303,10 @@ export async function HomePage() {
               </ul>
             )}
           </section>
+
+          <Suspense fallback={<LinaMetricsSkeleton />}>
+            <LinaMetrics />
+          </Suspense>
 
           <section aria-labelledby="ultimas" className="mt-10">
             <div className="flex items-center justify-between gap-3">

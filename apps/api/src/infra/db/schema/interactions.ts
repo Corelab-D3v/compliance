@@ -59,6 +59,8 @@ export const interactions = pgTable(
 	(t) => [
 		index("interactions_conversation_idx").on(t.conversationId, t.createdAt),
 		index("interactions_user_idx").on(t.userId, t.createdAt),
+		// Métricas e lista por período (GET /interaction/metrics, /interaction)
+		index("interactions_created_idx").on(t.createdAt),
 	],
 );
 

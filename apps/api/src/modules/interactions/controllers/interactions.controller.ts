@@ -4,6 +4,7 @@ import type {
 	CreateInteractionBody,
 	InteractionParams,
 	ListInteractionsQuery,
+	MetricsQuery,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
 import {
@@ -61,4 +62,9 @@ export class InteractionsController {
 		request: FastifyRequest<{ Querystring: StatsQuery }>,
 		reply: FastifyReply,
 	) => reply.send(await this.service.stats(request.query));
+
+	metrics = async (
+		request: FastifyRequest<{ Querystring: MetricsQuery }>,
+		reply: FastifyReply,
+	) => reply.send(await this.service.metrics(request.query));
 }

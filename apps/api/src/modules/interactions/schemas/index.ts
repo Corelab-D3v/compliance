@@ -96,12 +96,63 @@ export const StatsSchema = z.object({
 	handoffs: z.object({ pending: count, in_progress: count, resolved: count }),
 });
 
+const day = z.iso.date();
+export const MetricsQuerySchema = z
+	.object({
+		from: day.optional(),
+		to: day.optional(),
+		bucket: z.enum(["day", "week"]).default("week"),
+	})
+	.refine((q) => !q.from || !q.to || q.from <= q.to, {
+		message: "from deve ser antes de to",
+		path: ["from"],
+	})
+	// Rota pública: no máximo um ano por consulta
+	.refine(
+		(q) =>
+			!q.from ||
+			!q.to ||
+			Date.parse(q.to) - Date.parse(q.from) <= 366 * 86_400_000,
+		{ message: "período de no máximo 366 dias", path: ["to"] },
+	);
+
+const ms = z.number().int().nullable();
+const actionCounts = {
+	/** Perguntas sobre regra (sem a conversa social). */
+	total: count,
+	responder: count,
+	abster_e_encaminhar: count,
+	manter_fontes: count,
+	conversar: count,
+};
+export const MetricsSchema = z.object({
+	/** Período efetivo (inclusivo, dias em America/Sao_Paulo) e tamanho do balde. */
+	from: day,
+	to: day,
+	bucket: z.enum(["day", "week"]),
+	totals: z.object({
+		...actionCounts,
+		/** abster_e_encaminhar ÷ total; null sem perguntas. */
+		abstentionRate: z.number().nullable(),
+		/** Mediana e p90 do tempo de resposta (sem a conversa social, que é texto pronto). */
+		latency: z.object({ p50: ms, p90: ms }),
+	}),
+	/** Um item por balde do período, inclusive os vazios (zeros). `start` = primeiro dia do balde (semana começa na segunda). */
+	series: z.array(z.object({ start: day, ...actionCounts, latencyP50: ms })),
+	/** Modelo que respondeu (sem a conversa social); null = sem modelo (IA desligada/erro). */
+	models: z.array(z.object({ model: z.string().nullable(), count })),
+	/** Perguntas que mais foram para a equipe, agrupadas sem acento/caixa, com e-mail e CPF mascarados. */
+	topHandoffs: z.array(z.object({ question: z.string(), count })),
+});
+
 export const PaginatedInteractionsSchema = PaginatedResponse(InteractionSchema);
 
 export type CreateInteractionBody = z.infer<typeof CreateInteractionBodySchema>;
 export type InteractionParams = z.infer<typeof InteractionParamsSchema>;
 export type StatsQuery = z.infer<typeof StatsQuerySchema>;
 export type Stats = z.infer<typeof StatsSchema>;
+export type MetricsQuery = z.infer<typeof MetricsQuerySchema>;
+export type Metrics = z.infer<typeof MetricsSchema>;
 export type ReplyKind = z.infer<typeof ReplyKindSchema>;
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type ListInteractionsQuery = z.infer<typeof ListInteractionsQuerySchema>;

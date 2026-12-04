@@ -1171,4 +1171,47 @@ export const EN: Record<string, string> = {
     "Left out because they weren't read: {0}.",
   "Arquivo do cliente com instrução suspeita":
     "Client file with a suspicious instruction",
+  // Métricas da Lina ("Hoje" da equipe)
+  "A Lina nas últimas 8 semanas": "Lina over the last 8 weeks",
+  Respondidas: "Answered",
+  "Tempo de resposta": "Response time",
+  "de {0} · {1}": "of {0} · {1}",
+  // O tradutor normaliza espaços: a unidade fica no padrão para manter o espaço que não quebra
+  "mediana · 9 em 10 em até {0} s": "median · 9 in 10 within {0}\u00a0s",
+  "Sem modelo (IA fora)": "No model (AI off)",
+  "sem respostas": "no answers",
+  "Perguntas por semana": "Questions per week",
+  "Perguntas por semana: respondidas, encaminhadas e recusadas":
+    "Questions per week: answered, forwarded and refused",
+  "1 conversa social (oi, obrigado) fica fora dessas contas.":
+    "1 small-talk message (hi, thanks) is left out of these numbers.",
+  "{0} conversas sociais (oi, obrigado) ficam fora dessas contas.":
+    "{0} small-talk messages (hi, thanks) are left out of these numbers.",
+  "Conversa social (oi, obrigado) fica fora dessas contas.":
+    "Small talk (hi, thanks) is left out of these numbers.",
+  "Modelo:": "Model:",
+  "O que mais vai para a equipe": "What goes to the team most",
+  "Pergunta repetida é candidata ao FAQ":
+    "A repeated question is an FAQ candidate",
+  "Nenhuma pergunta foi para a equipe nestas 8 semanas":
+    "No question went to the team in these 8 weeks",
+  "Quando a Lina encaminhar, as perguntas que se repetem aparecem aqui, da mais pedida para a menos.":
+    "When Lina forwards, repeated questions show up here, most asked first.",
+  vez: "time",
+  vezes: "times",
+  "Não deu para carregar as métricas agora":
+    "Couldn't load the metrics right now",
+  "O resto da página segue atualizado. Em geral volta em alguns segundos.":
+    "The rest of the page is still up to date. It usually comes back in a few seconds.",
+  Recarregar: "Reload",
+  "Carregando métricas": "Loading metrics",
+  "Ver em tabela": "View as table",
+  "Ninguém perguntou sobre as regras nestas 8 semanas":
+    "No one asked about the rules in these 8 weeks",
+  "Só houve conversa social (oi, obrigado), que fica fora dessas contas.":
+    "There was only small talk (hi, thanks), which is left out of these numbers.",
+  "Quando chegarem perguntas, você vê aqui quantas a Lina respondeu, quantas encaminhou à equipe e quanto ela demorou.":
+    "When questions come in, you see here how many Lina answered, how many she forwarded to the team and how long she took.",
+  Período: "Period",
+  "Semana de {0}": "Week of {0}",
 };

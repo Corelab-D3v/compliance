@@ -2,6 +2,8 @@ import type { Interaction } from "@/infra/db/schema/index.js";
 import type {
 	CreateInteractionBody,
 	ListInteractionsQuery,
+	Metrics,
+	MetricsQuery,
 	Stats,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
@@ -18,4 +20,5 @@ export interface IInteractionsService {
 	}>;
 	getById(id: string): Promise<Interaction>;
 	stats(query: StatsQuery): Promise<Stats>;
+	metrics(query: MetricsQuery): Promise<Metrics>;
 }

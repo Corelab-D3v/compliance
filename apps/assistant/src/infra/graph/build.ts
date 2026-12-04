@@ -49,7 +49,7 @@ export type Graph = {
 };
 
 /** Sobe quando a construção muda: o grafo é versionado por este número e pelo hash do corpus. */
-export const GRAPH_VERSION = "g1";
+export const GRAPH_VERSION = "g2";
 
 /**
  * Grau de cada item: quantos itens o citam (CITA de entrada). O 7.2 do regulamento é citado por 7

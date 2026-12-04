@@ -90,7 +90,10 @@ export function failureText(f: {
 
 const median = (r: ComparedRun) => r.latency.total?.medianMs ?? 0;
 const fullName = (r: ComparedRun) =>
-  r.ensembleMembers ? modelLabel(r) : `${modelLabel(r)} (${modeLabel(r)})`;
+  r.ensembleMembers
+    ? `o ensemble de ${r.ensembleMembers.length} modelos`
+    : `${modelLabel(r)} (${modeLabel(r)})`;
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
  * Uma frase com o custo do acerto extra: a rodada que mais acerta contra a melhor entre as mais
@@ -112,9 +115,13 @@ export function tradeoff(runs: ComparedRun[]): string | null {
     .toSorted(byScore)[0];
   if (!rival)
     return timed.length > 1
-      ? `${fullName(best)} acerta mais e não é mais lenta que as outras.`
+      ? capital(
+          `${fullName(best)} acerta mais e não é mais lento que as outras rodadas.`,
+        )
       : null;
   const d = best.totals.pass.ok - rival.totals.pass.ok;
   const ratio = (median(best) / median(rival)).toFixed(1).replace(".", ",");
-  return `${fullName(best)} acerta ${d} ${d === 1 ? "pergunta" : "perguntas"} a mais que ${fullName(rival)}, mas leva ${ratio} vezes o tempo: ${secs(median(best))} contra ${secs(median(rival))} na mediana.`;
+  return capital(
+    `${fullName(best)} acerta ${d} ${d === 1 ? "pergunta" : "perguntas"} a mais que ${fullName(rival)}, mas leva ${ratio} vezes o tempo: ${secs(median(best))} contra ${secs(median(rival))} na mediana.`,
+  );
 }

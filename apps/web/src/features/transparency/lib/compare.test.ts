@@ -82,12 +82,12 @@ describe("tradeoff", () => {
   it("compara a que mais acerta com a melhor entre as mais rápidas", () => {
     const text = tradeoff([
       run("calibrado", 46, 2424),
-      run("ensemble", 47, 9490),
+      run("ensemble", 47, 9490, { ensembleMembers: ["a", "b", "c"] }),
       run("antigo", 45, null),
       run("vetor", 44, 2419),
     ]);
     expect(text).toBe(
-      "ensemble (só busca vetorial) acerta 1 pergunta a mais que calibrado (só busca vetorial), mas leva 3,9 vezes o tempo: 9,5 s contra 2,4 s na mediana.",
+      "O ensemble de 3 modelos acerta 1 pergunta a mais que calibrado (só busca vetorial), mas leva 3,9 vezes o tempo: 9,5 s contra 2,4 s na mediana.",
     );
   });
   it("sem tempo medido não arrisca frase", () => {

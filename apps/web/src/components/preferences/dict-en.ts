@@ -85,8 +85,8 @@ export const EN: Record<string, string> = {
   "Antes de {0}": "Before {0}",
   "Ao finalizar a conversa, excluímos seus documentos por sua segurança.":
     "When the conversation ends, we delete your documents for your safety.",
-  "Apaga suas conversas, encaminhamentos e arquivos, e encerra a conta. Não dá para desfazer.":
-    "Deletes your conversations, forwarded questions and files, and closes the account. This can't be undone.",
+  "Apaga suas conversas, encaminhamentos, arquivos e memórias, e encerra a conta. Não dá para desfazer.":
+    "Deletes your conversations, forwarded questions, files and memories, and closes the account. This can't be undone.",
   "Apagar meus dados e a conta": "Delete my data and account",
   "Apagar para sempre": "Delete forever",
   "Apagar…": "Delete…",
@@ -863,8 +863,8 @@ export const EN: Record<string, string> = {
   "Tudo em dia.": "All caught up.",
   "Tudo que a Lina não teve certeza": "Everything Lina wasn't sure about",
   "Título com a marca FICTÍCIO": "Title marked FICTIONAL",
-  "Um arquivo com todas as suas perguntas, respostas, encaminhamentos e arquivos enviados.":
-    "A file with all your questions, answers, forwarded questions and uploaded files.",
+  "Um arquivo com todas as suas perguntas, respostas, encaminhamentos, arquivos enviados e o que a Lina lembra.":
+    "A file with all your questions, answers, forwarded questions, uploaded files and what Lina remembers.",
   "Um trecho numerado, como o 7.2": "A numbered passage, like 7.2",
   "Uma dúvida comum de cotista, feita de verdade agora.":
     "A common shareholder question, asked for real right now.",
@@ -1390,4 +1390,45 @@ export const EN: Record<string, string> = {
   "não consegui enviar agora": "couldn't send it right now",
   "arquivo recusado": "file rejected",
   "arquivo recusado: {0}": "file rejected: {0}",
+  "Memória entre conversas": "Memory across conversations",
+  "A Lina pode lembrar do que você contou antes. Ela nunca usa isso como fonte: as regras vêm sempre dos documentos oficiais.":
+    "Lina can remember what you told her before. She never uses it as a source: the rules always come from the official documents.",
+  "Lembrar das minhas conversas": "Remember my conversations",
+  "Ligada, a Lina guarda um resumo curto de cada pergunta que você faz logado e pode retomar isso numa conversa nova. CPF, e-mail e telefone saem mascarados, e nada do que está nos seus arquivos é guardado. Desligar apaga tudo.":
+    "When on, Lina keeps a short summary of each question you ask while signed in and can pick it up in a new conversation. CPF, e-mail and phone numbers are masked, and nothing from your files is kept. Turning it off deletes everything.",
+  "Não consegui carregar a memória agora. Tente de novo em instantes.":
+    "I couldn't load the memory right now. Try again in a moment.",
+  "Memória ligada. A partir da próxima pergunta, a Lina guarda um resumo aqui.":
+    "Memory on. From your next question, Lina keeps a summary here.",
+  "Memória desligada. Apagamos tudo o que estava guardado.":
+    "Memory off. We deleted everything that was kept.",
+  "Apagamos tudo o que a Lina lembrava. A memória continua ligada.":
+    "We deleted everything Lina remembered. Memory stays on.",
+  "Memória apagada.": "Memory deleted.",
+  "O que a Lina lembra": "What Lina remembers",
+  "1 memória": "1 memory",
+  "{0} memórias": "{0} memories",
+  "Apagar tudo": "Delete all",
+  "Nada guardado ainda. Depois da sua próxima pergunta, o resumo aparece aqui.":
+    "Nothing kept yet. After your next question, the summary shows up here.",
+  "Você perguntou:": "You asked:",
+  "A Lina respondeu:": "Lina answered:",
+  "Apagar a memória de {0}": "Delete the memory from {0}",
+  "Apagar esta memória": "Delete this memory",
+  "Mostrar menos": "Show less",
+  "Mostrar todas ({0})": "Show all ({0})",
+  "Desligar e apagar a memória?": "Turn off and delete the memory?",
+  "Apagar tudo o que a Lina lembra?": "Delete everything Lina remembers?",
+  "Desligar e apagar": "Turn off and delete",
+  "A Lina para de lembrar entre conversas e apaga os resumos guardados. Suas conversas continuam em Minhas conversas.":
+    "Lina stops remembering across conversations and deletes the kept summaries. Your conversations stay in My conversations.",
+  "Os resumos guardados saem para sempre. A memória continua ligada para as próximas perguntas.":
+    "The kept summaries are gone for good. Memory stays on for your next questions.",
+  "Não consegui ligar a memória agora. Tente em instantes.":
+    "I couldn't turn the memory on right now. Try again in a moment.",
+  "Não consegui desligar agora. Nada foi apagado; tente em instantes.":
+    "I couldn't turn it off right now. Nothing was deleted; try again in a moment.",
+  "Não consegui apagar agora. Tente em instantes.":
+    "I couldn't delete it right now. Try again in a moment.",
+  "Memória inválida.": "Invalid memory.",
 };

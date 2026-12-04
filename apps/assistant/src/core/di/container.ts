@@ -23,6 +23,10 @@ import {
 	apiInteractionsRecorder,
 	noopInteractionsRecorder,
 } from "@/infra/api/interactions-recorder.js";
+import {
+	apiMemoryConsent,
+	noopMemoryConsent,
+} from "@/infra/api/memory-consent.js";
 import { firebaseTokenVerifier } from "@/infra/auth/firebase.js";
 import { loadCorpusSource } from "@/infra/corpus/source.js";
 import { getQdrant } from "@/infra/vector/qdrant.js";
@@ -32,6 +36,9 @@ import { IncidentSummariesController } from "@/modules/incidents/controllers/inc
 import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
 import { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
 import { InsightsService } from "@/modules/insights/services/insights.service.js";
+import { MemoryController } from "@/modules/memory/controllers/memory.controller.js";
+import { MemoryRepository } from "@/modules/memory/repositories/memory.repository.js";
+import { MemoryService } from "@/modules/memory/services/memory.service.js";
 import { CorpusController } from "@/modules/questions/controllers/corpus.controller.js";
 import { QuestionsController } from "@/modules/questions/controllers/questions.controller.js";
 import { ChunksRepository } from "@/modules/questions/repositories/chunks.repository.js";
@@ -152,8 +159,21 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 				: noopConversationContext,
 		),
 
+		// Memória do cliente: só com o consentimento gravado na API
+		memoryConsent: asValue(
+			env.API_URL && env.INTERNAL_API_KEY
+				? apiMemoryConsent({
+						apiUrl: env.API_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopMemoryConsent,
+		),
+		memoryMinScore: asValue(env.MEMORY_MIN_SCORE),
+
 		// Repositories
 		chunksRepository: asClass(ChunksRepository).singleton(),
+		memoryRepository: asClass(MemoryRepository).singleton(),
 		graphPool: asValue(graphPool),
 		// Login: null sem FIREBASE_PROJECT_ID (o limite conta só por IP)
 		tokenVerifier: asValue(
@@ -174,12 +194,14 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		questionsService: asClass(CachedQuestionsService).singleton(),
 		incidentSummariesService: asClass(IncidentSummariesService).singleton(),
 		extractionsService: asClass(ExtractionsService).singleton(),
+		memoryService: asClass(MemoryService).singleton(),
 
 		// Controllers
 		questionsController: asClass(QuestionsController).singleton(),
 		corpusController: asClass(CorpusController).singleton(),
 		speechController: asClass(SpeechController).singleton(),
 		settingsController: asClass(SettingsController).singleton(),
+		memoryController: asClass(MemoryController).singleton(),
 		extractionsController: asClass(ExtractionsController).singleton(),
 		incidentSummariesController: asClass(
 			IncidentSummariesController,

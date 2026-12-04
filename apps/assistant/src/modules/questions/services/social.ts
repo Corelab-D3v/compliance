@@ -1,3 +1,5 @@
+import type { Style } from "./style.js";
+
 /**
  * Conversa social ("oi", "obrigado", "quem é você?"): resposta pronta, sem modelo, sem regra e sem
  * encaminhamento. Detecção conservadora: a mensagem inteira precisa ser feita só destas expressões;
@@ -76,11 +78,42 @@ export const NO_ADVICE =
 
 const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
-/** Resposta pronta da conversa social; null = não é conversa social (fluxo normal). */
-export function socialReply(text: string): string | null {
+/** Variações por estilo (curta/formal); o resto usa as respostas padrão abaixo. */
+const SHORT = {
+	greeting: "Oi! Qual a dúvida?",
+	thanks: "De nada!",
+	bye: "Até mais!",
+	thanksBye: "De nada, até mais!",
+};
+const FORMAL = {
+	greeting: "Olá! Sou a Lina, assistente de compliance. Em que posso ajudar?",
+	thanks: "Por nada. Fico à disposição para outras dúvidas.",
+	bye: "Até logo. Fico à disposição para outras dúvidas.",
+	thanksBye: "Por nada. Até logo, e fico à disposição para outras dúvidas.",
+};
+
+/**
+ * Resposta pronta da conversa social; null = não é conversa social (fluxo normal). `style`: o jeito
+ * de a pessoa escrever na conversa; curta e formal mudam o texto, "quem é você?" fica igual.
+ */
+export function socialReply(text: string, style?: Style): string | null {
 	const kinds = socialKinds(text);
 	if (!kinds) return null;
 	const closing = kinds.has("thanks") || kinds.has("bye");
+	const variant =
+		style?.registro === "formal"
+			? FORMAL
+			: style?.extensao === "curta"
+				? SHORT
+				: null;
+	if (variant && !kinds.has("identity") && !kinds.has("how"))
+		return closing
+			? kinds.has("thanks") && kinds.has("bye")
+				? variant.thanksBye
+				: kinds.has("thanks")
+					? variant.thanks
+					: variant.bye
+			: variant.greeting;
 	if (closing && !kinds.has("identity") && !kinds.has("how"))
 		return kinds.has("thanks") && kinds.has("bye")
 			? THANKS_BYE
@@ -93,4 +126,14 @@ export function socialReply(text: string): string | null {
 	// Mantém a pergunta final do texto depois do aviso
 	const cut = intro.lastIndexOf(". ") + 1;
 	return `${opening} ${intro.slice(0, cut)} ${NO_ADVICE}${intro.slice(cut)}`;
+}
+
+/**
+ * Cumprimento pelo primeiro nome da conta (displayName do Firebase): "Oi!" → "Oi, Ana!". Só letras,
+ * até 30; sem nome ou sem cumprimento no começo, o texto volta igual.
+ */
+export function greet(answer: string, name?: string) {
+	const first = name?.trim().split(/\s+/)[0] ?? "";
+	if (!/^[\p{L}'-]{1,30}$/u.test(first)) return answer;
+	return answer.replace(/^(Oi|Olá)!/, `$1, ${first}!`);
 }

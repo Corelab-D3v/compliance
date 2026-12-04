@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
 import { requireUser } from "@/infra/plugins/auth.plugin.js";
+import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import {
 	ConversationParamsSchema,
 	ConversationSchema,
@@ -11,7 +12,16 @@ import {
 	TeamRepliesSchema,
 } from "@/modules/conversations/schemas/index.js";
 import type { MeController } from "@/modules/me/controllers/me.controller.js";
-import { MeDeletedSchema, MeExportSchema } from "@/modules/me/schemas/index.js";
+import {
+	MeDeletedSchema,
+	MeExportSchema,
+	MeMemorySchema,
+	MemoryConsentParamsSchema,
+	MemoryConsentSchema,
+	MemoryDeletedSchema,
+	MemoryParamsSchema,
+	MemorySettingBodySchema,
+} from "@/modules/me/schemas/index.js";
 import { ErrorResponseSchema } from "@/shared/schemas/common.js";
 
 const AUTH =
@@ -20,6 +30,8 @@ const errors = {
 	401: ErrorResponseSchema,
 	503: ErrorResponseSchema,
 };
+const MEMORY =
+	"Memórias no Qdrant do assistente, sempre pelo uid do token. Assistente fora → 503 (nada muda).";
 
 // Dados da própria pessoa logada (histórico em qualquer aparelho e direitos da LGPD)
 export async function meRoutes(app: FastifyInstance) {
@@ -98,5 +110,81 @@ export async function meRoutes(app: FastifyInstance) {
 			},
 		},
 		controller.remove,
+	);
+
+	fastify.get(
+		"/memory",
+		{
+			schema: {
+				tags: ["Me"],
+				summary: "Lembrar das minhas conversas: estado e o que a Lina guardou",
+				description: `Desligada, items vem vazio sem consultar o assistente. ${MEMORY} ${AUTH}`,
+				response: { 200: MeMemorySchema, ...errors },
+			},
+		},
+		controller.memory,
+	);
+
+	fastify.put(
+		"/memory",
+		{
+			schema: {
+				tags: ["Me"],
+				summary: "Liga ou desliga a memória entre conversas",
+				description: `Desligar apaga todas as memórias antes (se o assistente falhar, 503 e continua ligada). ${AUTH}`,
+				body: MemorySettingBodySchema,
+				response: { 200: MemorySettingBodySchema, ...errors },
+			},
+		},
+		controller.setMemory,
+	);
+
+	fastify.delete(
+		"/memory",
+		{
+			schema: {
+				tags: ["Me"],
+				summary: "Apaga todas as minhas memórias (a memória continua ligada)",
+				description: `${MEMORY} ${AUTH}`,
+				response: { 200: MemoryDeletedSchema, ...errors },
+			},
+		},
+		controller.deleteMemories,
+	);
+
+	fastify.delete(
+		"/memory/:id",
+		{
+			schema: {
+				tags: ["Me"],
+				summary: "Apaga uma memória",
+				description: `deleted = 0 se não for minha ou já tiver saído. ${MEMORY} ${AUTH}`,
+				params: MemoryParamsSchema,
+				response: { 200: MemoryDeletedSchema, ...errors },
+			},
+		},
+		controller.deleteMemory,
+	);
+}
+
+/** Consentimento da memória, para o assistente (chave interna). Sem linha = desligada. */
+export async function memoryConsentRoutes(app: FastifyInstance) {
+	const fastify = app.withTypeProvider<ZodTypeProvider>();
+	const controller = container.resolve<MeController>("meController");
+	fastify.addHook("preHandler", requireInternalKey);
+
+	fastify.get(
+		"/:uid",
+		{
+			schema: {
+				tags: ["Me"],
+				summary: "A pessoa ligou a memória? (uso interno, x-internal-key)",
+				description:
+					"Só o assistente chama, com o uid do ID token que ele verificou, antes de ler ou gravar memória.",
+				params: MemoryConsentParamsSchema,
+				response: { 200: MemoryConsentSchema, 401: ErrorResponseSchema },
+			},
+		},
+		controller.memoryConsent,
 	);
 }

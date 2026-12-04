@@ -11,8 +11,8 @@ export function firebaseTokenVerifier(projectId: string): TokenVerifier {
 	const auth = getAuth(getApps()[0] ?? initializeApp({ projectId }));
 	return {
 		async verify(idToken) {
-			const { uid } = await auth.verifyIdToken(idToken);
-			return { uid };
+			const { uid, name } = await auth.verifyIdToken(idToken);
+			return { uid, ...(typeof name === "string" && name && { name }) };
 		},
 	};
 }

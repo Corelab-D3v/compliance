@@ -25,7 +25,9 @@ import {
 	registerFakeAuth,
 	USER,
 } from "@/testing/fake-auth.js";
-import { meRoutes } from "./index.js";
+import { memoryConsentRoutes, meRoutes } from "./index.js";
+
+const KEY = "test-internal-key-0123456789abcdef";
 
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 const at = new Date("2026-11-28T12:00:00Z");
@@ -57,7 +59,15 @@ describe("me routes", () => {
 		context: vi.fn(),
 		teamReplies: vi.fn(),
 	};
-	const me = { exportData: vi.fn(), deleteAll: vi.fn() };
+	const me = {
+		exportData: vi.fn(),
+		deleteAll: vi.fn(),
+		memory: vi.fn(),
+		setMemory: vi.fn(),
+		deleteMemories: vi.fn(),
+		deleteMemory: vi.fn(),
+		memoryConsent: vi.fn(),
+	};
 
 	const build = async (
 		verifier = fakeVerifier as typeof fakeVerifier | null,
@@ -68,6 +78,7 @@ describe("me routes", () => {
 		await app.register(errorHandlerPlugin);
 		await registerFakeAuth(app, verifier);
 		await app.register(meRoutes, { prefix: "/me" });
+		await app.register(memoryConsentRoutes, { prefix: "/memory-consent" });
 		await app.ready();
 		return app;
 	};
@@ -94,12 +105,96 @@ describe("me routes", () => {
 				["GET", `/me/conversation/${id}`],
 				["GET", "/me/export"],
 				["DELETE", "/me"],
+				["GET", "/me/memory"],
+				["PUT", "/me/memory"],
+				["DELETE", "/me/memory"],
+				["DELETE", `/me/memory/${id}`],
 			] as const) {
-				const res = await fastify.inject({ method, url, headers });
+				const res = await fastify.inject({
+					method,
+					url,
+					headers,
+					...(method === "PUT" && { payload: { enabled: true } }),
+				});
 				expect(res.statusCode).toBe(401);
 			}
 		expect(conversations.list).not.toHaveBeenCalled();
 		expect(me.deleteAll).not.toHaveBeenCalled();
+		expect(me.memory).not.toHaveBeenCalled();
+		expect(me.setMemory).not.toHaveBeenCalled();
+		expect(me.deleteMemories).not.toHaveBeenCalled();
+		expect(me.deleteMemory).not.toHaveBeenCalled();
+	});
+
+	it("memória: tudo pelo uid do token, nunca por parâmetro", async () => {
+		const item = {
+			id,
+			text: "Você perguntou: sou conservador; a Lina respondeu: ...",
+			createdAt: at,
+			conversationId: id,
+		};
+		me.memory.mockResolvedValue({ enabled: true, items: [item] });
+		const list = await fastify.inject({
+			url: "/me/memory?uid=user-2",
+			headers: USER,
+		});
+		expect(list.statusCode).toBe(200);
+		expect(list.json().items[0].text).toBe(item.text);
+		expect(me.memory).toHaveBeenCalledWith("user-1");
+
+		me.setMemory.mockResolvedValue({ enabled: false });
+		const off = await fastify.inject({
+			method: "PUT",
+			url: "/me/memory",
+			headers: USER,
+			payload: { enabled: false },
+		});
+		expect(off.json()).toEqual({ enabled: false });
+		expect(me.setMemory).toHaveBeenCalledWith("user-1", false);
+		expect(
+			(
+				await fastify.inject({
+					method: "PUT",
+					url: "/me/memory",
+					headers: USER,
+					payload: { enabled: "sim" },
+				})
+			).statusCode,
+		).toBe(400);
+
+		me.deleteMemories.mockResolvedValue({ deleted: 3 });
+		me.deleteMemory.mockResolvedValue({ deleted: 1 });
+		await fastify.inject({
+			method: "DELETE",
+			url: "/me/memory",
+			headers: bearer("user2-token"),
+		});
+		expect(me.deleteMemories).toHaveBeenCalledWith("user-2");
+		const one = await fastify.inject({
+			method: "DELETE",
+			url: `/me/memory/${id}`,
+			headers: USER,
+		});
+		expect(one.json()).toEqual({ deleted: 1 });
+		expect(me.deleteMemory).toHaveBeenCalledWith("user-1", id);
+	});
+
+	it("consentimento para o assistente só com a chave interna", async () => {
+		me.memoryConsent.mockResolvedValue({ enabled: true });
+		for (const headers of [{}, { "x-internal-key": "errada" }, USER]) {
+			const res = await fastify.inject({
+				url: "/memory-consent/user-1",
+				headers,
+			});
+			expect(res.statusCode).toBe(401);
+		}
+		expect(me.memoryConsent).not.toHaveBeenCalled();
+		const ok = await fastify.inject({
+			url: "/memory-consent/user-1",
+			headers: { "x-internal-key": KEY },
+		});
+		expect(ok.json()).toEqual({ enabled: true });
+		expect(me.memoryConsent).toHaveBeenCalledWith("user-1");
 	});
 
 	it("cada pessoa só lê as próprias conversas (uid do token, nunca de parâmetro)", async () => {
@@ -186,20 +281,22 @@ describe("me routes", () => {
 			interactions: [turn],
 			handoffs: [],
 			files: [],
+			memoryEnabled: false,
+			memories: [],
 		});
 		const exp = await fastify.inject({ url: "/me/export", headers: USER });
 		expect(exp.statusCode).toBe(200);
 		expect(me.exportData).toHaveBeenCalledWith("user-1");
 		// Dado do próprio titular: IP completo
 		expect(exp.json().interactions[0].clientIp).toBe("200.1.2.3");
-		me.deleteAll.mockResolvedValue({ interactions: 1, files: 2 });
+		me.deleteAll.mockResolvedValue({ interactions: 1, files: 2, memories: 4 });
 		const del = await fastify.inject({
 			method: "DELETE",
 			url: "/me",
 			headers: USER,
 		});
 		expect(del.statusCode).toBe(200);
-		expect(del.json()).toEqual({ interactions: 1, files: 2 });
+		expect(del.json()).toEqual({ interactions: 1, files: 2, memories: 4 });
 		expect(me.deleteAll).toHaveBeenCalledWith("user-1");
 	});
 

@@ -16,6 +16,10 @@ import {
 	noopAttachmentReader,
 } from "@/infra/assistant/attachment-reader.js";
 import {
+	assistantClientMemory,
+	noopClientMemory,
+} from "@/infra/assistant/client-memory.js";
+import {
 	assistantIncidentSummarizer,
 	noopIncidentSummarizer,
 } from "@/infra/assistant/incident-summarizer.js";
@@ -146,6 +150,16 @@ export function setupContainer(logger: FastifyBaseLogger) {
 						logger,
 					})
 				: noopAttachmentReader,
+		),
+		// Memórias da pessoa (Qdrant do assistente): listar e apagar pelo uid
+		clientMemory: asValue(
+			env.ASSISTANT_URL && env.INTERNAL_API_KEY
+				? assistantClientMemory({
+						assistantUrl: env.ASSISTANT_URL,
+						internalKey: env.INTERNAL_API_KEY,
+						logger,
+					})
+				: noopClientMemory,
 		),
 		incidentSummarizer: asValue(
 			env.ASSISTANT_URL && env.INTERNAL_API_KEY

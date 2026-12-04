@@ -59,8 +59,8 @@ export function MyData() {
             Baixar meus dados
           </p>
           <p className="mt-0.5 text-[13px] text-ink-soft">
-            Um arquivo com todas as suas perguntas, respostas, encaminhamentos e
-            arquivos enviados.
+            Um arquivo com todas as suas perguntas, respostas, encaminhamentos,
+            arquivos enviados e o que a Lina lembra.
           </p>
         </div>
         <a
@@ -78,8 +78,8 @@ export function MyData() {
               Apagar meus dados e a conta
             </p>
             <p className="mt-0.5 text-[13px] text-ink-soft">
-              Apaga suas conversas, encaminhamentos e arquivos, e encerra a
-              conta. Não dá para desfazer.
+              Apaga suas conversas, encaminhamentos, arquivos e memórias, e
+              encerra a conta. Não dá para desfazer.
             </p>
           </div>
           {!confirming ? (

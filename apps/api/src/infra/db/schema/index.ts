@@ -6,4 +6,5 @@ export * from "./faq-drafts.js";
 export * from "./handoffs.js";
 export * from "./incidents.js";
 export * from "./interactions.js";
+export * from "./memory-consents.js";
 export * from "./security-events.js";

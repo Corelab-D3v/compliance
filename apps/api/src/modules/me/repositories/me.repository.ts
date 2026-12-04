@@ -4,6 +4,7 @@ import {
 	attachments,
 	handoffs,
 	interactions,
+	memoryConsents,
 } from "@/infra/db/schema/index.js";
 import type { IMeRepository } from "@/modules/me/interfaces/me.repository.interface.js";
 
@@ -85,6 +86,26 @@ export class MeRepository implements IMeRepository {
 			.where(this.ownFiles(uid));
 	}
 
+	async memoryEnabled(uid: string) {
+		const [row] = await this.db
+			.select({ uid: memoryConsents.userId })
+			.from(memoryConsents)
+			.where(eq(memoryConsents.userId, uid));
+		return Boolean(row);
+	}
+
+	async setMemoryEnabled(uid: string, enabled: boolean) {
+		if (enabled)
+			await this.db
+				.insert(memoryConsents)
+				.values({ userId: uid })
+				.onConflictDoNothing();
+		else
+			await this.db
+				.delete(memoryConsents)
+				.where(eq(memoryConsents.userId, uid));
+	}
+
 	deleteAll(uid: string, fileIds: string[]) {
 		return this.db.transaction(async (tx) => {
 			if (fileIds.length)
@@ -94,6 +115,7 @@ export class MeRepository implements IMeRepository {
 				.delete(interactions)
 				.where(eq(interactions.userId, uid))
 				.returning({ id: interactions.id });
+			await tx.delete(memoryConsents).where(eq(memoryConsents.userId, uid));
 			return { interactions: deleted.length };
 		});
 	}

@@ -50,7 +50,9 @@ O assistente também expõe, só para leitura, o grafo do corpus, o mapa dos vet
 - **Avaliações** (`/avaliacoes`): o resultado de cada rodada contra o gabarito, com o modo usado.
 - **Conformidade** (`/conformidade`): a prontidão de cada controle na última avaliação, sua evolução e o que o código garante.
 - **Segurança** (`/equipe/seguranca`): ocorrências detectadas pela API (varredura, tentativa de força bruta, manipulação do assistente), com resumo gerado por IA para cada incidente.
-- **Login opcional:** a API valida o login do Firebase e restringe as ações da equipe (resolver encaminhamentos, publicar documentos, mudar incidentes) a quem tem a permissão de admin. Leitura e chat não exigem login. Contrato em [`docs/login.md`](docs/login.md). `<!-- TODO (time do front): confirmar se a tela de login e o painel de configuração do assistente (docs/assistant-settings.md) estão publicados na demo -->`
+- **Como a Lina busca** (`/busca`): o grafo do corpus e, a partir de cada resposta do chat, o caminho que a busca fez.
+- **Login opcional** (`/equipe/entrar`): a API valida o login do Firebase e restringe as ações da equipe (resolver encaminhamentos, publicar documentos, mudar incidentes) a quem tem a permissão de admin. Leitura e chat não exigem login. Quem entra ganha `/minha-conta`, com o histórico de conversas e os controles de LGPD (exportar e apagar os dados). Contrato em [`docs/login.md`](docs/login.md).
+- **Configuração do assistente** (`/equipe/configuracao`, só admin): modelo único ou ensemble, escolha dos modelos e GraphRAG ligado ou desligado, sem reiniciar o serviço.
 
 ## Avaliação
 

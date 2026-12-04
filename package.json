@@ -17,7 +17,8 @@
     "prepare": "husky || exit 0",
     "assistant": "npm run dev --workspace @compliance/assistant",
     "eval": "npm run eval --workspace @compliance/assistant",
-    "carga": "node scripts/carga/carga.mjs"
+    "carga": "node scripts/carga/carga.mjs",
+    "benchmark:site": "node scripts/benchmark/lighthouse.mjs"
   },
   "lint-staged": {
     "apps/api/**/*.ts": "npm exec --workspace @compliance/api -- biome check --write --no-errors-on-unmatched",

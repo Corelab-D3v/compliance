@@ -23,12 +23,15 @@ export function listIncidentPage(p: {
   status?: IncidentStatus;
   page?: number;
   limit?: number;
+  /** Busca na API: regra, resumo e IP mascarado. */
+  q?: string;
 }) {
   const q = new URLSearchParams({
     page: String(p.page ?? 1),
     limit: String(p.limit ?? 20),
   });
   if (p.status) q.set("status", p.status);
+  if (p.q) q.set("q", p.q);
   return apiGetCached(`/incident?${q}`, incidentListSchema, LIVE);
 }
 

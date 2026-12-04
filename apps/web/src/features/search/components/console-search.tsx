@@ -18,7 +18,7 @@ import { useConsoleSearch } from "../hooks/use-console-search";
 import { highlight } from "../lib/match";
 import { type ConsolePage, SHORTCUTS, searchPages } from "../lib/pages";
 import { moveActive, resultsMessage } from "../lib/palette";
-import { RECENT_LIMIT, type SearchHit } from "../types";
+import type { SearchHit } from "../types";
 
 type Option =
   | { type: "page"; key: string; href: string; page: ConsolePage }
@@ -370,7 +370,6 @@ export function ConsoleSearch() {
           {settledEmpty ? (
             <Notice icon="search" title={`Nada com “${q}”.`}>
               <p className="mt-0.5">
-                A busca olha as {RECENT_LIMIT} mais recentes de cada lista.
                 Tente outra palavra, um trecho da pergunta ou o número do item.
               </p>
             </Notice>
@@ -448,9 +447,7 @@ export function ConsoleSearch() {
           <span>
             <kbd className={kbd}>Enter</kbd> abrir
           </span>
-          <span className="ml-auto">
-            Busca nas {RECENT_LIMIT} mais recentes de cada lista
-          </span>
+          <span className="ml-auto">Busca em todo o registro</span>
         </div>
       </dialog>
     </>

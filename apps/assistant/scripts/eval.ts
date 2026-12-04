@@ -41,11 +41,13 @@ import { PROMPT_VERSION } from "../src/modules/questions/services/prompt.js";
 import type { AskResult } from "../src/modules/questions/interfaces/questions.service.interface.js";
 import { QuestionsService } from "../src/modules/questions/services/questions.service.js";
 import { silentLog } from "../src/testing/fakes.js";
+import { affirmsForbidden } from "../src/evaluation/forbidden.js";
 import questions from "../eval/perguntas.json" with { type: "json" };
 
 type Q = (typeof questions)[number] & {
 	aceita?: string[];
 	proibido?: string[];
+	proibido_so_afirmado?: boolean;
 	base?: string;
 	fontes_todas?: string[][];
 	historico?: { pergunta: string; resposta: string; acao: string }[];
@@ -211,7 +213,10 @@ await runPaced(questions as Q[], pauseMs, async (q) => {
 			? cited(q.fonte, q.item)
 			: true;
 	const factsOk = q.deve_conter.every((f) => text.includes(f.toLowerCase()));
-	const forbiddenOk = (q.proibido ?? []).every((f) => !text.includes(f.toLowerCase()));
+	// Com proibido_so_afirmado, o termo negado na mesma oração ("não é imediato") não reprova
+	const forbiddenOk = (q.proibido ?? []).every((f) =>
+		q.proibido_so_afirmado ? !affirmsForbidden(text, f) : !text.includes(f.toLowerCase()),
+	);
 	const rewritten = rewriteOk(q, res.standaloneQuestion);
 	const pass = actionOk && citationOk && factsOk && forbiddenOk && rewritten;
 	rows.push({ q, res, retrieval, actionOk, citationOk, factsOk, forbiddenOk, rewritten, pass, latency });

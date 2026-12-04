@@ -18,13 +18,12 @@ import { usePanelPref } from "../hooks/use-panel-pref";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
 import { useTeamReplyPoll } from "../hooks/use-team-reply-poll";
 import { morph } from "../lib/morph";
-import { addDays, buildTimeline, familyLabel } from "../lib/rules-timeline";
+import { addDays, buildTimeline } from "../lib/rules-timeline";
 import { loadConversation } from "../services/conversations.action";
-import type { AnswerAction, Source, Turn } from "../types";
+import type { Source, Turn } from "../types";
 import { ChatThread, sourceKey } from "./chat-thread";
 import { ChatTour, type TourControls } from "./chat-tour";
 import { Composer } from "./composer";
-import { disagreed } from "./consensus";
 import { ConversationFiles, FilesPrivacy } from "./conversation-files";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryList } from "./history-list";
@@ -89,13 +88,13 @@ export function ChatPage() {
   const [dateOpen, setDateOpen] = useState(false);
   const [typed, setTyped] = useState<string | undefined>(undefined);
   const [sideMin, setSideMin] = usePanelPref("lina:chat-side-min");
-  const [docMin, setDocMin] = usePanelPref("lina:chat-doc-min");
+  // Painel do documento citado: fechado até alguém clicar numa citação
+  const [docOpen, setDocOpen] = useState(false);
   const [animated] = useStagePref();
   const wide = useWide();
   const [picked, setPicked] = useState<{
     turnId: string;
     source?: Source;
-    action?: AnswerAction;
     count: number;
   } | null>(null);
   const docs = useCorpus();
@@ -117,7 +116,7 @@ export function ChatPage() {
     setDate,
     setDateOpen,
     setTyped,
-    showDoc: () => setDocMin(false),
+    showDoc: () => setDocOpen(true),
     today,
     change: lastChange,
     before: lastChange ? addDays(lastChange, -1) : undefined,
@@ -131,12 +130,12 @@ export function ChatPage() {
         setSideMin((v) => !v);
       } else if (e.key === ".") {
         e.preventDefault();
-        setDocMin((v) => !v);
+        setDocOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setSideMin, setDocMin]);
+  }, [setSideMin]);
   const [stage, setStage] = useState<{ id: string; replay: boolean } | null>(
     null,
   );
@@ -209,33 +208,19 @@ export function ChatPage() {
         ? {
             turnId: lastDone.id,
             source: lastDone.answer?.sources[0],
-            action: lastDone.answer?.action,
           }
         : undefined;
-  const lastAnswer = lastDone?.answer;
-  const disagreement = Boolean(
-    !pickValid &&
-      !waiting &&
-      lastAnswer?.consensus &&
-      disagreed(lastAnswer.action, lastAnswer.consensus),
-  );
   const activeDate = active
     ? (turns.find((t) => t.id === active.turnId)?.referenceDate ?? date)
     : date;
   const cite = (turnId: string) => (s: Source) => {
     if (wide) {
       setPicked({ turnId, source: s, count: turns.length });
-      setDocMin(false);
+      setDocOpen(true);
     } else setCited(s);
   };
   const empty = turns.length === 0;
-  const activeDoc = active?.source
-    ? docs.find(
-        (d) =>
-          d.filename === active.source?.document &&
-          d.version === active.source?.version,
-      )
-    : undefined;
+  const docShown = docOpen && Boolean(active?.source || waiting);
 
   const dateTool = (
     <RulesDate
@@ -451,7 +436,9 @@ export function ChatPage() {
                       split={wide}
                       firstMorph={fromLink.current ? "lina-q-first" : undefined}
                       activeKey={
-                        active?.source ? sourceKey(active.source) : undefined
+                        docShown && active?.source
+                          ? sourceKey(active.source)
+                          : undefined
                       }
                     />
                   </div>
@@ -466,51 +453,29 @@ export function ChatPage() {
             </div>
 
             <div
-              data-min={docMin || undefined}
               className={cn(
-                "chat-doc relative shrink-0 overflow-hidden border-border border-l bg-surface-2 transition-[width] duration-300 ease-[var(--ease-out)] max-lg:hidden",
-                docMin ? "w-12" : "w-[max(400px,46cqw)]",
+                "chat-doc relative shrink-0 overflow-hidden bg-surface-2 transition-[width] duration-300 ease-[var(--ease-out)] max-lg:hidden",
+                docShown
+                  ? "w-[max(400px,46cqw)] border-border border-l"
+                  : "w-0",
               )}
             >
               <div
-                inert={docMin}
+                inert={!docShown}
                 className={cn(
                   "absolute inset-y-0 left-0 flex w-[max(400px,46cqw)] flex-col transition-opacity duration-200",
-                  docMin && "opacity-0",
+                  !docShown && "opacity-0",
                 )}
               >
                 <SourceBrowser
                   source={active?.source}
-                  action={active?.action}
-                  disagreement={disagreement}
                   corpus={docs}
                   date={activeDate}
                   onOpenFull={setCited}
-                  searching={!active && waiting}
-                  onCollapse={() => setDocMin(true)}
+                  onCollapse={() => setDocOpen(false)}
                   className="min-h-0 flex-1"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setDocMin(false)}
-                tabIndex={docMin ? 0 : -1}
-                aria-hidden={!docMin || undefined}
-                title="Mostrar a prévia do documento (Ctrl+.)"
-                className={cn(
-                  "absolute inset-0 flex flex-col items-center gap-3 pt-3 text-ink-soft transition-opacity duration-200 hover:bg-surface-3 hover:text-ink",
-                  docMin ? "opacity-100" : "pointer-events-none opacity-0",
-                )}
-              >
-                <span className="grid size-8 place-items-center">
-                  <Icon name="panelRight" size={17} />
-                </span>
-                <span className="text-[12px] [writing-mode:vertical-rl]">
-                  {activeDoc
-                    ? `${familyLabel(activeDoc.title)} v${activeDoc.version} · ${active?.source?.item ?? ""}`
-                    : "Documento citado"}
-                </span>
-              </button>
             </div>
           </div>
         )}

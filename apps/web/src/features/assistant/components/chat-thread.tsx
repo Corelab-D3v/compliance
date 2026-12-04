@@ -3,16 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
-import { docKind } from "@/lib/documents";
+import { docKind, todayInSaoPaulo } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
 import { useCorpus } from "../hooks/use-search-stage";
 import { morph } from "../lib/morph";
 import { isForwarded } from "../lib/team-reply";
-import type { AnswerAction, Source, Turn } from "../types";
-import { ConsensusNote, disagreed } from "./consensus";
-import { ListenButton } from "./listen-button";
+import type { Source, Turn } from "../types";
+import { ConsensusVotes, disagreed } from "./consensus";
+import { iconAction, ListenButton } from "./listen-button";
 import { ProofCard } from "./proof-card";
 import { TeamReplyBubble, TeamWaiting } from "./team-reply";
 
@@ -112,12 +113,6 @@ function Typing() {
   );
 }
 
-const DECISAO: Record<AnswerAction, { label: string; dot: string }> = {
-  responder: { label: "respondeu com fonte", dot: "bg-success" },
-  abster_e_encaminhar: { label: "encaminhou à equipe", dot: "bg-orange" },
-  manter_fontes: { label: "recusou o pedido", dot: "bg-danger" },
-};
-
 export const sourceKey = (s: Source) => `${s.document}@${s.version}#${s.item}`;
 
 function Message({
@@ -129,11 +124,7 @@ function Message({
 }) {
   return (
     <div className="min-w-0">
-      {meta ? (
-        <p className="mb-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-faint">
-          {meta}
-        </p>
-      ) : null}
+      {meta ? <div className="mb-2">{meta}</div> : null}
       <div className="text-[15.5px] text-ink leading-[1.7]">{children}</div>
     </div>
   );
@@ -198,8 +189,10 @@ function Resposta({
   onReplay,
   split,
   activeKey,
+  last,
 }: {
   turn: Turn;
+  last?: boolean;
   split?: boolean;
   activeKey?: string;
   onCite: (s: Source) => void;
@@ -230,15 +223,58 @@ function Resposta({
     );
   }
   const a = turn.answer;
-  const d = DECISAO[a.action];
   const [main, ...rest] = a.sources;
+  const ref = turn.referenceDate.slice(0, 10);
+  const why =
+    a.action === "abster_e_encaminhar" ? (
+      <p>
+        {a.consensus && disagreed(a.action, a.consensus)
+          ? "Os modelos não concordaram, então passei a pergunta para uma pessoa da equipe."
+          : "Nenhum trecho em vigor responde com segurança, então passei a pergunta para uma pessoa da equipe."}{" "}
+        A resposta dela aparece aqui e cita a fonte.{" "}
+        <Link
+          href="/equipe/fila"
+          className="text-teal underline-offset-2 hover:underline"
+        >
+          Ver a fila
+        </Link>
+      </p>
+    ) : a.action === "manter_fontes" ? (
+      <p>
+        Só respondo com os documentos oficiais. Não passo dado pessoal, previsão
+        de rendimento nem recomendação de investimento.
+      </p>
+    ) : null;
+  const meta = (
+    <>
+      <DecisionChip action={a.action} />
+      <span>regras de {ref === todayInSaoPaulo() ? "hoje" : dmy(ref)}</span>
+    </>
+  );
   return (
     <Message
       meta={
-        <>
-          <span className={cn("size-1.5 rounded-full", d.dot)} />
-          {d.label} · regras de {dmy(turn.referenceDate)}
-        </>
+        why || a.consensus ? (
+          <details className="group/why text-[12.5px] text-ink-faint">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+              {meta}
+              <Icon
+                name="chevronDown"
+                size={14}
+                className="transition-transform duration-200 ease-out group-open/why:rotate-180"
+              />
+              <span className="sr-only">Por quê</span>
+            </summary>
+            <div className="mt-2 max-w-[60ch] space-y-2.5 border-border border-l-2 pl-3 text-[13px] text-ink-soft leading-relaxed">
+              {why}
+              {a.consensus ? <ConsensusVotes consensus={a.consensus} /> : null}
+            </div>
+          </details>
+        ) : (
+          <span className="flex items-center gap-1.5 text-[12.5px] text-ink-faint">
+            {meta}
+          </span>
+        )
       }
     >
       {a.rewrittenQuestion ? (
@@ -247,33 +283,6 @@ function Resposta({
         </p>
       ) : null}
       <p className="whitespace-pre-line">{a.answer}</p>
-
-      {a.action === "abster_e_encaminhar" ? (
-        <p className="mt-2 flex items-start gap-2 text-[13.5px] text-ink-soft">
-          <Icon name="users" size={16} className="mt-0.5 shrink-0" />
-          <span>
-            {a.consensus && disagreed(a.action, a.consensus)
-              ? "Os modelos não concordaram, então passei sua pergunta para uma pessoa da equipe."
-              : "Passei sua pergunta para uma pessoa da equipe."}{" "}
-            A resposta dela vai citar a fonte.{" "}
-            <Link
-              href="/equipe/fila"
-              className="text-teal underline-offset-2 hover:underline"
-            >
-              Ver a fila
-            </Link>
-          </span>
-        </p>
-      ) : null}
-      {a.action === "manter_fontes" ? (
-        <p className="mt-2 flex items-start gap-2 text-[13.5px] text-ink-soft">
-          <Icon name="shield" size={16} className="mt-0.5 shrink-0" />
-          Só respondo com os documentos oficiais. Não passo dado pessoal,
-          previsão de rendimento nem recomendação de investimento.
-        </p>
-      ) : null}
-
-      {a.consensus ? <ConsensusNote consensus={a.consensus} /> : null}
 
       {split && a.sources.length ? (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -311,31 +320,42 @@ function Resposta({
       ) : null}
 
       {a.interactionId || onReplay || main ? (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+        // Ações secundárias: na última resposta sempre à vista; nas anteriores, no hover/foco (no toque, sempre)
+        <div
+          className={cn(
+            "-ml-1.5 mt-2 flex items-center gap-0.5 transition-opacity duration-150 ease-out",
+            !last &&
+              "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/turn:opacity-100 [@media(hover:hover)]:group-hover/turn:opacity-100 [@media(hover:hover)]:has-[[data-active]]:opacity-100",
+          )}
+        >
           {a.interactionId ? (
             <ListenButton interactionId={a.interactionId} />
           ) : null}
           {main ? (
             <Link
-              href={`/busca?data=${turn.referenceDate.slice(0, 10)}`}
+              href={`/busca?data=${ref}`}
               onClick={() =>
                 sessionStorage.setItem(
                   "lina:trace",
                   a.rewrittenQuestion ?? turn.question,
                 )
               }
-              className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
+              title="Ver como ela achou isso"
+              className={iconAction}
             >
-              <Icon name="search" size={13} /> Ver como ela achou isso
+              <Icon name="search" size={15} />
+              <span className="sr-only">Ver como ela achou isso</span>
             </Link>
           ) : null}
           {onReplay ? (
             <button
               type="button"
               onClick={() => onReplay(turn)}
-              className="inline-flex items-center gap-1 text-[13px] text-ink-soft hover:text-ink"
+              title="Rever a busca"
+              className={iconAction}
             >
-              <Icon name="sparkle" size={13} /> Rever a busca
+              <Icon name="sparkle" size={15} />
+              <span className="sr-only">Rever a busca</span>
             </button>
           ) : null}
         </div>
@@ -373,7 +393,10 @@ export function ChatThread({
         <li
           key={t.id}
           data-turn={t.id}
-          className={cn("space-y-6", i >= initial.current && "animate-rise")}
+          className={cn(
+            "group/turn space-y-6",
+            i >= initial.current && "animate-rise",
+          )}
         >
           <Question
             first={i === 0}
@@ -388,6 +411,7 @@ export function ChatThread({
             onReplay={onReplay}
             split={split}
             activeKey={activeKey}
+            last={i === turns.length - 1}
           />
           {t.teamReply?.status === "respondida" ? (
             <TeamReplyBubble reply={t.teamReply} />

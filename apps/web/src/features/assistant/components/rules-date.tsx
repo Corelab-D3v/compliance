@@ -284,9 +284,8 @@ export function RulesDate({
 
   if (!tl)
     return (
-      <label className="inline-flex h-9 items-center gap-2 rounded-full border border-border px-3 text-[13px] text-ink-soft">
-        <Icon name="calendar" size={15} />
-        <span className="max-sm:hidden">Regras de</span>
+      <label className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-soft hover:bg-surface-2">
+        <Icon name="calendar" size={14} />
         <input
           type="date"
           value={date}
@@ -318,16 +317,17 @@ export function RulesDate({
         onClick={() => onOpenChange(!open)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="press inline-flex h-9 items-center gap-2 rounded-full border border-border px-3 text-[13px] text-ink-soft hover:bg-surface-2"
+        aria-label={`Regras de ${dmy(date)}. Mudar a data`}
+        title="Data das regras usadas na resposta"
+        className="press inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-soft hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2"
       >
         <span
           className={cn("size-[7px] rounded-full transition-colors", DOT[era])}
         />
-        <span className="max-sm:hidden">Regras de</span>
-        <span className="font-semibold text-ink tabular-nums">{dmy(date)}</span>
+        <span className="tabular-nums">{dmy(date)}</span>
         <Icon
           name="chevronDown"
-          size={14}
+          size={13}
           className={cn(
             "transition-transform duration-200",
             open && "rotate-180",

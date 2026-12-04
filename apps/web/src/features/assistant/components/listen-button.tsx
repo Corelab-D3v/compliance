@@ -32,6 +32,10 @@ async function fetchSpeech(interactionId: string) {
   }
 }
 
+/** Botão só de ícone das ações secundárias de uma resposta. */
+export const iconAction =
+  "grid size-8 place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-1 disabled:cursor-wait";
+
 type State = "idle" | "loading" | "paused" | "playing" | "error";
 
 export function ListenButton({
@@ -119,13 +123,17 @@ export function ListenButton({
   if (state === "idle" || state === "loading" || state === "error") {
     const loading = state === "loading";
     return (
-      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span
+        data-active={error || loading ? "" : undefined}
+        className="inline-flex items-center gap-1"
+      >
         <button
           type="button"
           onClick={load}
           disabled={loading}
           aria-busy={loading}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-[12.5px] text-ink-soft transition-[color,scale] duration-150 ease-out hover:text-ink active:scale-[0.97] disabled:cursor-wait"
+          title={loading ? "Preparando a voz…" : "Ouvir a resposta"}
+          className={iconAction}
         >
           {loading ? (
             <span aria-hidden className="flex h-3 items-end gap-[2px]">
@@ -138,9 +146,11 @@ export function ListenButton({
               ))}
             </span>
           ) : (
-            <Icon name="volume" size={13} />
+            <Icon name="volume" size={15} />
           )}
-          {loading ? "Preparando a voz…" : "Ouvir a resposta"}
+          <span className="sr-only">
+            {loading ? "Preparando a voz…" : "Ouvir a resposta"}
+          </span>
         </button>
         {error ? (
           <span role="status" className="text-[12.5px] text-ink-soft">
@@ -162,7 +172,10 @@ export function ListenButton({
   };
 
   return (
-    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1">
+    <span
+      data-active
+      className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1"
+    >
       <button
         type="button"
         onClick={playing ? pause : resume}

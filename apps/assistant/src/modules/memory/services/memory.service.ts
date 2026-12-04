@@ -67,6 +67,7 @@ export class MemoryService {
 	private repo: IMemoryRepository;
 	private consent: IMemoryConsent;
 	private minScore: number;
+	private recent: number;
 	private log: FastifyBaseLogger;
 
 	constructor({
@@ -74,18 +75,21 @@ export class MemoryService {
 		memoryRepository,
 		memoryConsent,
 		memoryMinScore,
+		memoryRecent = 3,
 		logger,
 	}: {
 		embedder: Embedder | null;
 		memoryRepository: IMemoryRepository;
 		memoryConsent: IMemoryConsent;
 		memoryMinScore: number;
+		memoryRecent?: number;
 		logger: FastifyBaseLogger;
 	}) {
 		this.embedder = embedder;
 		this.repo = memoryRepository;
 		this.consent = memoryConsent;
 		this.minScore = memoryMinScore;
+		this.recent = memoryRecent;
 		this.log = logger;
 	}
 
@@ -130,12 +134,25 @@ export class MemoryService {
 						k: RECALL_K,
 						exceptConversationId: conversationId,
 					});
-					const found = near.filter((m) => m.score >= this.minScore);
-					// Quantas passaram e a melhor nota mesmo abaixo do limiar (calibrar MEMORY_MIN_SCORE), nunca o texto
+					const similar = near.filter((m) => m.score >= this.minScore);
+					// Pergunta curta ("posso comprar cotas?") quase nunca passa do limiar: as mais recentes entram sempre.
+					// shortcut: list() lê todas as memórias do uid (sem vetor); com milhares por pessoa, indexar createdAt e usar order_by.
+					const latest = (await this.repo.list(uid))
+						.filter((m) => m.conversationId !== conversationId)
+						.slice(0, this.recent);
+					const seen = new Set(similar.map((m) => m.createdAt + m.text));
+					const byRecency = latest
+						.filter((m) => !seen.has(m.createdAt + m.text))
+						.map((m) => ({ text: m.text, createdAt: m.createdAt, score: 0 }));
+					const found = [...similar, ...byRecency].slice(0, RECALL_K);
+					// Quantas vieram por semelhança e por recência (no teto) e a melhor nota mesmo abaixo do limiar (calibrar MEMORY_MIN_SCORE), nunca o texto
+					const bySimilarity = Math.min(similar.length, found.length);
 					this.log.info(
 						{
 							event: "memory_recall",
 							memories: found.length,
+							similar: bySimilarity,
+							recent: found.length - bySimilarity,
 							top: near[0]?.score,
 						},
 						"memory",

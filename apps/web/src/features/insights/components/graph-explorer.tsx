@@ -22,7 +22,8 @@ import {
   groupStroke,
 } from "../lib/labels";
 import { itemAction, traceAction } from "../services/insights.action";
-import type { Hit, ItemDetail, PlacedGraph, PlacedNode, Trace } from "../types";
+import type { ItemDetail, PlacedGraph, PlacedNode, Trace } from "../types";
+import { FusionView } from "./fusion-view";
 
 const EXAMPLES = [
   "Quanto custa pedir um resgate?",
@@ -1395,85 +1396,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function HitRow({
-  h,
-  max,
-  nodes,
-  byId,
-  onPick,
-  badge,
-  only,
-  delay = 0,
-}: {
-  h: Hit & { via?: "vetor" | "grafo"; rank?: number };
-  max: number;
-  nodes: PlacedNode[];
-  byId: Map<string, number>;
-  onPick: (i: number) => void;
-  badge?: boolean;
-  only?: boolean;
-  delay?: number;
-}) {
-  const i = byId.get(h.id);
-  const n = i != null ? nodes[i] : null;
-  return (
-    <li
-      className="animate-[fade-in_300ms_var(--ease-out)_both]"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <button
-        type="button"
-        onClick={() => i != null && onPick(i)}
-        className="group flex w-full items-start gap-2.5 rounded-[8px] px-2 py-2 text-left transition-colors hover:bg-surface-2"
-      >
-        {badge ? (
-          <span
-            className={cn(
-              "mt-px grid h-5 min-w-7 shrink-0 place-items-center rounded-[6px] font-semibold text-[11px] text-on-accent tabular-nums",
-              only ? "bg-teal" : "bg-ink",
-            )}
-          >
-            S{h.rank}
-          </span>
-        ) : (
-          <span
-            className={cn(
-              "mt-1.5 size-2 shrink-0 rounded-full",
-              n ? groupBg(n.group) : "bg-ink-faint",
-            )}
-          />
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="block text-[13px] text-ink leading-snug">
-            {h.item} {h.titulo}
-          </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-faint">
-            <span className="truncate">
-              {n ? docLabel(n.doc ?? "", "") : h.documento} v{h.versao}
-            </span>
-            {badge && only ? (
-              <span className="shrink-0 rounded-full bg-teal-soft px-1.5 py-px text-[11px] text-teal">
-                só com o grafo
-              </span>
-            ) : null}
-          </span>
-          {!badge ? (
-            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-3">
-              <span
-                className="block h-full origin-left animate-[grow-x_500ms_var(--ease-out)_both] rounded-full bg-ink-faint"
-                style={{
-                  width: `${Math.max(6, (h.score / (max || 1)) * 100)}%`,
-                  animationDelay: `${delay + 120}ms`,
-                }}
-              />
-            </span>
-          ) : null}
-        </span>
-      </button>
-    </li>
-  );
-}
-
 function Step({
   n,
   title,
@@ -1509,20 +1431,6 @@ function Step({
   );
 }
 
-function Arrow({ shown }: { shown: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "grid place-items-center text-ink-faint transition-opacity duration-300 max-lg:h-6 max-lg:rotate-90",
-        shown ? "opacity-100" : "opacity-0",
-      )}
-    >
-      <Icon name="arrowRight" size={16} />
-    </span>
-  );
-}
-
 function TraceView({
   trace,
   error,
@@ -1552,11 +1460,11 @@ function TraceView({
     );
   if (loading)
     return (
-      <div className="mt-6 grid gap-3 lg:grid-cols-4" aria-busy="true">
-        {["a", "b", "c", "d"].map((k, i) => (
+      <div className="mt-6 grid gap-3 lg:grid-cols-2" aria-busy="true">
+        {["a", "b", "c"].map((k, i) => (
           <div
             key={k}
-            className="h-56 animate-pulse rounded-[14px] border border-border bg-surface-2/60"
+            className="h-56 animate-pulse rounded-[14px] border border-border bg-surface-2/60 last:lg:col-span-2"
             style={{ animationDelay: `${i * 120}ms` }}
           />
         ))}
@@ -1583,14 +1491,7 @@ function TraceView({
     })),
     ...m.dates.map((d) => ({ k: `t-${d}`, t: ymd(d), kind: "data" })),
   ];
-  const maxG = Math.max(...trace.graph.map((h) => h.score), 0);
-  const maxV = Math.max(...trace.vector.map((h) => h.score), 0);
   const extra = onlyGraph?.size ?? 0;
-  const common = {
-    nodes,
-    byId,
-    onPick,
-  };
 
   return (
     <div className="mt-6">
@@ -1606,7 +1507,7 @@ function TraceView({
             : ""}
         </p>
       </div>
-      <div className="mt-4 grid gap-2 lg:grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)_20px_minmax(0,1fr)_20px_minmax(0,1.1fr)]">
+      <div className="mt-4">
         <Step
           n={1}
           hint="Lê a pergunta"
@@ -1633,95 +1534,15 @@ function TraceView({
             </p>
           )}
         </Step>
-        <Arrow shown={phase >= 2} />
-        <Step
-          n={2}
-          hint="Segue as ligações"
-          title="Pelo grafo"
-          shown={phase >= 2}
-        >
-          {trace.mode.graphRag === "off" ? (
-            <p className="text-[13px] text-ink-soft">
-              O grafo está desligado no painel da equipe: só o texto conta.
-            </p>
-          ) : trace.graph.length ? (
-            <ul className="-mx-2">
-              {trace.graph.slice(0, 6).map((h, i) => (
-                <HitRow
-                  key={h.id}
-                  h={h}
-                  max={maxG}
-                  delay={i * 70}
-                  {...common}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-ink-soft">Nenhum item ligado.</p>
-          )}
-        </Step>
-        <Arrow shown={phase >= 2} />
-        <Step
-          n={3}
-          hint="Compara os textos"
-          title="Pela semelhança"
-          shown={phase >= 2}
-        >
-          <ul className="-mx-2">
-            {trace.vector.slice(0, 6).map((h, i) => (
-              <HitRow key={h.id} h={h} max={maxV} delay={i * 70} {...common} />
-            ))}
-          </ul>
-        </Step>
-        <Arrow shown={phase >= 3} />
-        <Step
-          n={4}
-          hint="Junta as duas listas"
-          title="O que vai para a resposta"
-          strong
-          shown={phase >= 3}
-        >
-          <ul className="-mx-2">
-            {trace.fused.map((h, i) => {
-              const k = byId.get(h.id);
-              return (
-                <HitRow
-                  key={h.id}
-                  h={h}
-                  max={1}
-                  badge
-                  only={k != null && onlyGraph?.has(k)}
-                  delay={i * 90}
-                  {...common}
-                />
-              );
-            })}
-          </ul>
-          {dropped.length ? (
-            <div className="mt-3 border-border border-t pt-3">
-              <p className="text-[12.5px] text-ink-faint">
-                Sem o grafo, no lugar entraria:
-              </p>
-              <ul className="mt-1 space-y-0.5">
-                {dropped.map((i) => (
-                  <li key={nodes[i].id}>
-                    <button
-                      type="button"
-                      onClick={() => onPick(i)}
-                      className="text-left text-[12.5px] text-ink-soft line-through decoration-ink-faint hover:text-ink"
-                    >
-                      {nodes[i].label} · {docLabel(nodes[i].doc ?? "", "")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <p className="mt-3 border-border border-t pt-3 text-[12.5px] text-ink-faint leading-relaxed">
-            A resposta só pode citar estes trechos, como [S1] e [S2].
-          </p>
-        </Step>
       </div>
+      <FusionView
+        trace={trace}
+        phase={phase}
+        nodes={nodes}
+        byId={byId}
+        dropped={dropped}
+        onPick={onPick}
+      />
     </div>
   );
 }

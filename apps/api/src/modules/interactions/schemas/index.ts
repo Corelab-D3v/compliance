@@ -20,6 +20,9 @@ export const SourceSchema = z.object({
 	excerpt: z.string(),
 });
 
+/** Qual balão de uma troca a pessoa citou: a resposta da Lina, a própria pergunta ou a resposta da equipe. */
+export const ReplyKindSchema = z.enum(["lina", "pergunta", "equipe"]);
+
 export const InteractionSchema = z.object({
 	id: UuidSchema,
 	question: z.string(),
@@ -52,6 +55,9 @@ export const CreateInteractionBodySchema = z.object({
 	clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
 	conversationId: UuidSchema.optional(),
 	rewrittenQuestion: z.string().min(1).max(1000).optional(),
+	/** Mensagem citada (o assistente já conferiu que é da mesma conversa). Só volta nas rotas de conversa. */
+	replyToInteractionId: UuidSchema.optional(),
+	replyToKind: ReplyKindSchema.optional(),
 });
 
 export const CreatedInteractionSchema = InteractionSchema.extend({
@@ -89,5 +95,6 @@ export type CreateInteractionBody = z.infer<typeof CreateInteractionBodySchema>;
 export type InteractionParams = z.infer<typeof InteractionParamsSchema>;
 export type StatsQuery = z.infer<typeof StatsQuerySchema>;
 export type Stats = z.infer<typeof StatsSchema>;
+export type ReplyKind = z.infer<typeof ReplyKindSchema>;
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type ListInteractionsQuery = z.infer<typeof ListInteractionsQuerySchema>;

@@ -320,6 +320,58 @@ describe("interactions routes", () => {
 		}
 	});
 
+	it("POST grava a mensagem citada; o GET público não a devolve", async () => {
+		const replyTo = "6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f";
+		const saved = {
+			...row,
+			replyToInteractionId: replyTo,
+			replyToKind: "lina",
+		};
+		service.create.mockResolvedValue({ ...saved, handoffId: null });
+		const ok = await fastify.inject({
+			method: "POST",
+			url: "/interaction",
+			payload: {
+				...payload,
+				conversationId: id,
+				replyToInteractionId: replyTo,
+				replyToKind: "lina",
+			},
+			headers: { "x-internal-key": KEY },
+		});
+		expect(ok.statusCode).toBe(201);
+		expect(service.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				replyToInteractionId: replyTo,
+				replyToKind: "lina",
+			}),
+			null,
+		);
+		for (const extra of [
+			{ replyToInteractionId: "abc" },
+			{ replyToKind: "outro" },
+		]) {
+			const bad = await fastify.inject({
+				method: "POST",
+				url: "/interaction",
+				payload: { ...payload, ...extra },
+				headers: { "x-internal-key": KEY },
+			});
+			expect(bad.statusCode).toBe(400);
+		}
+		service.getById.mockResolvedValue(saved);
+		service.list.mockResolvedValue({
+			data: [saved],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		for (const url of ["/interaction", `/interaction/${id}`]) {
+			const res = await fastify.inject({ url });
+			expect(res.statusCode).toBe(200);
+			expect(res.body).not.toContain(replyTo);
+			expect(res.body).not.toContain("replyTo");
+		}
+	});
+
 	it("GET mascara o IP de quem perguntou", async () => {
 		const withIp = {
 			...row,

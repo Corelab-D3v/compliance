@@ -45,6 +45,43 @@ describe("ConversationsService", () => {
 		});
 	});
 
+	it("context com replyTo busca a troca citada (mesma conversa e IP) e corta como as outras", async () => {
+		const recentContext = vi.fn().mockResolvedValue([]);
+		const quotedTurn = vi.fn().mockResolvedValue({
+			question: "Qual o prazo?",
+			answer: "a".repeat(800),
+			action: "abster_e_encaminhar",
+			teamReply: "Resposta da equipe",
+		});
+		const ctx = await build({ recentContext, quotedTurn }).context(
+			id,
+			"200.1.2.3",
+			"6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f",
+		);
+		expect(quotedTurn).toHaveBeenCalledWith(
+			id,
+			"200.1.2.3",
+			"6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f",
+		);
+		expect(ctx.quoted?.answer).toHaveLength(500);
+		expect(ctx.quoted?.teamReply).toBe("Resposta da equipe");
+	});
+
+	it("context com replyTo de outra conversa (ou outro IP) não traz quoted; sem replyTo nem consulta", async () => {
+		const recentContext = vi.fn().mockResolvedValue([]);
+		const quotedTurn = vi.fn().mockResolvedValue(null);
+		expect(
+			await build({ recentContext, quotedTurn }).context(
+				id,
+				"200.1.2.3",
+				"6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f",
+			),
+		).toEqual({ turns: [] });
+		quotedTurn.mockClear();
+		await build({ recentContext, quotedTurn }).context(id, "200.1.2.3");
+		expect(quotedTurn).not.toHaveBeenCalled();
+	});
+
 	it("context sem IP de quem pergunta é vazio, sem consultar o banco", async () => {
 		const recentContext = vi.fn();
 		expect(await build({ recentContext }).context(id, undefined)).toEqual({

@@ -43,6 +43,8 @@ const turn = {
 	clientIp: "200.1.2.3",
 	conversationId: id,
 	rewrittenQuestion: null,
+	replyToInteractionId: null,
+	replyToKind: null,
 	userId: "user-1",
 	createdAt: at,
 };
@@ -128,7 +130,7 @@ describe("me routes", () => {
 			id,
 			startedAt: at,
 			lastAt: at,
-			turns: [turn],
+			turns: [turn, { ...turn, replyToInteractionId: id, replyToKind: "lina" }],
 			teamReplies: [],
 		});
 		const res = await fastify.inject({
@@ -137,6 +139,11 @@ describe("me routes", () => {
 		});
 		expect(res.statusCode).toBe(200);
 		expect(conversations.getById).toHaveBeenCalledWith(id, "user-1");
+		// A citação reaparece ao reabrir a conversa em outro aparelho
+		expect(res.json().turns[1]).toMatchObject({
+			replyToInteractionId: id,
+			replyToKind: "lina",
+		});
 		expect(res.body).toContain("200.1.2.x");
 		expect(res.body).not.toContain("user-1");
 		conversations.getById.mockRejectedValue(

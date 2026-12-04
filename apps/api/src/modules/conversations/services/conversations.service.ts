@@ -1,10 +1,12 @@
 import { NotFoundError } from "@/core/errors/index.js";
 import type {
+	ContextTurnRow,
 	HandoffRow,
 	IConversationsRepository,
 } from "@/modules/conversations/interfaces/conversations.repository.interface.js";
 import type { IConversationsService } from "@/modules/conversations/interfaces/conversations.service.interface.js";
 import type {
+	ContextTurn,
 	ListConversationsQuery,
 	TeamReply,
 } from "@/modules/conversations/schemas/index.js";
@@ -26,6 +28,12 @@ const toTeamReply = (h: HandoffRow): TeamReply => {
 		updatedAt: h.updatedAt,
 	};
 };
+
+const toContextTurn = ({ teamReply, ...t }: ContextTurnRow): ContextTurn => ({
+	...t,
+	answer: t.answer.slice(0, CONTEXT_ANSWER_CHARS),
+	...(teamReply && { teamReply: teamReply.slice(0, CONTEXT_ANSWER_CHARS) }),
+});
 
 export class ConversationsService implements IConversationsService {
 	private repo: IConversationsRepository;
@@ -77,21 +85,19 @@ export class ConversationsService implements IConversationsService {
 		};
 	}
 
-	async context(id: string, clientIp: string | undefined) {
+	async context(id: string, clientIp: string | undefined, replyTo?: string) {
 		// Sem saber quem pergunta não dá para amarrar o contexto a ela: pergunta tratada sozinha
 		if (!clientIp) return { turns: [] };
-		const turns = await this.repo.recentContext(id, clientIp, {
-			limit: CONTEXT_TURNS,
-			minutes: CONTEXT_MINUTES,
-		});
+		const [turns, quoted] = await Promise.all([
+			this.repo.recentContext(id, clientIp, {
+				limit: CONTEXT_TURNS,
+				minutes: CONTEXT_MINUTES,
+			}),
+			replyTo ? this.repo.quotedTurn(id, clientIp, replyTo) : null,
+		]);
 		return {
-			turns: turns.map(({ teamReply, ...t }) => ({
-				...t,
-				answer: t.answer.slice(0, CONTEXT_ANSWER_CHARS),
-				...(teamReply && {
-					teamReply: teamReply.slice(0, CONTEXT_ANSWER_CHARS),
-				}),
-			})),
+			turns: turns.map(toContextTurn),
+			...(quoted && { quoted: toContextTurn(quoted) }),
 		};
 	}
 }

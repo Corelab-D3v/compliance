@@ -65,7 +65,7 @@ describe("extractMentions (perguntas do gabarito)", () => {
 		).toEqual(["politica de documento de teste"]);
 	});
 
-	it("Q12 (idade mínima, sem regra na base): nada para o grafo procurar", () => {
+	it("Q12 (idade mínima): nenhum conceito do grafo, nada para procurar", () => {
 		expect(isEmpty(ask("Q12"))).toBe(true);
 	});
 

@@ -846,8 +846,8 @@ export const EN: Record<string, string> = {
   Todos: "All",
   "Token expirado.": "Token expired.",
   "Token inválido.": "Invalid token.",
-  "Toque num ponto para acender os 6 trechos mais parecidos. Numa pergunta, os trechos que só o grafo achou costumam ficar longe dos outros: a semelhança sozinha não chegaria neles.":
-    "Tap a dot to light up the 6 most similar passages. In a question, the passages only the graph found tend to sit far from the others: similarity alone wouldn't reach them.",
+  "Toque num ponto para acender os 6 trechos mais parecidos e, com as ligações à vista, os que ele liga no grafo. Numa pergunta, os trechos que só o grafo achou costumam ficar longe dos outros: a semelhança sozinha não chegaria neles.":
+    "Tap a dot to light up the 6 most similar passages and, with links shown, the ones it links to in the graph. In a question, the passages only the graph found tend to sit far from the others: similarity alone wouldn't reach them.",
   "Toque num ponto para ver o que ele é e com quem se liga. Pontos apagados não valem na data escolhida.":
     "Tap a dot to see what it is and what it links to. Faded dots don't apply on the chosen date.",
   "Total {0}": "Total {0}",

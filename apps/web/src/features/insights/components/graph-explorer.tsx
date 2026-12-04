@@ -1451,9 +1451,10 @@ function Panel({
           enxerga a base: sem saber de citações, versões ou assuntos.
         </p>
         <p className="mt-3 text-[13px] text-ink-soft leading-relaxed">
-          Toque num ponto para acender os 6 trechos mais parecidos. Numa
-          pergunta, os trechos que só o grafo achou costumam ficar longe dos
-          outros: a semelhança sozinha não chegaria neles.
+          Toque num ponto para acender os 6 trechos mais parecidos e, com as
+          ligações à vista, os que ele liga no grafo. Numa pergunta, os trechos
+          que só o grafo achou costumam ficar longe dos outros: a semelhança
+          sozinha não chegaria neles.
         </p>
       </div>
     );

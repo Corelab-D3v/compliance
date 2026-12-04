@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
-import { ComposerQuote, type Quote } from "./reply-quote";
+import { COMPOSER_QUOTE_ID, ComposerQuote, type Quote } from "./reply-quote";
 
 function Attach({ onAttach }: { onAttach: (file: File) => void }) {
   return (
@@ -112,6 +112,7 @@ export function Composer({
         <textarea
           ref={field}
           id="pergunta"
+          aria-describedby={reply ? COMPOSER_QUOTE_ID : undefined}
           data-tour="composer"
           rows={1}
           value={value}

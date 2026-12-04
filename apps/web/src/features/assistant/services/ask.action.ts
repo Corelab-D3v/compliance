@@ -1,14 +1,10 @@
 "use server";
 
 import { ApiError } from "@/lib/api-client";
-import { type AskResult, askInputSchema } from "../types";
+import { type AskInput, type AskResult, askInputSchema } from "../types";
 import { askQuestion } from "./assistant.service";
 
-export async function askLina(input: {
-  question: string;
-  referenceDate?: string;
-  conversationId?: string;
-}): Promise<AskResult> {
+export async function askLina(input: AskInput): Promise<AskResult> {
   const parsed = askInputSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0].message };

@@ -59,6 +59,9 @@ export function SentQuote({
   );
 }
 
+/** O campo aponta para o bloco (aria-describedby): o leitor de tela diz a quem a pessoa responde. */
+export const COMPOSER_QUOTE_ID = "citacao-da-resposta";
+
 /** Bloco acima do campo enquanto a pessoa responde a uma mensagem: X (ou Esc) cancela. */
 export function ComposerQuote({
   quote,
@@ -70,6 +73,7 @@ export function ComposerQuote({
   const who = quote?.author ?? "uma mensagem anterior";
   return (
     <section
+      id={COMPOSER_QUOTE_ID}
       aria-label={`Respondendo a ${who}`}
       className="mx-1 mt-0.5 mb-1 flex animate-rise items-start gap-2.5 rounded-[16px] bg-surface-2 py-2 pr-1.5 pl-3"
     >

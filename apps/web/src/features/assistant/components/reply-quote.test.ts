@@ -40,6 +40,9 @@ describe("Composer: citação acima do campo", () => {
     expect(out).toContain("Cancelar resposta a Lina");
     expect(out).toContain('title="Cancelar resposta (Esc)"');
     expect(out).toContain("Sua resposta");
+    // O campo aponta para o bloco: o leitor de tela diz a quem responde
+    expect(out).toContain('aria-describedby="citacao-da-resposta"');
+    expect(out).toContain('id="citacao-da-resposta"');
   });
 
   it("mensagem fora da tela: cita 'Mensagem anterior' e ainda dá para cancelar", () => {

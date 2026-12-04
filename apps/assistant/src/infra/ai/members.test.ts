@@ -21,10 +21,34 @@ describe("ENSEMBLE_MEMBERS", () => {
 
 	it("membro malformado é erro", () => {
 		expect(() => parseMembers("openai:gpt")).toThrow(/membro inválido/);
+		expect(() => parseMembers("anthropic:")).toThrow(/membro inválido/);
 		expect(() => parseMembers("nvidia:")).toThrow(/membro inválido/);
 	});
 
+	it("lê o provedor anthropic", () => {
+		expect(parseMembers("anthropic:claude-sonnet-5-5")).toEqual([
+			{ provider: "anthropic", model: "claude-sonnet-5-5" },
+		]);
+	});
+
 	const nvidia = { apiKey: "k", baseUrl: "http://nvidia.test" };
+
+	it("Claude entra no ensemble só com ANTHROPIC_API_KEY", () => {
+		const spec = "nvidia:n,anthropic:claude-sonnet-5-5";
+		const semChave = buildEnsemble({ spec, timeoutS: 5, nvidia });
+		expect(semChave.skipped).toEqual(["anthropic:claude-sonnet-5-5"]);
+		expect(semChave.members).toBeNull();
+		const comChave = buildEnsemble({
+			spec,
+			timeoutS: 5,
+			nvidia,
+			anthropicApiKey: "a",
+		});
+		expect(comChave.members?.map((m) => m.model)).toEqual([
+			"n",
+			"claude-sonnet-5-5",
+		]);
+	});
 
 	it("padrão: Nemotron, Gemini e Nemotron com outra temperatura (rótulos distintos)", () => {
 		const { members, skipped } = buildEnsemble({

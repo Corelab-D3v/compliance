@@ -21,7 +21,7 @@ Um assistente que responde com confiança e erra é pior do que nenhum: a pessoa
 3. **Só o que está em vigor.** O filtro de vigência é feito na busca, não no prompt. Com data de referência em setembro de 2026 vale o regulamento v1; a partir de 01/10/2026, o v2. Uma versão futura nunca é usada antes de começar.
 4. **O modelo responde sobre os trechos.** Um modelo aberto da NVIDIA (Nemotron) recebe a pergunta e os trechos rotulados e devolve a ação, o texto e as citações.
 5. **Garantias no código, não só no prompt.** Resposta sem citação, citação de trecho que não foi recuperado, JSON inválido ou falha da IA viram **encaminhamento a uma pessoa**, nunca um erro nem um palpite. Pedidos para ignorar as fontes recebem a regra de volta, com as fontes.
-6. **Opcional: três modelos votando (ensemble).** Os mesmos trechos vão a três assistentes (Nemotron, Gemini e Nemotron com outra temperatura). Cada resposta passa antes pelas mesmas garantias, e a votação compara a ação e as citações, sem outra chamada de IA. Sem maioria, a pergunta é encaminhada. Fica desligado por padrão e é configurável pelo painel do admin, sem reiniciar o serviço.
+6. **Opcional: três modelos votando (ensemble).** Os mesmos trechos vão a três assistentes (Nemotron, Gemini e Nemotron com outra temperatura). Cada resposta passa antes pelas mesmas garantias, e a votação compara a ação e as citações, sem outra chamada de IA. Sem maioria, a pergunta é encaminhada. Fica desligado por padrão e é configurável pelo painel do admin, sem reiniciar o serviço. O Claude Sonnet (Anthropic) também é opcional pelo painel, como modelo único ou membro do ensemble.
 7. **Etapas em tempo real e voz.** O site mostra o trabalho enquanto ele acontece (pergunta entendida, trechos recuperados, resposta) e a Lina pode ler a resposta em voz alta (Magpie TTS da NVIDIA).
 8. **Registro.** Cada resposta é gravada na API, com as fontes, para a fila da equipe, as estatísticas e o histórico.
 
@@ -147,3 +147,4 @@ O edital só aceita dependências com licença permissiva (nada de GPL ou AGPL).
 | NVIDIA Nemotron 3.5 Embed | embeddings da busca | termos da API da NVIDIA (ver model card) |
 | NVIDIA Magpie TTS Multilingual | leitura da resposta em voz | termos da API da NVIDIA (ver model card) |
 | Google Gemini 2.5 Flash | só no ensemble, desligado por padrão | termos da API do Google (proprietário) |
+| Anthropic Claude Sonnet 5.5 | opcional, pelo painel (modelo único ou ensemble), desligado por padrão | termos da API da Anthropic (proprietário) |

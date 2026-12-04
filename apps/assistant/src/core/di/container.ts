@@ -56,6 +56,7 @@ export function setupContainer({ logger }: { logger: FastifyBaseLogger }) {
 		timeoutS: env.AI_TIMEOUT_S,
 		nvidia: ai,
 		geminiApiKey: env.GEMINI_API_KEY,
+		anthropicApiKey: env.ANTHROPIC_API_KEY,
 	};
 	const modelSettings = new ModelSettings({
 		options,

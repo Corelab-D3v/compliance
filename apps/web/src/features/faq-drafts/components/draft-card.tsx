@@ -142,9 +142,9 @@ export function DraftCard({
             onChange={(e) => onChange({ ...value, answer: e.target.value })}
             readOnly={!canEdit}
             maxLength={5000}
-            rows={4}
+            rows={3}
             aria-describedby={`${id}-rule`}
-            className={cn(field, "min-h-[112px] resize-y py-3 leading-relaxed")}
+            className={cn(field, "min-h-[96px] resize-y py-3 leading-relaxed")}
           />
         </div>
       </div>

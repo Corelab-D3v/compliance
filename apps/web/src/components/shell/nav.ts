@@ -23,7 +23,7 @@ export const NAV: NavGroup[] = [
         count: "pending",
       },
       { href: "/equipe/respostas", label: "Respostas", icon: "history" },
-      { href: "/equipe/faq", label: "Rascunhos do FAQ", icon: "bulb" },
+      { href: "/equipe/faq", label: "FAQ", icon: "bulb" },
       {
         href: "/equipe/seguranca",
         label: "Segurança",

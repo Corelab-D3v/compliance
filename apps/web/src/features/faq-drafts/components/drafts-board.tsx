@@ -76,7 +76,7 @@ export function DraftsBoard({ drafts, faq, canEdit }: DraftsBoardProps) {
     });
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <aside
         aria-labelledby="publish-title"
         className="card p-5 lg:sticky lg:top-[76px] lg:col-start-2 lg:row-start-1"

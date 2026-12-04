@@ -48,6 +48,9 @@ import {
 import { EvaluationsController } from "@/modules/evaluations/controllers/evaluations.controller.js";
 import { EvaluationsRepository } from "@/modules/evaluations/repositories/evaluations.repository.js";
 import { EvaluationsService } from "@/modules/evaluations/services/evaluations.service.js";
+import { FaqDraftsController } from "@/modules/faq-drafts/controllers/faq-drafts.controller.js";
+import { FaqDraftsRepository } from "@/modules/faq-drafts/repositories/faq-drafts.repository.js";
+import { FaqDraftsService } from "@/modules/faq-drafts/services/faq-drafts.service.js";
 import { HandoffsController } from "@/modules/handoffs/controllers/handoffs.controller.js";
 import { HandoffsRepository } from "@/modules/handoffs/repositories/handoffs.repository.js";
 import { HandoffsService } from "@/modules/handoffs/services/handoffs.service.js";
@@ -174,6 +177,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		conversationsRepository: asClass(ConversationsRepository).singleton(),
 		meRepository: asClass(MeRepository).singleton(),
 		settingsRepository: asClass(SettingsRepository).singleton(),
+		faqDraftsRepository: asClass(FaqDraftsRepository).singleton(),
 
 		// Services
 		interactionsService: asClass(InteractionsService).singleton(),
@@ -185,6 +189,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		conversationsService: asClass(ConversationsService).singleton(),
 		meService: asClass(MeService).singleton(),
 		settingsService: asClass(SettingsService).singleton(),
+		faqDraftsService: asClass(FaqDraftsService).singleton(),
 
 		// Controllers
 		interactionsController: asClass(InteractionsController).singleton(),
@@ -196,6 +201,7 @@ export function setupContainer(logger: FastifyBaseLogger) {
 		conversationsController: asClass(ConversationsController).singleton(),
 		meController: asClass(MeController).singleton(),
 		settingsController: asClass(SettingsController).singleton(),
+		faqDraftsController: asClass(FaqDraftsController).singleton(),
 	});
 
 	return container;

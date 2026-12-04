@@ -58,6 +58,7 @@ describe("interactions routes", () => {
 		list: vi.fn(),
 		getById: vi.fn(),
 		stats: vi.fn(),
+		metrics: vi.fn(),
 	};
 
 	beforeAll(async () => {
@@ -457,12 +458,55 @@ describe("interactions routes", () => {
 		expect(bad.statusCode).toBe(400);
 	});
 
+	it("GET /interaction/metrics valida o período e responde só agregados", async () => {
+		const zeros = {
+			total: 0,
+			responder: 0,
+			abster_e_encaminhar: 0,
+			manter_fontes: 0,
+			conversar: 0,
+		};
+		service.metrics.mockResolvedValue({
+			from: "2026-11-02",
+			to: "2026-11-08",
+			bucket: "week",
+			totals: {
+				...zeros,
+				abstentionRate: null,
+				latency: { p50: null, p90: null },
+			},
+			series: [{ start: "2026-11-02", ...zeros, latencyP50: null }],
+			models: [],
+			topHandoffs: [],
+		});
+		const res = await fastify.inject({
+			url: "/interaction/metrics?from=2026-11-02&to=2026-11-08&bucket=week",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.metrics).toHaveBeenCalledWith({
+			from: "2026-11-02",
+			to: "2026-11-08",
+			bucket: "week",
+		});
+		expect(service.getById).not.toHaveBeenCalled();
+		for (const q of [
+			"from=2026-11-09&to=2026-11-08",
+			"from=2025-01-01&to=2026-11-08",
+			"bucket=month",
+		]) {
+			const bad = await fastify.inject({ url: `/interaction/metrics?${q}` });
+			expect(bad.statusCode).toBe(400);
+		}
+		expect(service.metrics).toHaveBeenCalledTimes(1);
+	});
+
 	it("documenta as rotas no OpenAPI", () => {
 		const spec = fastify.swagger() as { paths: Record<string, unknown> };
 		expect(Object.keys(spec.paths)).toEqual(
 			expect.arrayContaining([
 				"/interaction",
 				"/interaction/stats",
+				"/interaction/metrics",
 				"/interaction/{id}",
 				"/handoff",
 				"/handoff/{id}",

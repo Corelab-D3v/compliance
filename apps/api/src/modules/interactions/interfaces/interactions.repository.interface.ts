@@ -3,6 +3,7 @@ import type {
 	AnswerAction,
 	CreateInteractionBody,
 	ListInteractionsQuery,
+	MetricsQuery,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
 
@@ -20,6 +21,19 @@ export interface IInteractionsRepository {
 	countByAction(
 		range: StatsQuery,
 	): Promise<Partial<Record<AnswerAction, number>>>;
+	/** Agregados do período (dias em São Paulo): baldes só onde houve interação, percentis e as perguntas encaminhadas mais recentes. */
+	metrics(
+		query: Required<Pick<MetricsQuery, "from" | "to">> &
+			Pick<MetricsQuery, "bucket">,
+	): Promise<{
+		buckets: ({ start: string; latencyP50: number | null } & Record<
+			AnswerAction,
+			number
+		>)[];
+		latency: { p50: number | null; p90: number | null };
+		models: { model: string | null; count: number }[];
+		handoffQuestions: string[];
+	}>;
 	/** Estado atual da fila (sem filtro de data). */
 	countHandoffsByStatus(): Promise<Partial<Record<Handoff["status"], number>>>;
 }

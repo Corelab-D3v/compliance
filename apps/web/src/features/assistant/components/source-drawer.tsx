@@ -85,7 +85,7 @@ export function SourceDrawer({
               <DocumentReader doc={doc} highlightItem={source.item} compact />
               <Link
                 href={`/documentos/${doc.id}`}
-                className="mt-6 inline-flex items-center gap-1.5 text-[13.5px] text-teal hover:underline"
+                className="mt-6 inline-flex items-center gap-1.5 text-[13.5px] text-teal hover:underline pointer-coarse:min-h-11"
               >
                 Abrir o documento inteiro <Icon name="arrowRight" size={14} />
               </Link>

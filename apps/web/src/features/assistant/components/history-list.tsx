@@ -155,7 +155,7 @@ export function HistoryList({
           type="button"
           onClick={() => more(page + 1)}
           disabled={state === "loading"}
-          className="mx-3 text-[13px] text-ink-soft hover:text-ink disabled:cursor-default"
+          className="mx-3 text-[13px] text-ink-soft hover:text-ink disabled:cursor-default pointer-coarse:min-h-11"
         >
           {state === "loading" ? "Carregando…" : "Ver mais"}
         </button>

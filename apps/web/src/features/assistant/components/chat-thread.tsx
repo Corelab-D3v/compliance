@@ -300,7 +300,7 @@ function Resposta({
         <button
           type="button"
           onClick={() => onRetry(turn)}
-          className="mt-1.5 inline-flex items-center gap-1 text-[13.5px] text-teal hover:underline"
+          className="mt-1.5 inline-flex items-center gap-1 text-[13.5px] text-teal hover:underline pointer-coarse:min-h-11"
         >
           Tentar de novo <Icon name="refresh" size={13} />
         </button>
@@ -333,7 +333,14 @@ function Resposta({
   const meta = (
     <>
       <DecisionChip action={a.action} />
-      <span>regras de {ref === todayInSaoPaulo() ? "hoje" : dmy(ref)}</span>
+      {/* Uma frase só no caso "hoje", para a tradução (EN) pegar a expressão inteira */}
+      <span>
+        {ref === todayInSaoPaulo() ? (
+          "regras de hoje"
+        ) : (
+          <>regras de {dmy(ref)}</>
+        )}
+      </span>
     </>
   );
   const { interactionId } = a;
@@ -347,7 +354,7 @@ function Resposta({
       meta={
         why || a.consensus ? (
           <details className="group/why text-[12.5px] text-ink-faint">
-            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
               {meta}
               <Icon
                 name="chevronDown"

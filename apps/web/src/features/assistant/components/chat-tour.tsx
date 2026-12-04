@@ -443,14 +443,14 @@ export function ChatTour({
               <button
                 type="button"
                 onClick={restart}
-                className="press inline-flex h-9 items-center gap-2 rounded-full border border-border-strong px-4 text-[13.5px] text-ink hover:bg-surface-2"
+                className="press inline-flex h-9 items-center gap-2 rounded-full border border-border-strong px-4 pointer-coarse:h-11 text-[13.5px] text-ink hover:bg-surface-2"
               >
                 <Icon name="refresh" size={15} /> Ver de novo
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="press inline-flex h-9 items-center gap-2 rounded-full bg-teal px-4 font-medium text-[13.5px] text-on-accent hover:bg-teal-strong"
+                className="press inline-flex h-9 items-center gap-2 rounded-full bg-teal px-4 pointer-coarse:h-11 font-medium text-[13.5px] text-on-accent hover:bg-teal-strong"
               >
                 Continuar conversando <Icon name="arrowRight" size={15} />
               </button>

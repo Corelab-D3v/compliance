@@ -85,7 +85,7 @@ export function ComposerQuote({
         type="button"
         onClick={onCancel}
         title="Cancelar resposta (Esc)"
-        className="grid size-8 shrink-0 place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-1"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-ink-faint transition-colors pointer-coarse:size-11 hover:bg-surface-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-1"
       >
         <Icon name="close" size={15} />
         <span className="sr-only">Cancelar resposta a {who}</span>

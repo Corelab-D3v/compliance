@@ -974,6 +974,7 @@ export const EN: Record<string, string> = {
   "recusado: {0}": "refused: {0}",
   "recusou o pedido": "refused the request",
   "regras de": "rules of",
+  "regras de hoje": "today's rules",
   "responde e cita o item certo": "answers and cites the right item",
   "responder ou manter as regras": "answer or keep the rules",
   "responder, encaminhar ou recusar": "answer, forward or refuse",

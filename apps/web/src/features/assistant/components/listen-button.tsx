@@ -34,7 +34,7 @@ async function fetchSpeech(interactionId: string) {
 
 /** Botão só de ícone das ações secundárias de uma resposta. */
 export const iconAction =
-  "grid size-8 place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-1 disabled:cursor-wait";
+  "grid size-8 place-items-center rounded-full text-ink-faint transition-colors pointer-coarse:size-11 hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-1 disabled:cursor-wait";
 
 type State = "idle" | "loading" | "paused" | "playing" | "error";
 

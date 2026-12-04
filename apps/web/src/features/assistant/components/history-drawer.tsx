@@ -32,7 +32,7 @@ export function HistoryDrawer({
         aria-label="Fechar conversas"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 animate-fade bg-ink/30"
+        className="absolute inset-0 animate-fade bg-scrim"
       />
       <div
         role="dialog"
@@ -46,7 +46,7 @@ export function HistoryDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-surface-3"
+            className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-surface-3 pointer-coarse:size-11"
           >
             <Icon name="close" size={18} />
           </button>

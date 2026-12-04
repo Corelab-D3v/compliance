@@ -126,7 +126,7 @@ export function HistoryList({
                     disabled={opening !== null}
                     title={`${c.firstQuestion} · ${timeBR(c.lastAt)}`}
                     className={cn(
-                      "flex h-9 w-full items-center gap-2 rounded-[8px] px-3 text-left text-[13.5px] transition-colors duration-150 disabled:cursor-default",
+                      "flex h-9 w-full items-center gap-2 rounded-[8px] px-3 text-left pointer-coarse:h-11 text-[13.5px] transition-colors duration-150 disabled:cursor-default",
                       active
                         ? "bg-surface-3 font-medium text-ink"
                         : "text-ink-soft hover:bg-surface-3/70 hover:text-ink",
@@ -155,7 +155,7 @@ export function HistoryList({
           type="button"
           onClick={() => more(page + 1)}
           disabled={state === "loading"}
-          className="mx-3 text-[13px] text-ink-soft hover:text-ink disabled:cursor-default"
+          className="mx-3 text-[13px] text-ink-soft hover:text-ink disabled:cursor-default pointer-coarse:min-h-11"
         >
           {state === "loading" ? "Carregando…" : "Ver mais"}
         </button>

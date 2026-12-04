@@ -60,9 +60,12 @@ const composerBox = () =>
 const dateChip = () =>
   document.querySelector("[data-tour=date] [role=dialog]:not(.invisible)") ??
   document.querySelector("[data-tour=date]");
+// Abaixo de lg o painel do documento não aparece: a prova fica no cartão da última resposta
 const citedPassage = () =>
-  document.querySelector(".chat-doc mark.hl-mark") ??
-  document.querySelector(".chat-doc [data-cited]");
+  matchMedia("(min-width: 1024px)").matches
+    ? (document.querySelector(".chat-doc mark.hl-mark") ??
+      document.querySelector(".chat-doc [data-cited]"))
+    : document.querySelector("[data-turn]:last-of-type [data-proof]");
 
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 const readMs = (s: Pick<Step, "title" | "text">) =>
@@ -231,13 +234,20 @@ const CARD_W = 320;
 function place(box: Box | null, cardH: number) {
   const W = window.innerWidth;
   const H = window.innerHeight;
-  if (!box) return { left: (W - 460) / 2, top: H / 2 - cardH / 2, wide: true };
+  // No celular o cartão encolhe até a tela (o CSS faz o mesmo min)
+  const cw = Math.min(CARD_W, W - 32);
+  if (!box)
+    return {
+      left: (W - Math.min(460, W - 32)) / 2,
+      top: H / 2 - cardH / 2,
+      wide: true,
+    };
   const clampY = (y: number) => Math.min(H - cardH - 96, Math.max(16, y));
-  const clampX = (x: number) => Math.min(W - CARD_W - 16, Math.max(16, x));
-  if (box.x + box.w + 16 + CARD_W < W)
+  const clampX = (x: number) => Math.min(W - cw - 16, Math.max(16, x));
+  if (box.x + box.w + 16 + cw < W)
     return { left: box.x + box.w + 16, top: clampY(box.y), wide: false };
-  if (box.x - 16 - CARD_W > 0)
-    return { left: box.x - 16 - CARD_W, top: clampY(box.y), wide: false };
+  if (box.x - 16 - cw > 0)
+    return { left: box.x - 16 - cw, top: clampY(box.y), wide: false };
   if (box.y + box.h + 16 + cardH < H - 80)
     return { left: clampX(box.x), top: box.y + box.h + 16, wide: false };
   return {
@@ -433,14 +443,14 @@ export function ChatTour({
               <button
                 type="button"
                 onClick={restart}
-                className="press inline-flex h-9 items-center gap-2 rounded-full border border-border-strong px-4 text-[13.5px] text-ink hover:bg-surface-2"
+                className="press inline-flex h-9 items-center gap-2 rounded-full border border-border-strong px-4 pointer-coarse:h-11 text-[13.5px] text-ink hover:bg-surface-2"
               >
                 <Icon name="refresh" size={15} /> Ver de novo
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="press inline-flex h-9 items-center gap-2 rounded-full bg-teal px-4 font-medium text-[13.5px] text-on-accent hover:bg-teal-strong"
+                className="press inline-flex h-9 items-center gap-2 rounded-full bg-teal px-4 pointer-coarse:h-11 font-medium text-[13.5px] text-on-accent hover:bg-teal-strong"
               >
                 Continuar conversando <Icon name="arrowRight" size={15} />
               </button>
@@ -450,7 +460,10 @@ export function ChatTour({
       </div>
 
       <div className="tour-bar">
-        <div className="flex items-center gap-1" aria-hidden="true">
+        <div
+          className="flex items-center gap-1 max-sm:hidden"
+          aria-hidden="true"
+        >
           {steps.map((s, k) => (
             <span
               key={s.title}
@@ -465,7 +478,7 @@ export function ChatTour({
             />
           ))}
         </div>
-        <span className="mx-1 h-4 w-px bg-on-accent/20" />
+        <span className="mx-1 h-4 w-px bg-on-accent/20 max-sm:hidden" />
         <button
           type="button"
           onClick={() => go(-1)}

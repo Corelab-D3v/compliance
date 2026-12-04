@@ -76,7 +76,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="public-header sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 sm:px-8 lg:h-[60px]">
+        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 max-sm:gap-1 sm:px-8 lg:h-[60px]">
           <Link
             href="/"
             transitionTypes={NAV_TAB}
@@ -85,7 +85,10 @@ export function PublicShell({ children }: { children: ReactNode }) {
           >
             <Wordmark />
           </Link>
-          <nav aria-label="Principal" className="flex items-center gap-1">
+          <nav
+            aria-label="Principal"
+            className="flex items-center gap-1 max-sm:gap-0"
+          >
             <Suspense fallback={<Links pathname="" />}>
               <ActiveLinks />
             </Suspense>

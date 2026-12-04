@@ -34,6 +34,7 @@ export function ProofCard({
 
   return (
     <div
+      data-proof
       className={cn(
         "overflow-hidden rounded-[12px] border border-border bg-surface",
         className,
@@ -68,7 +69,7 @@ export function ProofCard({
       </button>
       {doc ? (
         <div className="mt-3 border-border border-t bg-surface-2 px-4 pt-3 pb-2">
-          <p className="mb-2 flex flex-wrap justify-between gap-x-3 font-mono text-[11px] text-ink-soft">
+          <p className="mb-4 flex flex-wrap justify-between gap-x-3 font-mono text-[11px] text-ink-soft">
             <span>
               vigente de {dmyDate(doc.validFrom)}{" "}
               {doc.validTo ? `a ${dmyDate(doc.validTo)}` : "em diante"}

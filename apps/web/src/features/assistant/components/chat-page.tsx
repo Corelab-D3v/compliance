@@ -65,10 +65,13 @@ const useWide = () =>
   );
 
 const chip =
-  "inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-left text-[13.5px] text-ink transition-colors hover:bg-surface-2 disabled:opacity-50";
+  "inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 pointer-coarse:min-h-11 text-left text-[13.5px] text-ink transition-colors hover:bg-surface-2 disabled:opacity-50";
 
 const sideBtn =
   "flex h-10 w-full shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-full px-[11px] text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink";
+
+const mobileBtn =
+  "press grid size-11 place-items-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-ink";
 
 export function ChatPage() {
   const params = useSearchParams();
@@ -356,30 +359,49 @@ export function ChatPage() {
       <section
         id="lina-chat-page"
         aria-label="Conversa"
-        className="relative flex min-w-0 flex-1"
+        className="relative flex min-w-0 flex-1 flex-col"
         style={morph("lina-chat", "lina-morph")}
       >
-        <div className="absolute top-2 right-2 z-10 flex gap-1 lg:hidden">
+        {/* Abaixo de lg a barra lateral some: os controles dela ficam numa faixa própria, fora do thread */}
+        <div
+          className={cn(
+            "flex h-12 shrink-0 items-center gap-1 px-2 lg:hidden",
+            !empty && "border-border border-b",
+          )}
+        >
           <button
             type="button"
             onClick={() => setHistory(true)}
             aria-label="Conversas anteriores"
-            className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-surface-2"
+            title="Conversas anteriores"
+            className={mobileBtn}
           >
             <Icon name="history" size={19} />
           </button>
+          {docs.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setTour(true)}
+              aria-label="Modo apresentação"
+              title="Modo apresentação"
+              className={cn(mobileBtn, "ml-auto")}
+            >
+              <Icon name="play" size={18} />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={reset}
             aria-label="Nova conversa"
-            className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-surface-2"
+            title="Nova conversa"
+            className={cn(mobileBtn, docs.length === 0 && "ml-auto")}
           >
             <Icon name="plus" size={19} />
           </button>
         </div>
 
         {empty ? (
-          <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10">
+          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto px-4 py-10">
             <div
               aria-hidden="true"
               className="-z-10 pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_42%_at_50%_46%,var(--teal-soft),transparent)]"
@@ -433,7 +455,7 @@ export function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className="@container flex min-w-0 flex-1">
+          <div className="@container flex min-h-0 min-w-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <div className="relative min-h-0 flex-1">
                 {SHOW_SEARCH_STAGE && stage && stageTurn ? (
@@ -448,7 +470,7 @@ export function ChatPage() {
                 ) : null}
                 <div
                   ref={scrollRef}
-                  className="absolute inset-0 overflow-y-auto px-4 pt-14 pb-6 sm:px-8 lg:pt-8"
+                  className="absolute inset-0 overflow-y-auto px-4 pt-5 pb-6 sm:px-8 lg:pt-8"
                 >
                   <div className="mx-auto max-w-[740px]">
                     <ChatThread

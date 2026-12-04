@@ -51,7 +51,7 @@ export function SourceDrawer({
         aria-label="Fechar documento"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 animate-fade bg-ink/30"
+        className="absolute inset-0 animate-fade bg-scrim"
       />
       <div
         role="dialog"
@@ -68,7 +68,7 @@ export function SourceDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-surface-2"
+            className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-surface-2 pointer-coarse:size-11"
           >
             <Icon name="close" size={18} />
           </button>
@@ -85,7 +85,7 @@ export function SourceDrawer({
               <DocumentReader doc={doc} highlightItem={source.item} compact />
               <Link
                 href={`/documentos/${doc.id}`}
-                className="mt-6 inline-flex items-center gap-1.5 text-[13.5px] text-teal hover:underline"
+                className="mt-6 inline-flex items-center gap-1.5 text-[13.5px] text-teal hover:underline pointer-coarse:min-h-11"
               >
                 Abrir o documento inteiro <Icon name="arrowRight" size={14} />
               </Link>

@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import {
@@ -284,7 +291,7 @@ export function RulesDate({
 
   if (!tl)
     return (
-      <label className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-soft hover:bg-surface-2">
+      <label className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-soft hover:bg-surface-2 pointer-coarse:h-11">
         <Icon name="calendar" size={14} />
         <input
           type="date"
@@ -319,7 +326,7 @@ export function RulesDate({
         aria-haspopup="dialog"
         aria-label={`Regras de ${dmy(date)}. Mudar a data`}
         title="Data das regras usadas na resposta"
-        className="press inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-soft hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2"
+        className="press inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ink-soft hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 pointer-coarse:h-11"
       >
         <span
           className={cn("size-[7px] rounded-full transition-colors", DOT[era])}
@@ -335,20 +342,32 @@ export function RulesDate({
         />
       </button>
 
+      {/* No celular a régua vira folha de baixo: fundo escurecido que fecha ao tocar */}
+      <div
+        aria-hidden="true"
+        onPointerDown={() => onOpenChange(false)}
+        className={cn(
+          "fixed inset-0 z-40 bg-scrim transition-opacity duration-200 sm:hidden",
+          open ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+      />
       <div
         role="dialog"
         aria-label="Escolher a data das regras"
-        style={{ left: shift }}
+        style={{ "--shift": `${shift}px` } as CSSProperties}
         className={cn(
-          "absolute z-30 w-[min(600px,calc(100vw-2rem))] rounded-[16px] border border-border bg-surface p-4 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.28)] transition-[opacity,translate,scale] duration-200 ease-[var(--ease-out)]",
+          "z-50 rounded-t-[22px] border border-border bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_24px_48px_-20px_rgb(0_0_0/0.28)] transition-[opacity,translate,scale,display] transition-discrete duration-200 ease-[var(--ease-out)]",
+          "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:overflow-y-auto",
+          "sm:absolute sm:left-(--shift) sm:z-30 sm:w-[min(600px,calc(100vw-2rem))] sm:rounded-[16px]",
           up
-            ? "bottom-[calc(100%+10px)] origin-bottom-left"
-            : "top-[calc(100%+10px)] origin-top-left",
+            ? "sm:bottom-[calc(100%+10px)] sm:origin-bottom-left"
+            : "sm:top-[calc(100%+10px)] sm:origin-top-left",
+          // Fechado sai do layout (display) para não alargar a página; a saída ainda anima
           open
-            ? "translate-y-0 scale-100 opacity-100"
+            ? "translate-y-0 scale-100 opacity-100 max-sm:starting:translate-y-full sm:starting:scale-[0.97] starting:opacity-0"
             : cn(
-                "pointer-events-none invisible scale-[0.97] opacity-0",
-                up ? "translate-y-1" : "-translate-y-1",
+                "pointer-events-none invisible hidden opacity-0 max-sm:translate-y-full sm:scale-[0.97]",
+                up ? "sm:translate-y-1" : "sm:-translate-y-1",
               ),
         )}
       >
@@ -378,7 +397,7 @@ export function RulesDate({
               type="button"
               onClick={() => onChange(q.date)}
               className={cn(
-                "press h-7 rounded-full border px-2.5 text-[12.5px]",
+                "press h-7 rounded-full border px-2.5 text-[12.5px] pointer-coarse:h-11",
                 q.date === date
                   ? "border-ink bg-inverse text-on-inverse"
                   : "border-border bg-surface text-ink hover:bg-surface-2",

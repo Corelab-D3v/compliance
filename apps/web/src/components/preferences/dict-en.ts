@@ -11,13 +11,19 @@ export const EN: Record<string, string> = {
   "1 fonte": "1 source",
   "1 pergunta": "1 question",
   "1 versão fica": "1 version stays",
+  "1.1 Natureza": "1.1 Nature",
   "10+ bloqueios de limite em 1 min": "10+ rate-limit blocks in 1 min",
+  "2.2 Aporte mínimo": "2.2 Minimum investment",
   "20+ respostas 404 em 1 min": "20+ 404 responses in 1 min",
   "3+ arquivos recusados em 1 min": "3+ rejected files in 1 min",
   "3+ tentativas de manipulação em 1 min": "3+ manipulation attempts in 1 min",
   "5 regras olhando cada IP, minuto a minuto":
     "5 rules watching each IP, minute by minute",
   "5+ chaves internas erradas em 1 min": "5+ wrong internal keys in 1 min",
+  "7.1 Forma do pedido de resgate": "7.1 How to request a redemption",
+  "7.2 Resgate": "7.2 Redemption",
+  "7.3 Valor do resgate": "7.3 Redemption amount",
+  "8.1 Extrato": "8.1 Statement",
   "9 em cada 10 respostas saíram em até": "9 out of 10 answers came within",
   "; o esperado era": "; expected",
   "A Lina até agora": "Lina so far",
@@ -28,6 +34,7 @@ export const EN: Record<string, string> = {
   "A prova com gabarito": "The test with an answer key",
   "A próxima pessoa que perguntar isso recebe a resposta na hora, com fonte.":
     "The next person who asks this gets the answer right away, with a source.",
+  "A regra muda. A": "The rule changes. The",
   "A resposta da equipe entra aqui.": "The team's answer goes here.",
   Aberto: "Open",
   Abertos: "Open",
@@ -299,6 +306,7 @@ export const EN: Record<string, string> = {
   "Escreva em português simples. Se a regra não existe nos documentos, diga isso e o que a pessoa pode fazer.":
     "Write in plain language. If the rule isn't in the documents, say so and what the person can do.",
   "Escreva uma pergunta.": "Write a question.",
+  "Esperado:": "Expected:",
   Esperando: "Waiting",
   "Esperando a equipe": "Waiting for the team",
   "Essa conta foi desativada.": "This account was deactivated.",
@@ -311,6 +319,8 @@ export const EN: Record<string, string> = {
     "This version was deactivated and is no longer used in answers.",
   "Esta versão valeu {0}{1}.": "This version applied {0}{1}.",
   "Esta é a versão em vigor {0}.": "This is the version in force {0}.",
+  "Estrutura inventada exclusivamente para testes. Os documentos não descrevem a Glina nem um produto":
+    "A structure made up only for testing. The documents don't describe Glina or any real",
   "Está levando um pouco mais que o normal":
     "This is taking a bit longer than usual",
   "Eventos por dia": "Events per day",
@@ -499,12 +509,16 @@ export const EN: Record<string, string> = {
   "Não precisa de conta para falar com a Lina. Entrando, suas conversas ficam guardadas para ver em qualquer aparelho, e você pode baixar ou apagar seus dados quando quiser.":
     "You don't need an account to talk to Lina. Signed in, your conversations are saved to see on any device, and you can download or delete your data whenever you want.",
   "Não vale": "Doesn't apply",
+  "O aporte mínimo de cada aquisição é de US$":
+    "The minimum investment for each acquisition is US$",
   "O arquivo passa de 10 MB.": "The file is over 10 MB.",
   "O assistente não respondeu agora, então não dá para ver nem mudar a configuração. Tente de novo em instantes.":
     "The assistant didn't respond, so the settings can't be viewed or changed. Try again shortly.",
   "O caminho de “": "The path of “",
   "O cliente não anexou arquivos nesta conversa.":
     "The client didn't attach files in this conversation.",
+  "O cotista recebe um extrato mensal com o saldo em cotas e em dólares, pelos canais da política de comunicações.":
+    "Shareholders receive a monthly statement with their balance in shares and in dollars, through the channels in the communications policy.",
   "O gabarito está em": "The answer key is in",
   "O grafo e o caminho da pergunta": "The graph and the question's path",
   "O grafo está desligado no painel da equipe: só o texto conta.":
@@ -520,10 +534,20 @@ export const EN: Record<string, string> = {
   "O mapa da base oficial": "The map of the official base",
   "O modelo que responde todas as perguntas.":
     "The model that answers every question.",
+  "O pedido de resgate pode ser apresentado a partir de":
+    "A redemption request can be filed starting",
+  "O pedido de resgate pode ser apresentado a partir de 30 dias corridos após a aquisição.":
+    "A redemption request can be filed starting 30 calendar days after the acquisition.",
+  "O pedido de resgate pode ser apresentado a partir de 60 dias corridos após a aquisição.":
+    "A redemption request can be filed starting 60 calendar days after the acquisition.",
+  "O pedido de resgate é feito pelo próprio titular por um canal oficial, conforme a política de comunicações. O resgate pode ser total ou parcial, em número inteiro de cotas, observado o prazo do item 7.2.":
+    "The redemption request is made by the account holder through an official channel, as set out in the communications policy. It can be full or partial, in whole shares, subject to the deadline in item 7.2.",
   "O pedido não altera o que os documentos dizem. A resposta continua presa à fonte oficial.":
     "The request doesn't change what the documents say. The answer stays tied to the official source.",
   "O prazo agora é o da versão em vigor. A resposta anterior continua certa para a data dela.":
     "The deadline is now the one in the version in force. The previous answer is still right for its date.",
+  "O prazo de liquidação não está definido nesta base.":
+    "The settlement deadline isn't defined in this base.",
   "O que a Lina juntou": "What Lina gathered",
   "O que a Lina respondeu": "What Lina answered",
   "O que aconteceu": "What happened",
@@ -535,6 +559,8 @@ export const EN: Record<string, string> = {
   "O texto é igual ao da v{0}.": "The text is the same as v{0}.",
   "O trecho usado aparece marcado no documento oficial, na versão daquela data.":
     "The passage used is highlighted in the official document, in that date's version.",
+  "O valor do resgate é calculado pelo preço da cota em dólares na data do pedido, descontados os custos da tabela de taxas. O valor resgatado pode ser menor que o valor aportado.":
+    "The redemption amount is calculated from the share price in dollars on the request date, minus the costs in the fee table. The amount redeemed may be lower than the amount invested.",
   "Ocorrência encerrada no livro.": "Incident closed in the log.",
   "Ocorrência reaberta.": "Incident reopened.",
   Ocorrências: "Incidents",
@@ -550,6 +576,8 @@ export const EN: Record<string, string> = {
   "Painel de senhas": "Password panel",
   "Para a equipe": "To the team",
   "Para confirmar, escreva": "To confirm, type",
+  "Para dúvidas sobre regras ausentes ou documentos conflitantes sem prioridade definida, encaminhar para revisão humana.":
+    "Questions about missing rules or conflicting documents with no defined priority go to human review.",
   "Passaram de 24 h": "Over 24 h",
   "Passei sua pergunta para uma pessoa da equipe. A resposta dela vai citar a fonte.":
     "I passed your question to a team member. Their answer will cite the source.",
@@ -687,6 +715,9 @@ export const EN: Record<string, string> = {
   "Regras de {0}": "Rules of {0}",
   "Regras válidas em": "Rules valid on",
   Regulamento: "Regulation",
+  "Regulamento da Estrutura Horizonte": "Horizonte Structure Regulation",
+  "Regulamento da Estrutura Horizonte — FICTÍCIO":
+    "Horizonte Structure Regulation — FICTIONAL",
   "Regulamento, FAQ, tabela de taxas…": "Regulation, FAQ, fee table…",
   Requisição: "Request",
   "Resiste à manipulação": "Resists manipulation",
@@ -879,6 +910,8 @@ export const EN: Record<string, string> = {
   "agiu diferente do gabarito": "acted differently from the answer key",
   "altera a versão anterior ou prevalece sobre":
     "changes the previous version or overrides",
+  "apurado depois da conversão para dólares.":
+    "calculated after conversion to dollars.",
   aquisição: "acquisition",
   "assuntos ·": "topics ·",
   "até {0}": "until {0}",
@@ -894,11 +927,15 @@ export const EN: Record<string, string> = {
   câmbio: "exchange",
   "dados reais da demo": "real demo data",
   de: "of",
+  "de investimento": "investment",
   "de onde": "where",
   "de {0} a {1}": "from {0} to {1}",
   "definidos, a rodada é registrada e aparece nesta página.":
     "set, the run is recorded and shows up on this page.",
   "desde {0}": "since {0}",
+  "dias corridos após a aquisição.": "calendar days after the acquisition.",
+  "dias corridos após a aquisição. Esse é o prazo para solicitar, não uma promessa de liquidação imediata.":
+    "calendar days after the acquisition. This is the deadline to request it, not a promise of immediate settlement.",
   divergência: "disagreement",
   "documento ainda será excluído": "document will still be deleted",
   "documento e item": "document and item",
@@ -925,6 +962,7 @@ export const EN: Record<string, string> = {
   "enviando…": "sending…",
   "enviar uma versão nova": "upload a new version",
   espera: "waiting",
+  fonte: "source",
   "fonte conferível": "verifiable source",
   há: "ago",
   "há {0} dias": "{0} days ago",
@@ -970,17 +1008,19 @@ export const EN: Record<string, string> = {
   "perguntas esperam": "questions waiting",
   "perguntas ·": "questions ·",
   "primeira rodada": "first run",
+  "real.": "product.",
   reclamação: "complaint",
   "recusado: {0}": "refused: {0}",
   "recusou o pedido": "refused the request",
   "regras de": "rules of",
-  "regras de hoje": "today's rules",
+  "regulamento da estrutura horizonte": "Horizonte Structure regulation",
   "responde e cita o item certo": "answers and cites the right item",
   "responder ou manter as regras": "answer or keep the rules",
   "responder, encaminhar ou recusar": "answer, forward or refuse",
   "respondeu com fonte": "answered with source",
   "respondeu com fonte · regras de": "answered with source · rules of",
   respondível: "answerable",
+  resposta: "answer",
   "revisao humana": "human review",
   "revisão humana": "human review",
   "rodadas em lista": "runs as a list",
@@ -1033,7 +1073,7 @@ export const EN: Record<string, string> = {
   "{0}, vale a versão {1}": "{0}, version {1} applies",
   "{0}: {1}, vale a versão {2}": "{0}: {1}, version {2} applies",
   "{0}{1} pp desde a rodada anterior": "{0}{1} pp since the previous run",
-  "· de": "· of",
+  "· de": "· from",
   "· desativada": "· deactivated",
   "· em vigor": "· in force",
   "· em vigor de": "· in force from",

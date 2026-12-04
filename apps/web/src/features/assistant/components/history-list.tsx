@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { dateBR, dayKey, timeBR } from "@/lib/format";
+import { localConversations } from "../lib/local-history";
 import {
   loadConversation,
-  loadConversations,
+  loadHistory,
 } from "../services/conversations.action";
 import type { Conversation, ConversationSummary } from "../types";
 
@@ -37,7 +38,7 @@ export function HistoryList({
 
   const more = useCallback(async (next: number) => {
     setState("loading");
-    const res = await loadConversations(next);
+    const res = await loadHistory(next, localConversations());
     if (!res) return setState("error");
     setItems((prev) => {
       const seen = new Set(prev.map((i) => i.id));

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { container } from "@/core/di/container.js";
+import { requireAdmin } from "@/infra/plugins/auth.plugin.js";
 import { requireInternalKey } from "@/infra/plugins/internal-key.js";
 import type { ConversationsController } from "@/modules/conversations/controllers/conversations.controller.js";
 import {
@@ -26,17 +27,18 @@ export async function conversationsRoutes(app: FastifyInstance) {
 	fastify.get(
 		"",
 		{
-			// Perguntas de visitantes: só o servidor do site lê, com a chave
-			preValidation: requireInternalKey,
+			// Lista de TODOS os visitantes: só a equipe (admin), além da chave. O chat usa /me ou o id.
+			preValidation: [requireInternalKey, requireAdmin],
 			schema: {
 				tags: ["Conversations"],
 				summary: "Lista conversas (última atividade primeiro)",
 				description:
-					"Uma linha por conversa: início, última troca, número de trocas, primeira pergunta e IP mascarado da primeira troca. Exige o header x-internal-key.",
+					"Uma linha por conversa: início, última troca, número de trocas, primeira pergunta e IP mascarado da primeira troca. Exige o header x-internal-key e login de admin (401 sem chave ou token, 403 sem a claim).",
 				querystring: ListConversationsQuerySchema,
 				response: {
 					200: PaginatedConversationsSchema,
 					401: ErrorResponseSchema,
+					403: ErrorResponseSchema,
 				},
 			},
 		},

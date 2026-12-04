@@ -19,6 +19,7 @@ import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
 import { ConversationsController } from "@/modules/conversations/controllers/conversations.controller.js";
 import type { IConversationsService } from "@/modules/conversations/interfaces/conversations.service.interface.js";
+import { ADMIN, registerFakeAuth, USER } from "@/testing/fake-auth.js";
 import { conversationsRoutes } from "./index.js";
 
 const KEY = "test-internal-key-0123456789abcdef";
@@ -74,6 +75,7 @@ describe("conversations routes", () => {
 		fastify.setSerializerCompiler(serializerCompiler);
 		await fastify.register(swaggerPlugin);
 		await fastify.register(errorHandlerPlugin);
+		await registerFakeAuth(fastify);
 		await fastify.register(conversationsRoutes, { prefix: "/conversation" });
 		await fastify.ready();
 	});
@@ -139,6 +141,43 @@ describe("conversations routes", () => {
 			}
 		expect(service.list).not.toHaveBeenCalled();
 		expect(service.getById).not.toHaveBeenCalled();
+	});
+
+	it("lista de todas as conversas é só da equipe: chave sem token é 401, sem admin é 403", async () => {
+		const list = (headers: Record<string, string>) =>
+			fastify.inject({ url: "/conversation", headers });
+		expect((await list(AUTH)).statusCode).toBe(401);
+		expect(
+			(await list({ ...AUTH, authorization: "Bearer x" })).statusCode,
+		).toBe(401);
+		expect((await list({ ...AUTH, ...USER })).statusCode).toBe(403);
+		// Admin sem a chave também não passa
+		expect((await list(ADMIN)).statusCode).toBe(401);
+		expect(service.list).not.toHaveBeenCalled();
+	});
+
+	it("detalhe, contexto e team-reply seguem só com a chave, sem login (assistente e chat)", async () => {
+		service.getById.mockResolvedValue({
+			id,
+			startedAt: at,
+			lastAt: at,
+			turns: [turn],
+			teamReplies: [],
+		});
+		service.context.mockResolvedValue({ turns: [] });
+		service.teamReplies.mockResolvedValue({
+			checkedAt: at,
+			waiting: 0,
+			data: [],
+		});
+		for (const url of [
+			`/conversation/${id}`,
+			`/conversation/${id}/context?clientIp=200.1.2.3`,
+			`/conversation/${id}/team-reply`,
+		])
+			expect((await fastify.inject({ url, headers: AUTH })).statusCode).toBe(
+				200,
+			);
 	});
 
 	it("GET /conversation/:id inexistente é 404", async () => {
@@ -230,7 +269,7 @@ describe("conversations routes", () => {
 		});
 		const res = await fastify.inject({
 			url: "/conversation?page=1&limit=20",
-			headers: AUTH,
+			headers: { ...AUTH, ...ADMIN },
 		});
 		expect(res.statusCode).toBe(200);
 		expect(service.list).toHaveBeenCalledWith({ page: 1, limit: 20 });

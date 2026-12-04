@@ -61,7 +61,7 @@ export function ConversationFiles() {
 
 /** Texto fixo perto do clipe e o botão de encerrar (exclui os documentos na hora). */
 export function FilesPrivacy() {
-  const { files, turns, reset } = useLinaChat();
+  const { files, turns, finish } = useLinaChat();
   return (
     <p className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-[11.5px] text-ink-soft">
       <Icon name="shield" size={14} />
@@ -69,7 +69,7 @@ export function FilesPrivacy() {
       {turns.length || files.length ? (
         <button
           type="button"
-          onClick={reset}
+          onClick={finish}
           className="rounded text-teal-strong underline underline-offset-2 hover:text-ink dark:text-teal"
         >
           Encerrar conversa

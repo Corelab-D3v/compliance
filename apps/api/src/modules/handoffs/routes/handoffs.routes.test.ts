@@ -128,6 +128,33 @@ describe("handoffs routes", () => {
 		);
 	});
 
+	it("leitura sem admin não traz o conversationId da pergunta; com admin traz", async () => {
+		const conv = "9d1e2f3a-1c7b-4e11-8b6f-3a526a3f4f1e";
+		const withConv = {
+			...handoff,
+			interaction: { ...handoff.interaction, conversationId: conv },
+		};
+		service.getById.mockResolvedValue(withConv);
+		service.list.mockResolvedValue({
+			data: [withConv],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+		});
+		for (const url of ["/handoff", `/handoff/${id}`]) {
+			for (const headers of [{}, USER]) {
+				const res = await fastify.inject({ url, headers });
+				expect(res.statusCode).toBe(200);
+				expect(res.body).not.toContain(conv);
+			}
+			expect((await fastify.inject({ url, headers: ADMIN })).body).toContain(
+				conv,
+			);
+		}
+		expect(
+			(await fastify.inject({ url: `/handoff/${id}` })).json().interaction
+				.conversationId,
+		).toBeNull();
+	});
+
 	it("filtra a fila por status", async () => {
 		service.list.mockResolvedValue({
 			data: [],

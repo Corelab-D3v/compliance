@@ -6,7 +6,10 @@ import type {
 	ListInteractionsQuery,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
-import { withMaskedClientIp as toPublic } from "@/shared/mask-ip.js";
+import {
+	withMaskedClientIp as toPublic,
+	toPublicInteraction,
+} from "@/shared/mask-ip.js";
 
 export class InteractionsController {
 	private service: IInteractionsService;
@@ -35,14 +38,23 @@ export class InteractionsController {
 		reply: FastifyReply,
 	) => {
 		const { data, meta } = await this.service.list(request.query);
-		return reply.send({ data: data.map(toPublic), meta });
+		const admin = request.user?.admin === true;
+		return reply.send({
+			data: data.map((i) => toPublicInteraction(i, admin)),
+			meta,
+		});
 	};
 
 	getById = async (
 		request: FastifyRequest<{ Params: InteractionParams }>,
 		reply: FastifyReply,
 	) => {
-		return reply.send(toPublic(await this.service.getById(request.params.id)));
+		return reply.send(
+			toPublicInteraction(
+				await this.service.getById(request.params.id),
+				request.user?.admin === true,
+			),
+		);
 	};
 
 	stats = async (

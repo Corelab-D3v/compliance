@@ -12,6 +12,7 @@ import {
 } from "react";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
+import { forgetConversation, rememberConversation } from "../lib/local-history";
 import { mergeTeamReplies } from "../lib/team-reply";
 import { askLina } from "../services/ask.action";
 import type {
@@ -35,6 +36,8 @@ type LinaChat = {
   ask: (raw: string, referenceDate?: string) => boolean;
   /** Encerra a conversa atual (exclui os arquivos na API) e começa outra. */
   reset: () => void;
+  /** Como reset, e a conversa sai do histórico local (botão "Encerrar conversa"). */
+  finish: () => void;
   open: (c: Conversation) => void;
   /** Junta respostas da equipe nas trocas (upsert por interactionId). */
   applyTeamReplies: (replies: TeamReply[]) => void;
@@ -78,6 +81,8 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     if (!idRef.current) {
       idRef.current = crypto.randomUUID();
       setConversationId(idRef.current);
+      // Histórico do visitante sem login: só o que este navegador criou
+      rememberConversation(idRef.current);
     }
     return idRef.current;
   }, []);
@@ -204,10 +209,17 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       );
   }, []);
 
+  // "Nova conversa": a anterior continua no histórico deste navegador
   const reset = useCallback(() => {
     end();
     setTurns([]);
   }, [end]);
+
+  // "Encerrar conversa": além de limpar, tira a conversa do histórico deste navegador
+  const finish = useCallback(() => {
+    if (idRef.current) forgetConversation(idRef.current);
+    reset();
+  }, [reset]);
 
   const open = useCallback(
     (c: Conversation) => {
@@ -245,6 +257,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       turns,
       ask,
       reset,
+      finish,
       open,
       applyTeamReplies,
       attach,
@@ -259,6 +272,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       turns,
       ask,
       reset,
+      finish,
       open,
       applyTeamReplies,
       attach,

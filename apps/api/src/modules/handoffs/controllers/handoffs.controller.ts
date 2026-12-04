@@ -6,12 +6,20 @@ import type {
 	ListHandoffsQuery,
 	UpdateHandoffBody,
 } from "@/modules/handoffs/schemas/index.js";
-import { withMaskedClientIp } from "@/shared/mask-ip.js";
+import { toPublicInteraction } from "@/shared/mask-ip.js";
 
-/** Rota pública: IP de quem perguntou mascarado (LGPD). */
-const toPublic = <T extends { interaction: { clientIp: string | null } }>(
+/** Rota pública: IP de quem perguntou mascarado (LGPD); conversationId só para admin. */
+const toPublic = <
+	T extends {
+		interaction: { clientIp: string | null; conversationId: string | null };
+	},
+>(
 	h: T,
-): T => ({ ...h, interaction: withMaskedClientIp(h.interaction) });
+	request: FastifyRequest,
+): T => ({
+	...h,
+	interaction: toPublicInteraction(h.interaction, request.user?.admin === true),
+});
 
 export class HandoffsController {
 	private service: IHandoffsService;
@@ -24,13 +32,16 @@ export class HandoffsController {
 		reply: FastifyReply,
 	) => {
 		const { data, meta } = await this.service.list(request.query);
-		return reply.send({ data: data.map(toPublic), meta });
+		return reply.send({ data: data.map((h) => toPublic(h, request)), meta });
 	};
 
 	getById = async (
 		request: FastifyRequest<{ Params: HandoffParams }>,
 		reply: FastifyReply,
-	) => reply.send(toPublic(await this.service.getById(request.params.id)));
+	) =>
+		reply.send(
+			toPublic(await this.service.getById(request.params.id), request),
+		);
 
 	update = async (
 		request: FastifyRequest<{ Params: HandoffParams; Body: UpdateHandoffBody }>,
@@ -43,6 +54,7 @@ export class HandoffsController {
 					request.body,
 					uidOf(request),
 				),
+				request,
 			),
 		);
 }

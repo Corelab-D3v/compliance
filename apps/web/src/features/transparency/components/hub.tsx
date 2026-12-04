@@ -237,7 +237,7 @@ export function RunStrip({
               />
               <span
                 role="tooltip"
-                className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-10 hidden w-max max-w-[240px] -translate-x-1/2 rounded-[8px] bg-ink px-3 py-2 text-left text-[12px] text-on-accent shadow-lg group-hover:block group-focus-visible:block"
+                className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-10 hidden w-max max-w-[240px] -translate-x-1/2 rounded-[8px] bg-inverse px-3 py-2 text-left text-[12px] text-on-inverse shadow-lg group-hover:block group-focus-visible:block"
               >
                 <span className="block font-medium">{e.promptVersion}</span>
                 <span className="block opacity-75">

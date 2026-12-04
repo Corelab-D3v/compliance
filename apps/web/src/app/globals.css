@@ -36,6 +36,8 @@
   --peach: #f6dcc0;
   --callout: #f7f7f5;
   --on-accent: #ffffff;
+  --inverse: #1f1f1e;
+  --on-inverse: #ffffff;
   --hatch: #ececea;
 
   --pill-green: #e6f4ea;
@@ -78,6 +80,77 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15171b;
+  --surface: #1b1d22;
+  --surface-2: #1f2126;
+  --surface-3: #272a30;
+  --border: #2a2d33;
+  --border-strong: #383c43;
+  --ink: #ececea;
+  --ink-soft: #a9adb4;
+  --ink-faint: #868a91;
+
+  --sidebar: #1a1c20;
+  --sidebar-2: #22252a;
+  --sidebar-ink: #ececea;
+  --sidebar-ink-soft: #a1a5ac;
+
+  --teal: #3f87ee;
+  --teal-strong: #2f74d6;
+  --teal-soft: #1b2a40;
+  --teal-mist: #2c4a72;
+  --orange: #e0834a;
+  --orange-strong: #f09a63;
+  --orange-soft: #33241a;
+  --amber: #5b9cf2;
+  --amber-soft: #1b2a40;
+  --amber-ink: #9cc3f7;
+  --peach: #4a3524;
+  --callout: #1f2126;
+  --on-accent: #ffffff;
+  --inverse: #ececea;
+  --on-inverse: #15171b;
+  --hatch: #2a2d33;
+
+  --pill-green: #17301f;
+  --pill-green-ink: #6fd49b;
+  --pill-orange: #33241a;
+  --pill-orange-ink: #f0a06a;
+  --pill-blue: #1b2a40;
+  --pill-blue-ink: #9cc3f7;
+  --pill-gray: #272a30;
+  --pill-gray-ink: #b4b8bf;
+  --pill-purple: #3a1d1b;
+  --pill-purple-ink: #f28b82;
+
+  --file-pdf: #ef6a55;
+  --file-md: #5b9cf2;
+  --file-xls: #5cc48a;
+  --file-doc: #7fb0f5;
+
+  --series-1: #5b9cf2;
+  --series-2: #2f5f9e;
+  --series-3: #6b6f77;
+  --series-4: #e0834a;
+
+  --graph-1: #5b9cf2;
+  --graph-2: #f08a4b;
+  --graph-3: #2ec4a0;
+  --graph-4: #a78bfa;
+  --graph-5: #f06292;
+  --graph-6: #e6b93a;
+  --graph-7: #5bb8e0;
+  --graph-concept: #6b6f77;
+  --graph-edge: #33373e;
+
+  --danger: #f0715c;
+  --success: #5cc48a;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -110,6 +183,8 @@
   --color-peach: var(--peach);
   --color-callout: var(--callout);
   --color-on-accent: var(--on-accent);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
   --color-pill-green: var(--pill-green);
   --color-pill-green-ink: var(--pill-green-ink);
   --color-pill-orange: var(--pill-orange);
@@ -1220,8 +1295,8 @@ body {
   align-items: center;
   gap: 4px;
   border-radius: 999px;
-  background: var(--ink);
-  color: var(--on-accent);
+  background: var(--inverse);
+  color: var(--on-inverse);
   padding: 6px 8px 6px 14px;
   box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.5);
   pointer-events: auto;
@@ -1387,12 +1462,12 @@ html[data-home] .public-header {
   backdrop-filter: none;
   color: var(--on-accent);
 }
-html[data-home] .public-header a {
+html[data-home] .public-header :is(a, .pref-btn) {
   color: rgb(255 255 255 / 0.92);
   background: transparent;
   border-color: rgb(255 255 255 / 0.35);
 }
-html[data-home] .public-header a:hover {
+html[data-home] .public-header :is(a, .pref-btn):hover {
   background: rgb(255 255 255 / 0.14);
 }
 html[data-home] .public-header .brand-mark {
@@ -1542,5 +1617,47 @@ html.vt-hero::view-transition-old(chat-doc) {
   .hl-mark,
   .doc-skeleton {
     animation: none;
+  }
+}
+
+@property --reveal {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+html.theme-reveal * {
+  /* biome-ignore lint/complexity/noImportantStyles: vence os nomes inline do morph */
+  view-transition-name: none !important;
+}
+html.theme-reveal::view-transition {
+  pointer-events: none;
+}
+html.theme-reveal::view-transition-old(root),
+html.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  transform-origin: var(--reveal-x) var(--reveal-y);
+}
+html.theme-reveal::view-transition-new(root) {
+  z-index: 1;
+  mask-image: radial-gradient(
+    circle at var(--reveal-x) var(--reveal-y),
+    #000 calc(var(--reveal) - var(--reveal-feather)),
+    transparent var(--reveal)
+  );
+}
+
+:root:not([data-theme="dark"]) .hero-night,
+:root[data-theme="dark"] .hero-day {
+  display: none;
+}
+
+html[data-lang="en"]:not([data-i18n-ready]) body {
+  opacity: 0;
+  animation: i18n-fallback 0s 2.5s forwards;
+}
+@keyframes i18n-fallback {
+  to {
+    opacity: 1;
   }
 }

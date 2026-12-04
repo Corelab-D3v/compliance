@@ -51,7 +51,7 @@ export function AccountMenu({ team = true }: { team?: boolean }) {
             ? `/equipe/entrar?volta=${encodeURIComponent(pathname)}`
             : "/entrar?volta=/minha-conta"
         }
-        className="inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink max-sm:px-2.5"
+        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-[8px] px-3 text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink max-sm:px-2"
       >
         {team ? <Icon name="users" size={16} className="sm:hidden" /> : null}
         <span className={team ? "max-sm:sr-only" : undefined}>Entrar</span>

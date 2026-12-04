@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { RevealObserver } from "@/components/motion/reveal-observer";
+import { Translator } from "@/components/preferences/translator";
 import { AuthSync } from "@/features/auth/components/auth-sync";
 import "./globals.css";
 
@@ -19,9 +20,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
-  colorScheme: "light",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#15171b" },
+  ],
+  colorScheme: "light dark",
 };
+
+const PREFERENCES = `try{var d=document.documentElement,t=localStorage.getItem("lina:theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("lina:lang")==="en"){d.dataset.lang="en";d.lang="en"}}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -31,10 +37,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
+      {/* biome-ignore lint/style/noHeadElement: layout raiz do App Router */}
+      <head>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: tema e idioma antes da primeira pintura
+          dangerouslySetInnerHTML={{ __html: PREFERENCES }}
+        />
+      </head>
       <body className="min-h-dvh font-sans text-[14px] text-ink antialiased">
         {children}
         <AuthSync />
         <RevealObserver />
+        <Translator />
       </body>
     </html>
   );

@@ -204,7 +204,7 @@ function Ruler({
             )}
             style={{ left: `${at * 100}%` }}
           >
-            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[6px] bg-ink px-1.5 py-0.5 font-semibold text-[11px] text-on-accent tabular-nums">
+            <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[6px] bg-inverse px-1.5 py-0.5 font-semibold text-[11px] text-on-inverse tabular-nums">
               {dmy(shown)}
             </span>
           </div>
@@ -380,7 +380,7 @@ export function RulesDate({
               className={cn(
                 "press h-7 rounded-full border px-2.5 text-[12.5px]",
                 q.date === date
-                  ? "border-ink bg-ink text-on-accent"
+                  ? "border-ink bg-inverse text-on-inverse"
                   : "border-border bg-surface text-ink hover:bg-surface-2",
               )}
             >

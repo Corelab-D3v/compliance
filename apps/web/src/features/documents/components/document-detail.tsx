@@ -250,7 +250,7 @@ export async function DocumentDetail({
                       className={cn(
                         "flex items-center gap-2 rounded-[8px] px-3 py-2 text-[13.5px] transition-colors",
                         open
-                          ? "bg-ink text-on-accent"
+                          ? "bg-inverse text-on-inverse"
                           : "border border-border text-teal hover:bg-surface-2",
                       )}
                     >

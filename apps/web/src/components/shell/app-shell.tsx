@@ -6,6 +6,7 @@ import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { NavPill } from "@/components/motion/nav-pill";
 import { PageTransition } from "@/components/motion/page-transition";
 import { NAV_TAB } from "@/components/motion/transition-types";
+import { PreferenceToggles } from "@/components/preferences/preference-toggles";
 import { Wordmark } from "@/components/ui/brand";
 import { Icon } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
@@ -107,11 +108,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               href="/"
               transitionTypes={NAV_TAB}
-              className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2 max-sm:px-2"
+              className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2 max-sm:ml-0 max-sm:px-2"
             >
               <Icon name="arrowLeft" size={16} />
               <span className="max-sm:sr-only">Voltar ao site</span>
             </Link>
+            <PreferenceToggles />
             <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
             <Suspense>
               <AccountMenu />

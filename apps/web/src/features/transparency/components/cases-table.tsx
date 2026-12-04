@@ -81,7 +81,7 @@ export function CasesTable({ rows }: { rows: ReportRow[] }) {
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className="h-8 rounded-full border border-border bg-surface px-3 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-accent"
+              className="h-8 rounded-full border border-border bg-surface px-3 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-inverse aria-pressed:text-on-inverse"
             >
               {FILTER_LABEL[f]}{" "}
               <span className="ml-0.5 opacity-60">{count}</span>

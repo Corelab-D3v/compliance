@@ -625,7 +625,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                     className={cn(
                       "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] transition-colors",
                       on
-                        ? "border-ink bg-ink text-on-accent"
+                        ? "border-ink bg-inverse text-on-inverse"
                         : "border-border text-ink-soft hover:border-border-strong hover:text-ink",
                     )}
                   >
@@ -904,7 +904,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                     className={cn(
                       "h-7 rounded-full px-3 transition-colors",
                       layout === l
-                        ? "bg-ink text-on-accent"
+                        ? "bg-inverse text-on-inverse"
                         : "text-ink-soft hover:text-ink",
                     )}
                   >
@@ -945,7 +945,7 @@ export function GraphExplorer({ graph }: { graph: PlacedGraph }) {
                     className={cn(
                       "h-7 rounded-full px-3 transition-colors",
                       mode === m
-                        ? "bg-ink text-on-accent"
+                        ? "bg-inverse text-on-inverse"
                         : "text-ink-soft hover:text-ink",
                     )}
                   >
@@ -1222,7 +1222,7 @@ function Panel({
                     "mt-px grid h-5 min-w-7 shrink-0 place-items-center rounded-[6px] font-semibold text-[11px] tabular-nums",
                     mode === "grafo" && onlyGraph?.has(i)
                       ? "bg-teal text-on-accent"
-                      : "bg-ink text-on-accent",
+                      : "bg-inverse text-on-inverse",
                   )}
                 >
                   S{rank}

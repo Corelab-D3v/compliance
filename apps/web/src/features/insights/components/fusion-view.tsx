@@ -446,7 +446,7 @@ function FusedRow({
         onClick={() => w.i != null && onPick(w.i)}
         className="flex w-full items-start gap-3 rounded-[8px] px-2 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-teal disabled:hover:bg-transparent"
       >
-        <span className="mt-px grid h-5 min-w-7 shrink-0 place-items-center rounded-[6px] bg-ink font-semibold text-[11px] text-on-accent tabular-nums">
+        <span className="mt-px grid h-5 min-w-7 shrink-0 place-items-center rounded-[6px] bg-inverse font-semibold text-[11px] text-on-inverse tabular-nums">
           S{h.rank}
         </span>
         <span className="min-w-0 flex-1">

@@ -92,7 +92,7 @@ export function HeroProduct({
               className={cn(
                 "h-7 rounded-full px-3 text-[12.5px] tabular-nums transition-[background-color,color] duration-200",
                 n === i
-                  ? "bg-ink text-on-accent"
+                  ? "bg-inverse text-on-inverse"
                   : "text-ink-soft hover:bg-surface-2 hover:text-ink",
               )}
             >

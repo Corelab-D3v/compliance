@@ -144,7 +144,7 @@ export function LoginForm({ team = true }: { team?: boolean }) {
         <button
           type="submit"
           disabled={disabled}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-ink font-medium text-[14.5px] text-on-accent transition-opacity disabled:opacity-50"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-inverse font-medium text-[14.5px] text-on-inverse transition-opacity disabled:opacity-50"
         >
           {busy === "senha" ? (
             <span className="size-4 animate-spin rounded-full border-2 border-on-accent/40 border-t-on-accent" />

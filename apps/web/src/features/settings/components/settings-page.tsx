@@ -36,7 +36,7 @@ export async function SettingsPage() {
             {!user ? (
               <Link
                 href="/equipe/entrar?volta=/equipe/configuracao"
-                className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 font-medium text-[13px] text-on-accent"
+                className="inline-flex h-8 items-center rounded-full bg-inverse px-3.5 font-medium text-[13px] text-on-inverse"
               >
                 Entrar
               </Link>

@@ -24,7 +24,7 @@ export async function AccountPage() {
           <div className="mt-6 flex justify-center gap-2">
             <Link
               href="/entrar?volta=/minha-conta"
-              className="inline-flex h-10 items-center rounded-full bg-ink px-5 font-medium text-[14px] text-on-accent"
+              className="inline-flex h-10 items-center rounded-full bg-inverse px-5 font-medium text-[14px] text-on-inverse"
             >
               Entrar
             </Link>

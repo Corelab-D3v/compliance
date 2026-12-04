@@ -237,7 +237,7 @@ export async function HomePage() {
                           <span className="font-medium text-danger">
                             Segurança
                           </span>
-                          há {since(i.createdAt, now)}
+                          {`há ${since(i.createdAt, now)}`}
                         </span>
                         <span className="mt-0.5 block text-[14.5px] text-ink">
                           {RULES[i.rule]?.label ?? i.rule}: {num(i.eventCount)}{" "}
@@ -271,7 +271,7 @@ export async function HomePage() {
                               {protocolOf(h.id)}
                             </span>
                             <span className={over ? "text-danger" : ""}>
-                              espera {since(h.createdAt, now)}
+                              {`espera ${since(h.createdAt, now)}`}
                             </span>
                           </span>
                           <span className="mt-0.5 block text-[14.5px] text-ink">
@@ -370,7 +370,7 @@ export async function HomePage() {
           <Prop label="Resolvidas">{num(queue?.resolved ?? 0)}</Prop>
           {pending[0] ? (
             <Prop label="Mais antiga">
-              há {since(pending[0].createdAt, now)}
+              {`há ${since(pending[0].createdAt, now)}`}
             </Prop>
           ) : null}
         </Panel>

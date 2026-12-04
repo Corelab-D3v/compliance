@@ -440,7 +440,7 @@ export async function SecurityPage({
                     className={cn(
                       "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] transition-colors",
                       on
-                        ? "bg-ink text-on-accent"
+                        ? "bg-inverse text-on-inverse"
                         : "text-ink-soft hover:bg-surface-2 hover:text-ink",
                     )}
                   >

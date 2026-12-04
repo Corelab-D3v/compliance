@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
-import { NavPill } from "@/components/motion/nav-pill";
+import {
+  NavIndicator,
+  usePendingHref,
+} from "@/components/motion/nav-indicator";
 import { PageTransition } from "@/components/motion/page-transition";
 import { NAV_TAB } from "@/components/motion/transition-types";
 import { PreferenceToggles } from "@/components/preferences/preference-toggles";
@@ -20,10 +23,15 @@ import { cn } from "@/lib/cn";
 import { isActive, NAV_ITEMS } from "./nav";
 
 function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
+  const [going, goTo] = usePendingHref(pathname);
+  const current = NAV_ITEMS.find((item) => isActive(pathname, item.href));
+  const target = going ?? current?.href ?? null;
   return (
     <>
+      <NavIndicator target={target} className="rounded-[8px] bg-teal-soft" />
       {NAV_ITEMS.map((item) => {
-        const on = isActive(pathname, item.href);
+        const on = item.href === current?.href;
+        const lit = item.href === target;
         const n = item.count ? counts[item.count] : 0;
         return (
           <Link
@@ -31,20 +39,23 @@ function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
             href={item.href}
             prefetch
             transitionTypes={NAV_TAB}
+            onNavigate={() => goTo(item.href)}
+            data-nav-item={item.href}
             aria-current={on ? "page" : undefined}
             className={cn(
               "press relative isolate inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] px-3 text-[14px] max-sm:gap-1 max-sm:px-2",
               // No celular o logo já leva ao Hoje: o espaço vai para a lupa da pesquisa
               item.href === "/equipe" && "max-sm:hidden",
-              on
+              lit
                 ? "font-medium text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
             )}
           >
             {on ? (
-              <NavPill
-                name="team-nav-pill"
-                className="inset-0 rounded-[8px] bg-teal-soft"
+              // Pílula do HTML do servidor, até a NavIndicator assumir
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 -z-10 rounded-[8px] bg-teal-soft group-data-pill-ready/nav:hidden"
               />
             ) : null}
             <Icon name={item.icon} size={16} className="sm:hidden" />
@@ -107,7 +118,7 @@ export function AppShell({
           </search>
           <nav
             aria-label="Equipe"
-            className="flex min-w-0 items-center gap-1 max-sm:gap-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+            className="group/nav relative flex min-w-0 items-center gap-1 max-sm:gap-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
           >
             <Suspense fallback={<Links pathname="" counts={counts} />}>
               <ActiveLinks counts={counts} />

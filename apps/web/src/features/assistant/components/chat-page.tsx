@@ -16,6 +16,7 @@ import { dmy } from "@/lib/vigencia";
 import { useLinaChat } from "../hooks/use-lina-chat";
 import { usePanelPref } from "../hooks/use-panel-pref";
 import { useCorpus, useStagePref } from "../hooks/use-search-stage";
+import { useTeamReplyPoll } from "../hooks/use-team-reply-poll";
 import { morph } from "../lib/morph";
 import { addDays, buildTimeline, familyLabel } from "../lib/rules-timeline";
 import { loadConversation } from "../services/conversations.action";
@@ -23,6 +24,7 @@ import type { AnswerAction, Source, Turn } from "../types";
 import { ChatThread, sourceKey } from "./chat-thread";
 import { ChatTour, type TourControls } from "./chat-tour";
 import { Composer } from "./composer";
+import { disagreed } from "./consensus";
 import { ConversationFiles, FilesPrivacy } from "./conversation-files";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryList } from "./history-list";
@@ -81,6 +83,7 @@ export function ChatPage() {
     date,
     setDate,
   } = useLinaChat();
+  const teamAnnouncement = useTeamReplyPoll();
   const [history, setHistory] = useState(false);
   const [tour, setTour] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -209,6 +212,13 @@ export function ChatPage() {
             action: lastDone.answer?.action,
           }
         : undefined;
+  const lastAnswer = lastDone?.answer;
+  const disagreement = Boolean(
+    !pickValid &&
+      !waiting &&
+      lastAnswer?.consensus &&
+      disagreed(lastAnswer.action, lastAnswer.consensus),
+  );
   const activeDate = active
     ? (turns.find((t) => t.id === active.turnId)?.referenceDate ?? date)
     : date;
@@ -254,6 +264,9 @@ export function ChatPage() {
 
   return (
     <div className="flex h-[calc(100dvh-56px)] w-full lg:h-[calc(100dvh-60px)]">
+      <p aria-live="polite" className="sr-only">
+        {teamAnnouncement}
+      </p>
       <aside
         aria-label="Conversas"
         data-min={sideMin || undefined}
@@ -469,6 +482,7 @@ export function ChatPage() {
                 <SourceBrowser
                   source={active?.source}
                   action={active?.action}
+                  disagreement={disagreement}
                   corpus={docs}
                   date={activeDate}
                   onOpenFull={setCited}

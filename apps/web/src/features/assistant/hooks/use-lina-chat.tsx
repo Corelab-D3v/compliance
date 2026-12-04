@@ -12,8 +12,15 @@ import {
 } from "react";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
+import { mergeTeamReplies } from "../lib/team-reply";
 import { askLina } from "../services/ask.action";
-import type { AskResult, Conversation, EndConversation, Turn } from "../types";
+import type {
+  AskResult,
+  Conversation,
+  EndConversation,
+  TeamReply,
+  Turn,
+} from "../types";
 
 /** Arquivo que o visitante enviou na conversa (a Lina não lê; fica para a equipe se houver encaminhamento). */
 export type SentFile = {
@@ -29,6 +36,8 @@ type LinaChat = {
   /** Encerra a conversa atual (exclui os arquivos na API) e começa outra. */
   reset: () => void;
   open: (c: Conversation) => void;
+  /** Junta respostas da equipe nas trocas (upsert por interactionId). */
+  applyTeamReplies: (replies: TeamReply[]) => void;
   attach: (file: File) => void;
   files: SentFile[];
   /** Aviso do último encerramento; sobrevive ao reset. */
@@ -204,22 +213,21 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     (c: Conversation) => {
       // Trocar de conversa encerra a atual: os arquivos dela não ficam esperando a faxina
       if (idRef.current !== c.id) end();
-      setTurns(
-        c.turns.map((t) => ({
-          id: t.id,
-          question: t.question,
-          referenceDate: t.referenceDate,
-          status: "done",
-          answer: {
-            action: t.action,
-            answer: t.answer,
-            sources: t.sources,
-            conversationId: c.id,
-            interactionId: t.id,
-            rewrittenQuestion: t.rewrittenQuestion,
-          },
-        })),
-      );
+      const mapped: Turn[] = c.turns.map((t) => ({
+        id: t.id,
+        question: t.question,
+        referenceDate: t.referenceDate,
+        status: "done",
+        answer: {
+          action: t.action,
+          answer: t.answer,
+          sources: t.sources,
+          conversationId: c.id,
+          interactionId: t.id,
+          rewrittenQuestion: t.rewrittenQuestion,
+        },
+      }));
+      setTurns(mergeTeamReplies(mapped, c.teamReplies).turns);
       idRef.current = c.id;
       setConversationId(c.id);
       const last = c.turns.at(-1);
@@ -228,12 +236,17 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     [end],
   );
 
+  const applyTeamReplies = useCallback((replies: TeamReply[]) => {
+    setTurns((t) => mergeTeamReplies(t, replies).turns);
+  }, []);
+
   const value = useMemo(
     () => ({
       turns,
       ask,
       reset,
       open,
+      applyTeamReplies,
       attach,
       files,
       notice,
@@ -247,6 +260,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       ask,
       reset,
       open,
+      applyTeamReplies,
       attach,
       files,
       notice,

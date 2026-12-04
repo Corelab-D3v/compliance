@@ -29,6 +29,20 @@ export const sourceSchema = z.object({
   excerpt: z.string(),
 });
 
+// Só com o ensemble ligado: quantos modelos concordaram e o que cada um citou (nunca o texto deles)
+export const consensusSchema = z.object({
+  agreed: z.number().int(),
+  total: z.number().int(),
+  members: z.array(
+    z.object({
+      model: z.string(),
+      // null: o membro não votou (falhou ou foi reprovado pelas garantias)
+      action: answerActionSchema.nullable(),
+      items: z.array(z.object({ document: z.string(), item: z.string() })),
+    }),
+  ),
+});
+
 export const answerSchema = z.object({
   action: answerActionSchema,
   answer: z.string(),
@@ -39,6 +53,7 @@ export const answerSchema = z.object({
   interactionId: z.uuid().nullish(),
   // Pergunta completa que o assistente usou, quando reescreveu uma de continuação.
   rewrittenQuestion: z.string().nullish(),
+  consensus: consensusSchema.optional(),
 });
 
 export const hitSchema = sourceSchema.extend({
@@ -70,6 +85,7 @@ export type AnswerAction = z.infer<typeof answerActionSchema>;
 export type AskInput = z.infer<typeof askInputSchema>;
 export type Source = z.infer<typeof sourceSchema>;
 export type Answer = z.infer<typeof answerSchema>;
+export type Consensus = z.infer<typeof consensusSchema>;
 
 export type AskResult =
   | { ok: true; data: Answer }
@@ -85,6 +101,8 @@ export type Turn = {
   error?: string;
   rewritten?: string;
   hits?: Hit[];
+  /** Encaminhamento desta troca (fila da equipe), quando houver. */
+  teamReply?: TeamReply;
 };
 
 export const conversationSummarySchema = z.object({
@@ -117,12 +135,39 @@ export const interactionSchema = z.object({
   createdAt: z.string(),
 });
 
+// Encaminhamento de uma troca: aberto = aguardando_equipe sem texto; resolvido = respondida com o texto
+export const teamReplySchema = z.object({
+  type: z.literal("equipe"),
+  interactionId: z.uuid(),
+  status: z.enum(["aguardando_equipe", "respondida"]),
+  text: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
+  updatedAt: z.string(),
+});
+
+// GET /conversation/:id/team-reply: só o que mudou desde `since`; `checkedAt` vira o próximo `since`
+export const teamRepliesSchema = z.object({
+  checkedAt: z.string(),
+  waiting: z.number().int(),
+  data: z.array(teamReplySchema),
+});
+
+export const teamReplyQuerySchema = z.strictObject({
+  conversationId: z.uuid(),
+  since: z.iso.datetime({ offset: true }).optional(),
+});
+
 export const conversationSchema = z.object({
   id: z.uuid(),
   startedAt: z.string(),
   lastAt: z.string(),
   turns: z.array(interactionSchema),
+  // default: API antiga ainda não manda
+  teamReplies: z.array(teamReplySchema).default([]),
 });
+
+export type TeamReply = z.infer<typeof teamReplySchema>;
+export type TeamReplies = z.infer<typeof teamRepliesSchema>;
 
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
 export type ConversationList = z.infer<typeof conversationListSchema>;

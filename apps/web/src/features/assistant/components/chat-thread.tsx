@@ -9,9 +9,12 @@ import { docKind } from "@/lib/documents";
 import { dmy } from "@/lib/vigencia";
 import { useCorpus } from "../hooks/use-search-stage";
 import { morph } from "../lib/morph";
+import { isForwarded } from "../lib/team-reply";
 import type { AnswerAction, Source, Turn } from "../types";
+import { ConsensusNote, disagreed } from "./consensus";
 import { ListenButton } from "./listen-button";
 import { ProofCard } from "./proof-card";
+import { TeamReplyBubble, TeamWaiting } from "./team-reply";
 
 export function LinaAvatar({
   size = 44,
@@ -249,8 +252,10 @@ function Resposta({
         <p className="mt-2 flex items-start gap-2 text-[13.5px] text-ink-soft">
           <Icon name="users" size={16} className="mt-0.5 shrink-0" />
           <span>
-            Passei sua pergunta para uma pessoa da equipe. A resposta dela vai
-            citar a fonte.{" "}
+            {a.consensus && disagreed(a.action, a.consensus)
+              ? "Os modelos não concordaram, então passei sua pergunta para uma pessoa da equipe."
+              : "Passei sua pergunta para uma pessoa da equipe."}{" "}
+            A resposta dela vai citar a fonte.{" "}
             <Link
               href="/equipe/fila"
               className="text-teal underline-offset-2 hover:underline"
@@ -267,6 +272,8 @@ function Resposta({
           previsão de rendimento nem recomendação de investimento.
         </p>
       ) : null}
+
+      {a.consensus ? <ConsensusNote consensus={a.consensus} /> : null}
 
       {split && a.sources.length ? (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -382,6 +389,11 @@ export function ChatThread({
             split={split}
             activeKey={activeKey}
           />
+          {t.teamReply?.status === "respondida" ? (
+            <TeamReplyBubble reply={t.teamReply} />
+          ) : t.status === "done" && isForwarded(t) ? (
+            <TeamWaiting />
+          ) : null}
         </li>
       ))}
     </ol>

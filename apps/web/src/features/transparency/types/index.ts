@@ -90,14 +90,20 @@ export const comparisonSchema = z.object({
         total: timing.nullable(),
         generation: timing.nullable(),
       }),
+      categories: z
+        .array(z.object({ name: z.string(), pass: ratio }))
+        .default([]),
+      questionCount: z.number().nullish(),
+      questionSet: z.string().nullish(),
       reportAvailable: z.boolean(),
     }),
   ),
+  sameQuestionSet: z.boolean().default(true),
   questions: z.array(
     z.object({
       id: z.string(),
-      question: z.string(),
-      category: z.string(),
+      question: z.string().nullable(),
+      category: z.string().nullable(),
       results: z.array(
         z
           .object({
@@ -117,7 +123,20 @@ export const comparisonSchema = z.object({
   ),
 });
 
+/** GET /evaluation/compare/options: a última rodada de cada modelo e modo, a prova maior primeiro. */
+export const compareOptionsSchema = z.array(
+  z.object({
+    id: z.uuid(),
+    createdAt: z.string(),
+    label: z.string(),
+    model: z.string(),
+    pass: ratio,
+    questionCount: z.number().nullish(),
+  }),
+);
+
 export type Ratio = z.infer<typeof ratio>;
+export type CompareOption = z.infer<typeof compareOptionsSchema>[number];
 export type Comparison = z.infer<typeof comparisonSchema>;
 export type ComparedRun = Comparison["runs"][number];
 export type ComparedQuestion = Comparison["questions"][number];

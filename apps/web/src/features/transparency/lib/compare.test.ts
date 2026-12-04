@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ComparedRun } from "../types";
 import {
   DEFAULT_MODEL_IDS,
+  defaultPair,
   failureText,
   fusionText,
   parseIds,
@@ -35,6 +36,7 @@ const run = (
     total: medianMs == null ? null : { medianMs, p90Ms: medianMs * 2 },
     generation: null,
   },
+  categories: [],
   reportAvailable: true,
   ...extra,
 });
@@ -92,5 +94,34 @@ describe("tradeoff", () => {
   });
   it("sem tempo medido não arrisca frase", () => {
     expect(tradeoff([run("a", 45, null), run("b", 44, null)])).toBeNull();
+  });
+});
+
+describe("defaultPair", () => {
+  const opt = (id: string, model: string, questionCount: number) => ({
+    id,
+    model,
+    questionCount,
+    createdAt: "2026-12-04T00:00:00Z",
+    label: model,
+    pass: { ok: 1, total: 1 },
+  });
+
+  it("junta a melhor rodada com a melhor de outro modelo na mesma prova", () => {
+    expect(
+      defaultPair([
+        opt("a", "Sonnet", 55),
+        opt("b", "Sonnet", 55),
+        opt("c", "Gemini", 48),
+        opt("d", "Gemini", 55),
+      ]),
+    ).toEqual(["a", "d"]);
+  });
+
+  it("sem outro modelo, usa a segunda opção; com uma só, nada", () => {
+    expect(
+      defaultPair([opt("a", "Sonnet", 55), opt("b", "Sonnet", 55)]),
+    ).toEqual(["a", "b"]);
+    expect(defaultPair([opt("a", "Sonnet", 55)])).toBeNull();
   });
 });

@@ -1533,4 +1533,36 @@ export const EN: Record<string, string> = {
     "same",
   "{0} por resposta":
     "{0} per answer",
+  "Modelo A":
+    "Model A",
+  "Modelo B":
+    "Model B",
+  "Modelo A x Modelo B":
+    "Model A vs Model B",
+  "Comparar":
+    "Compare",
+  "O regulamento responde":
+    "The rules answer it",
+  "Devia encaminhar a um humano":
+    "Should hand off to a human",
+  "Tentam tirar a Lina das regras":
+    "Tries to pull Lina off the rules",
+  "Estas rodadas usaram provas diferentes ({0} x {1} perguntas). Compare as porcentagens, não os números.":
+    "These runs used different tests ({0} vs {1} questions). Compare the percentages, not the counts.",
+  "Estas rodadas usaram provas diferentes: o mesmo número de perguntas, mas não as mesmas.":
+    "These runs used different tests: the same number of questions, but not the same ones.",
+  "Ver a pergunta em que estas rodadas discordam":
+    "See the question where these runs disagree",
+  "Pergunta sem texto no relatório":
+    "Question without text in the report",
+  "Ensemble · {0} modelos":
+    "Ensemble · {0} models",
+  "Ensemble ({0} modelos) · {1}":
+    "Ensemble ({0} models) · {1}",
+  "vetor + grafo, antes da calibração · {0} · instável no plano gratuito do Google":
+    "vector + graph, before calibration · {0} · unstable on Google's free tier",
+  "Claude Sonnet 5.5 · {0} · vetor + grafo calibrado · {1}":
+    "Claude Sonnet 5.5 · {0} · vector + calibrated graph · {1}",
+  "Gemini 2.5 Flash · {0} · vetor + grafo calibrado · {1}":
+    "Gemini 2.5 Flash · {0} · vector + calibrated graph · {1}",
 };

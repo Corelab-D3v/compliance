@@ -1,4 +1,4 @@
-import type { ComparedRun } from "../types";
+import type { ComparedRun, CompareOption } from "../types";
 
 /** Sonnet só vetor → grafo antes da calibração → grafo calibrado, nessa ordem. */
 export const CALIBRATION_IDS = [
@@ -15,10 +15,25 @@ export const DEFAULT_MODEL_IDS = [
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** `?rodada=a&rodada=b…` vira 2 a 4 ids únicos; qualquer outra coisa volta ao padrão. */
-export function parseIds(param: string | string[] | undefined): string[] {
+/** `?rodada=a&rodada=b…` vira 2 a 4 ids únicos; qualquer outra coisa é null. */
+export function pickedIds(param: string | string[] | undefined) {
   const ids = [...new Set([param ?? []].flat().filter((id) => UUID.test(id)))];
-  return ids.length >= 2 && ids.length <= 4 ? ids : [...DEFAULT_MODEL_IDS];
+  return ids.length >= 2 && ids.length <= 4 ? ids : null;
+}
+
+export const parseIds = (param: string | string[] | undefined): string[] =>
+  pickedIds(param) ?? [...DEFAULT_MODEL_IDS];
+
+/** Par padrão do seletor: a melhor rodada e a melhor de outro modelo, de preferência na mesma prova. */
+export function defaultPair(options: CompareOption[]): string[] | null {
+  const [a] = options;
+  if (!a) return null;
+  const other = options.filter((o) => o.model !== a.model);
+  const b =
+    other.find((o) => o.questionCount === a.questionCount) ??
+    other[0] ??
+    options[1];
+  return b ? [a.id, b.id] : null;
 }
 
 export const secs = (ms: number) =>

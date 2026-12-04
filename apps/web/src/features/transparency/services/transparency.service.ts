@@ -1,6 +1,7 @@
 import "server-only";
 import { apiGetCached } from "@/lib/api-client";
 import {
+  compareOptionsSchema,
   comparisonSchema,
   evaluationListSchema,
   evaluationSchema,
@@ -38,4 +39,12 @@ export function evaluationCompare(ids: readonly string[]) {
     comparisonSchema,
     { life: "max", tags: ["evaluations"] },
   );
+}
+
+/** Opções do seletor Modelo A / Modelo B, já com rótulo pronto. */
+export function evaluationCompareOptions() {
+  return apiGetCached("/evaluation/compare/options", compareOptionsSchema, {
+    life: "minutes",
+    tags: ["evaluations"],
+  });
 }

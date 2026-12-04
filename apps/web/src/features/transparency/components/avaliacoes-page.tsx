@@ -157,7 +157,7 @@ export async function AvaliacoesPage({
             <ModelTimeline runs={runs} />
             <div className="mt-8">
               <h3 className="mb-3 font-medium text-[15px] text-ink">
-                Lado a lado, na mesma prova
+                Modelo A x Modelo B
               </h3>
               <Suspense fallback={<CompareSkeleton />}>
                 <ModelsCompare searchParams={searchParams} />

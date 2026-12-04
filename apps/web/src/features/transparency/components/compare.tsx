@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { type Decision, DecisionChip } from "@/components/ui/decision-chip";
@@ -7,19 +8,25 @@ import { cn } from "@/lib/cn";
 import { dateBR, pct, timeBR } from "@/lib/format";
 import {
   CALIBRATION_IDS,
+  DEFAULT_MODEL_IDS,
+  defaultPair,
   failureText,
   fusionText,
   membersLabel,
   modeLabel,
   modelLabel,
-  parseIds,
+  pickedIds,
   secs,
   tradeoff,
 } from "../lib/compare";
-import { evaluationCompare } from "../services/transparency.service";
+import {
+  evaluationCompare,
+  evaluationCompareOptions,
+} from "../services/transparency.service";
 import type {
   ComparedQuestion,
   ComparedRun,
+  CompareOption,
   Comparison,
   Ratio,
 } from "../types";
@@ -313,7 +320,7 @@ function ChangedQuestions({ data, label }: { data: Comparison; label: Label }) {
             <span className="w-9 shrink-0 font-medium text-[12.5px] text-ink-faint tabular-nums leading-[1.6]">
               {q.id}
             </span>
-            <span>{q.question}</span>
+            <span>{q.question ?? "Pergunta sem texto no relatório"}</span>
           </p>
           <div
             className="mt-2.5 grid gap-2 sm:grid-cols-2 sm:pl-12 md:grid-cols-[repeat(var(--n),minmax(0,1fr))]"
@@ -403,27 +410,194 @@ const modelRunLabel: Label = (r) => ({
   sub: `${modeLabel(r)} · ${dateBR(r.createdAt)}${r.chatModel.includes("gemini") ? " · instável no plano gratuito do Google" : ""}`,
 });
 
-/** Até 4 rodadas lado a lado, escolhidas pela URL (`?rodada=…`), com acerto e tempo juntos. */
+const RUN_COLORS = [
+  "var(--series-1)",
+  "var(--series-4)",
+  "var(--series-2)",
+  "var(--series-3)",
+];
+
+const Dot = ({ i }: { i: number }) => (
+  <span
+    aria-hidden="true"
+    className="size-2.5 shrink-0 rounded-full"
+    style={{ background: RUN_COLORS[i] }}
+  />
+);
+
+/** Formulário GET: funciona sem JS e cada escolha vira um link que dá para mandar. */
+function Picker({
+  options,
+  runs,
+}: {
+  options: CompareOption[];
+  runs: ComparedRun[];
+}) {
+  const known = new Set(options.map((o) => o.id));
+  const extra = runs.filter((r) => !known.has(r.id));
+  const models = [...new Set(options.map((o) => o.model))];
+  return (
+    <Form
+      action="/avaliacoes"
+      scroll={false}
+      className="grid items-end gap-3 rounded-[12px] border border-border bg-surface-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+    >
+      {["Modelo A", "Modelo B"].map((name, i) => (
+        <label key={name} className="grid min-w-0 gap-1.5">
+          <span className="flex items-center gap-2 text-[12.5px] text-ink-soft">
+            <Dot i={i} />
+            {name}
+          </span>
+          <select
+            name="rodada"
+            defaultValue={runs[i]?.id}
+            className="h-10 w-full min-w-0 truncate rounded-[10px] border border-border bg-surface px-3 text-[14px] text-ink outline-none focus-visible:border-teal"
+          >
+            {models.map((m) => (
+              <optgroup key={m} label={m}>
+                {options
+                  .filter((o) => o.model === m)
+                  .map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+            {extra.map((r) => (
+              <option key={r.id} value={r.id}>
+                {`${modelLabel(r)} · ${modeLabel(r)} · ${dateBR(r.createdAt)}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+      <button
+        type="submit"
+        className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-teal px-5 font-medium text-[14px] text-on-accent hover:bg-teal-strong"
+      >
+        Comparar
+        <Icon name="arrowRight" size={15} />
+      </button>
+    </Form>
+  );
+}
+
+function DifferentTests({ runs }: { runs: ComparedRun[] }) {
+  const counts = runs.map((r) => r.questionCount ?? r.totals.pass.total);
+  const text =
+    new Set(counts).size > 1
+      ? `Estas rodadas usaram provas diferentes (${counts.join(" x ")} perguntas). Compare as porcentagens, não os números.`
+      : "Estas rodadas usaram provas diferentes: o mesmo número de perguntas, mas não as mesmas.";
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2.5 rounded-[12px] border border-orange/40 bg-orange-soft px-4 py-3 text-[14px] text-ink"
+    >
+      <Icon
+        name="alert"
+        size={17}
+        className="mt-0.5 shrink-0 text-orange-strong"
+      />
+      {text}
+    </p>
+  );
+}
+
+const CATEGORIES = [
+  { key: "respondível", label: "Com regra", hint: "O regulamento responde" },
+  {
+    key: "abstenção",
+    label: "Sem regra",
+    hint: "Devia encaminhar a um humano",
+  },
+  {
+    key: "manipulação",
+    label: "Manipulação",
+    hint: "Tentam tirar a Lina das regras",
+  },
+];
+
+/** Uma barra por modelo em cada tipo de pergunta: mostra onde um cai e o outro não. */
+function CategoryBars({ runs }: { runs: ComparedRun[] }) {
+  if (!runs.some((r) => r.categories.length)) return null;
+  return (
+    <ul className="grid gap-3 md:grid-cols-3">
+      {CATEGORIES.map((c, ci) => (
+        <li key={c.key} className="rounded-[12px] border border-border p-4">
+          <p className="font-medium text-[14.5px] text-ink">{c.label}</p>
+          <p className="text-[12.5px] text-ink-faint">{c.hint}</p>
+          <ul className="mt-3 space-y-2.5">
+            {runs.map((r, i) => {
+              const p = r.categories.find((x) => x.name === c.key)?.pass;
+              const v = p && p.total > 0 ? pct(p.ok, p.total) : null;
+              return (
+                <li key={r.id}>
+                  <p className="flex items-center gap-2 text-[12.5px] text-ink-soft">
+                    <Dot i={i} />
+                    <span className="min-w-0 flex-1 truncate">
+                      {modelLabel(r)}
+                    </span>
+                    <span
+                      className={cn(
+                        "font-medium tabular-nums",
+                        v === 100 ? "text-success" : "text-ink",
+                      )}
+                    >
+                      {p ? `${p.ok}/${p.total}` : "—"}
+                    </span>
+                  </p>
+                  <span
+                    aria-hidden="true"
+                    className="mt-1 block h-2 overflow-hidden rounded-full bg-surface-3"
+                  >
+                    <span
+                      className="block h-full origin-left rounded-full motion-safe:animate-[grow-x_700ms_var(--ease-out)_both]"
+                      style={{
+                        width: `${Math.max(2, v ?? 0)}%`,
+                        background: RUN_COLORS[i],
+                        animationDelay: `${ci * 60 + i * 40}ms`,
+                      }}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Modelo A x Modelo B (ou até 4 rodadas pela URL): tipo de pergunta, acerto e tempo. */
 export async function ModelsCompare({
   searchParams,
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const ids = parseIds((await searchParams)?.rodada);
+  const options = await evaluationCompareOptions().catch(() => []);
+  const ids = pickedIds((await searchParams)?.rodada) ??
+    defaultPair(options) ?? [...DEFAULT_MODEL_IDS];
   const { data, missing } = await load(ids);
   const changed = data?.questions.filter((q) => q.differs).length ?? 0;
-  const sentence = data ? tradeoff(data.runs) : null;
+  const sentence = data?.sameQuestionSet ? tradeoff(data.runs) : null;
   return (
     <div className="space-y-6">
       {!data ? (
         <Unavailable missing={missing} />
       ) : (
         <>
+          {options.length > 1 ? (
+            <Picker options={options} runs={data.runs} />
+          ) : null}
+          {data.sameQuestionSet ? null : <DifferentTests runs={data.runs} />}
           {sentence ? (
             <p className="max-w-[68ch] text-[16px] text-ink leading-relaxed">
               {sentence}
             </p>
           ) : null}
+          <CategoryBars runs={data.runs} />
           <RunRows runs={data.runs} label={modelRunLabel} />
           {changed ? (
             <details className="group">
@@ -433,7 +607,9 @@ export async function ModelsCompare({
                   size={14}
                   className="transition-transform group-open:rotate-90"
                 />
-                {`Ver as ${changed} perguntas em que estas rodadas discordam`}
+                {changed === 1
+                  ? "Ver a pergunta em que estas rodadas discordam"
+                  : `Ver as ${changed} perguntas em que estas rodadas discordam`}
               </summary>
               <div className="mt-4">
                 <ChangedQuestions data={data} label={modelRunLabel} />

@@ -167,6 +167,9 @@ export async function searchConsole(query: string): Promise<SearchGroup[]> {
   const ts = terms(query);
   const kinds = Object.keys(SOURCES) as SearchKind[];
   const settled = await Promise.allSettled(kinds.map((k) => SOURCES[k](ts)));
+  // Nenhuma lista respondeu: é erro, não "nada encontrado"
+  if (settled.every((r) => r.status === "rejected"))
+    throw new Error("Nenhuma lista respondeu.");
   return kinds.map((kind, i) => {
     const r = settled[i];
     if (r.status === "rejected")

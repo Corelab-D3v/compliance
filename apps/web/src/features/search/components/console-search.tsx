@@ -173,8 +173,13 @@ export function ConsoleSearch() {
       : [];
   const dataCount = groups.reduce((n, g) => n + g.hits.length, 0);
   const loading = state.status === "loading";
+  // Lista que não respondeu não prova que não há nada: aí o grupo avisa a falha
   const settledEmpty =
-    searching && state.status === "done" && dataCount === 0 && !pages.length;
+    searching &&
+    state.status === "done" &&
+    dataCount === 0 &&
+    !pages.length &&
+    !groups.some((g) => g.failed);
 
   const sections: Section[] = [];
   if (!q || settledEmpty) {
@@ -413,7 +418,7 @@ export function ConsoleSearch() {
                         option.type === "page"
                           ? "items-center py-2"
                           : "items-start py-2.5",
-                        on && "bg-surface-2",
+                        on && "bg-teal-soft ring-1 ring-teal ring-inset",
                       )}
                     >
                       <OptionBody option={option} query={q} />

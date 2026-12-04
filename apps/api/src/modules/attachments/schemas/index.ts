@@ -45,6 +45,8 @@ export const ExtractionDataSchema = z.object({
 			]),
 		)
 		.max(4),
+	/** Só em "outro": o que é o material, sem dados pessoais. */
+	resumo: z.string().max(240).nullish(),
 });
 
 export const AttachmentExtractionSchema = z.object({

@@ -43,6 +43,22 @@ describe("assistantAttachmentReader", () => {
 		});
 	});
 
+	it('guarda o resumo de um arquivo "outro"', async () => {
+		const outro = {
+			tipoDocumento: "outro",
+			campos: {},
+			legivel: true,
+			alertas: [],
+			resumo: "Lista de exercícios com gabarito; não é documento de cadastro",
+		};
+		const fetchImpl = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(Response.json(outro));
+		await expect(
+			reader(fetchImpl).read({ id: ID, mime: "image/png" }),
+		).resolves.toEqual({ status: "lido", data: outro });
+	});
+
 	it("ilegível vira ilegivel; 503, erro ou formato inválido viram indisponivel sem lançar", async () => {
 		const ilegivel = vi
 			.fn<typeof fetch>()

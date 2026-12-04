@@ -71,8 +71,9 @@ export function ReadingSummary({
         }
       </Note>
     );
-  const { tipoDocumento, campos, alertas } = extraction.data;
+  const { tipoDocumento, campos, alertas, resumo } = extraction.data;
   const fields: [string, string][] = [
+    ["Resumo", tipoDocumento === "outro" ? resumo : null],
     ["Nome", campos.nome],
     ["Documento", campos.documentoIdentificador],
     ["Endereço", campos.endereco],

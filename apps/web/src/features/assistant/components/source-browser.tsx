@@ -196,8 +196,20 @@ export function SourceBrowser({
             </article>
           </div>
         </div>
+      ) : source && corpus.length ? (
+        // Fonte fora do corpus carregado: sem prévia, mas o documento ainda abre
+        <p className="px-5 py-6 text-[13.5px] text-ink-soft">
+          Sem prévia deste documento.{" "}
+          <button
+            type="button"
+            onClick={() => onOpenFull(source)}
+            className="text-teal underline-offset-2 hover:underline"
+          >
+            Abrir o documento
+          </button>
+        </p>
       ) : (
-        // Buscando a resposta, ou o corpus ainda carregando: o painel nunca mostra estado vazio
+        // Buscando a resposta, ou o corpus ainda carregando
         <Searching />
       )}
     </aside>

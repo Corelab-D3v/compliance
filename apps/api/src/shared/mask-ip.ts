@@ -1,4 +1,5 @@
 import { isIPv4, isIPv6 } from "node:net";
+import { type SQLWrapper, sql } from "drizzle-orm";
 
 /** IP sem a parte que identifica a pessoa (LGPD): IPv4 → `a.b.c.x`, IPv6 → os 4 primeiros grupos + `::/64`. */
 export function maskIp(ip: string): string {
@@ -33,3 +34,12 @@ export const toPublicInteraction = <
 	...withMaskedClientIp(i),
 	conversationId: admin ? i.conversationId : null,
 });
+
+/**
+ * `maskIp` em SQL, para buscar no IP sem que o texto completo responda à busca (achar ou não o
+ * último octeto entregaria o IP). IPv6: os 4 primeiros grupos como estão gravados + `::/64`.
+ */
+export const maskIpSql = (ip: SQLWrapper) =>
+	sql`CASE WHEN ${ip} ~* ${"^(::ffff:)?\\d+\\.\\d+\\.\\d+\\.\\d+$"}
+		THEN regexp_replace(regexp_replace(${ip}, ${"^::ffff:"}, '', 'i'), ${"\\.\\d+$"}, '.x')
+		ELSE lower(array_to_string((string_to_array(split_part(${ip}, '::', 1), ':'))[1:4], ':')) || '::/64' END`;

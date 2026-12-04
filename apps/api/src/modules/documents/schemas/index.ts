@@ -5,6 +5,7 @@ import {
 	PaginationQuerySchema,
 	UuidSchema,
 } from "@/shared/schemas/common.js";
+import { SearchQuerySchema } from "@/shared/search.js";
 
 export const DocumentSchema = z.object({
 	id: UuidSchema,
@@ -39,6 +40,8 @@ export const CorpusSchema = z.object({ data: z.array(CorpusDocumentSchema) });
 export const DocumentParamsSchema = z.object({ id: UuidSchema });
 
 export const ListDocumentsQuerySchema = PaginationQuerySchema.extend({
+	/** Busca por texto, sem acento nem maiúscula (cada palavra em algum campo). */
+	q: SearchQuerySchema,
 	active: z
 		.enum(["true", "false"])
 		.transform((v) => v === "true")

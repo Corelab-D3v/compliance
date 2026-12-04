@@ -50,6 +50,7 @@ export class InteractionsService implements IInteractionsService {
 			page,
 			limit,
 			action: query.action,
+			q: query.q,
 		});
 		return {
 			data: rows,

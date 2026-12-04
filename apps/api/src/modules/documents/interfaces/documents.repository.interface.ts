@@ -14,6 +14,7 @@ export interface IDocumentsRepository {
 		page: number;
 		limit: number;
 		active?: boolean;
+		q?: string;
 	}): Promise<{ rows: DocumentRow[]; total: number }>;
 	findById(id: string): Promise<DocumentRow | null>;
 	/** Todos os ativos, inclusive versões encerradas (perguntas sobre datas passadas). */

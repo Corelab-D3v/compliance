@@ -5,6 +5,7 @@ import {
 	PaginationQuerySchema,
 	UuidSchema,
 } from "@/shared/schemas/common.js";
+import { SearchQuerySchema } from "@/shared/search.js";
 
 export const IncidentStatusSchema = z.enum([
 	"open",
@@ -47,6 +48,8 @@ export const IncidentSchema = z.object({
 export const IncidentParamsSchema = z.object({ id: UuidSchema });
 
 export const ListIncidentsQuerySchema = PaginationQuerySchema.extend({
+	/** Busca por texto, sem acento nem maiúscula (cada palavra em algum campo). */
+	q: SearchQuerySchema,
 	status: IncidentStatusSchema.optional(),
 });
 

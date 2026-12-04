@@ -117,6 +117,7 @@ export class IncidentsService implements IIncidentsService {
 			page,
 			limit,
 			status: query.status,
+			q: query.q,
 		});
 		return {
 			data: rows,

@@ -246,13 +246,19 @@ describe("DocumentsService.upload", () => {
 		expect(findAll).toHaveBeenCalledTimes(1);
 		await service.list({ ...q, active: false });
 		expect(findAll).toHaveBeenCalledTimes(2);
+		// A busca tem chave própria: nunca devolve a lista sem filtro
+		await service.list({ ...q, active: false, q: "resgate" });
+		expect(findAll).toHaveBeenCalledTimes(3);
+		expect(findAll).toHaveBeenLastCalledWith(
+			expect.objectContaining({ q: "resgate" }),
+		);
 
 		await service.upload({ filename: "v3.md", buffer: md(V3), ip: null });
 		await service.list(q);
-		expect(findAll).toHaveBeenCalledTimes(3);
+		expect(findAll).toHaveBeenCalledTimes(4);
 
 		await service.setActive("d1", false, "admin-1");
 		await service.list(q);
-		expect(findAll).toHaveBeenCalledTimes(4);
+		expect(findAll).toHaveBeenCalledTimes(5);
 	});
 });

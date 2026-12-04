@@ -6,6 +6,7 @@ import {
 	PaginationQuerySchema,
 	UuidSchema,
 } from "@/shared/schemas/common.js";
+import { SearchQuerySchema } from "@/shared/search.js";
 
 export const HandoffStatusSchema = z.enum([
 	"pending",
@@ -37,6 +38,8 @@ export const UpdateHandoffBodySchema = z
 export const HandoffParamsSchema = z.object({ id: UuidSchema });
 
 export const ListHandoffsQuerySchema = PaginationQuerySchema.extend({
+	/** Busca por texto, sem acento nem maiúscula (cada palavra em algum campo). */
+	q: SearchQuerySchema,
 	status: HandoffStatusSchema.optional(),
 });
 

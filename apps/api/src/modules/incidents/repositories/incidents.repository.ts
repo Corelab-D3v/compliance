@@ -6,6 +6,8 @@ import {
 	type NewIncident,
 } from "@/infra/db/schema/index.js";
 import type { IIncidentsRepository } from "@/modules/incidents/interfaces/incidents.repository.interface.js";
+import { maskIpSql } from "@/shared/mask-ip.js";
+import { matchTerms } from "@/shared/search.js";
 
 export class IncidentsRepository implements IIncidentsRepository {
 	private db: Db;
@@ -40,12 +42,23 @@ export class IncidentsRepository implements IIncidentsRepository {
 		page,
 		limit,
 		status,
+		q,
 	}: {
 		page: number;
 		limit: number;
 		status?: IncidentStatus;
+		q?: string;
 	}) {
-		const where = status ? eq(incidents.status, status) : undefined;
+		// Nunca o IP cru: só a forma mascarada, também dentro do resumo (incidentes antigos o têm inteiro)
+		const ip = maskIpSql(incidents.ip);
+		const where = and(
+			status ? eq(incidents.status, status) : undefined,
+			matchTerms(q, [
+				sql`replace(${incidents.rule}::text, '_', ' ')`,
+				sql`replace(${incidents.summary}, ${incidents.ip}, ${ip})`,
+				ip,
+			]),
+		);
 		const [rows, [{ value: total }]] = await Promise.all([
 			this.db
 				.select()

@@ -5,6 +5,7 @@ import {
 	PaginationQuerySchema,
 	UuidSchema,
 } from "@/shared/schemas/common.js";
+import { SearchQuerySchema } from "@/shared/search.js";
 
 // Mesmo contrato do assistente (apps/assistant/src/modules/questions/schemas)
 export const AnswerActionSchema = z.enum([
@@ -70,6 +71,8 @@ export const CreatedInteractionSchema = InteractionSchema.extend({
 export const InteractionParamsSchema = z.object({ id: UuidSchema });
 
 export const ListInteractionsQuerySchema = PaginationQuerySchema.extend({
+	/** Busca por texto, sem acento nem maiúscula (cada palavra em algum campo). */
+	q: SearchQuerySchema,
 	action: AnswerActionSchema.optional(),
 });
 

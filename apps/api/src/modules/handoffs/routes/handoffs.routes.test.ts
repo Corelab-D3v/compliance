@@ -71,6 +71,21 @@ describe("handoffs routes", () => {
 	afterAll(() => fastify.close());
 	beforeEach(() => vi.resetAllMocks());
 
+	it("q: 1 caractere é 400; válido chega ao service sem os espaços", async () => {
+		const short = await fastify.inject({ url: "/handoff?q=a" });
+		expect(short.statusCode).toBe(400);
+		expect(service.list).not.toHaveBeenCalled();
+		service.list.mockResolvedValue({
+			data: [],
+			meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+		});
+		const ok = await fastify.inject({ url: "/handoff?q=%20resgate%20" });
+		expect(ok.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith(
+			expect.objectContaining({ q: "resgate" }),
+		);
+	});
+
 	it("resolver sem resposta é 400", async () => {
 		const res = await fastify.inject({
 			method: "PATCH",

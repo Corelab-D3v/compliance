@@ -252,6 +252,8 @@ describe("evaluations routes", () => {
 					topK: 6,
 					retrievalMode: null,
 					ensembleMembers: null,
+					fusion: null,
+					graphCalibration: null,
 					totals: {
 						pass: r(21, 21),
 						action: r(21, 21),

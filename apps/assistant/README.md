@@ -151,7 +151,7 @@ Ponta a ponta: no `POST /question/stream` com "Quanto custa fazer um pedido de r
 NVIDIA_API_KEY=... npm run eval -w @compliance/assistant
 ```
 
-Para comparar com e sem grafo, rode duas vezes, com `GRAPH_RAG=off` e `GRAPH_RAG=on` (padrão), mesmo gabarito, prompt e modelo. O grafo da avaliação é sempre em memória, um por base. O modo aparece no cabeçalho do `RESULTADOS.md` ("recuperação `vetor`" ou "`vetor+grafo`"), em `report.retrievalMode` e no nome da rodada enviado à API (`promptVersion` = `compliance-v5` ou `compliance-v5+grafo`; o prompt é o mesmo, o original fica em `report.promptVersion`). A recuperação é medida nos trechos que de fato foram ao modelo (evento `retrieval`), então reflete a busca híbrida.
+Para comparar com e sem grafo, rode duas vezes, com `GRAPH_RAG=off` e `GRAPH_RAG=on` (padrão), mesmo gabarito, prompt e modelo. O grafo da avaliação é sempre em memória, um por base. O modo aparece no cabeçalho do `RESULTADOS.md` ("recuperação `vetor`" ou "`vetor+grafo`"), em `report.retrievalMode` e no nome da rodada enviado à API (`promptVersion` = `compliance-v5` ou `compliance-v5+grafo`; o prompt é o mesmo, o original fica em `report.promptVersion`). A recuperação é medida nos trechos que de fato foram ao modelo (evento `retrieval`), então reflete a busca híbrida. Com o grafo ligado, o `summary` e o `report` enviados levam `fusion: { rrfK, vectorWeight, graphWeight, hubDamping, maxInserts }` (as envs `GRAPH_*` em vigor) e o nome da rodada vira `compliance-v5+grafo-calibrado` quando `maxInserts` tem limite (`+grafo` fica para fusão sem limite, como nas rodadas antigas); só vetor não leva `fusion` nem sufixo.
 
 **Só recuperação**, para calibrar o grafo sem gastar geração:
 

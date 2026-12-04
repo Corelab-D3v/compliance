@@ -23,7 +23,7 @@ import { env } from "../src/core/config/env.js";
 import { withoutDocuments } from "../src/evaluation/bases.js";
 import { historyOf, rewriteOk } from "../src/evaluation/history.js";
 import { latencyStats, memberLatency, runPaced, timedChat } from "../src/evaluation/latency.js";
-import { buildSummary, categoryOf, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
+import { buildSummary, categoryOf, fusionSummary, graphRunSuffix, type Ratio, sendEvaluation } from "../src/evaluation/summary.js";
 import { chatFor, ensembleFromEnv, parseMembers } from "../src/infra/ai/members.js";
 import { nvidiaChat, nvidiaEmbedder } from "../src/infra/ai/nvidia.js";
 import { loadCorpus } from "../src/infra/corpus/parse.js";
@@ -85,7 +85,9 @@ if (env.ENSEMBLE === "on" && !ensemble) {
 	console.error("ENSEMBLE=on precisa de 2 membros com chave (GEMINI_API_KEY no padrão).");
 	process.exit(1);
 }
-const runName = `${PROMPT_VERSION}${graphRag ? "+grafo" : ""}${ensemble ? "+ensemble" : ""}${evalModel && !ensemble ? `+${evalModel.model}` : ""}`;
+// Fusão só existe com o grafo ligado; no nome, "+grafo-calibrado" quando há limite de inserções
+const fusion = graphRag ? fusionSummary(fusionFromEnv(env)) : null;
+const runName = `${PROMPT_VERSION}${graphRunSuffix(fusion)}${ensemble ? "+ensemble" : ""}${evalModel && !ensemble ? `+${evalModel.model}` : ""}`;
 
 const official = await loadCorpus(path.resolve("corpus"));
 const adversarial = await loadCorpus(path.resolve("eval/corpus-adversarial"));
@@ -229,6 +231,7 @@ const summary = buildSummary(
 		pass: r.pass,
 		latencyMs: r.latency.latencyMs,
 	})),
+	fusion,
 );
 // Report: total e por fase; no ensemble, também por membro e quantas vezes cada um foi o mais lento
 const stats = (pick: (r: Row) => number | null | undefined) =>
@@ -274,7 +277,7 @@ const generatedAt = new Date().toISOString();
 const lines = [
 	"# Resultado da avaliação",
 	"",
-	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · recuperação \`${retrievalMode}\` · chat \`${chatName}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
+	`Data: ${generatedAt} · prompt \`${PROMPT_VERSION}\` · recuperação \`${retrievalMode}\`${fusion ? ` (fusão: k ${fusion.rrfK}, peso do grafo ${fusion.graphWeight}, amortecimento ${fusion.hubDamping}, inserções ${fusion.maxInserts ?? "sem limite"})` : ""} · chat \`${chatName}\` · embeddings \`${embedder.model}\` · top-k ${env.RETRIEVAL_TOP_K} · corpus \`${official.hash.slice(0, 12)}\``,
 	"",
 	"| Conjunto | Recuperação (item esperado no top-k) | Ação certa | Citação certa | Acerto completo |",
 	"|---|---|---|---|---|",
@@ -326,6 +329,7 @@ if (env.API_URL && env.INTERNAL_API_KEY) {
 			report: {
 				generatedAt,
 				retrievalMode,
+				...(fusion && { fusion }),
 				promptVersion: PROMPT_VERSION,
 				// Fora do `summary`, que a API valida: a concordância vai só no relatório
 				...(ensemble && {

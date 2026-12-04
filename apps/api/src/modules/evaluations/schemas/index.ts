@@ -12,6 +12,15 @@ export const RatioSchema = z.object({
 	total: z.number().int().min(0),
 });
 
+/** Parâmetros da fusão do grafo (só rodadas com GRAPH_RAG=on, depois da calibração). maxInserts null = sem limite. */
+export const FusionSchema = z.object({
+	rrfK: z.number(),
+	vectorWeight: z.number(),
+	graphWeight: z.number(),
+	hubDamping: z.number(),
+	maxInserts: z.number().int().min(0).nullable(),
+});
+
 export const EvaluationSummarySchema = z.object({
 	sets: z
 		.array(
@@ -40,6 +49,7 @@ export const EvaluationSummarySchema = z.object({
 			meanMs: z.number().int().min(0),
 		})
 		.optional(),
+	fusion: FusionSchema.optional(),
 });
 
 const MetaFields = {
@@ -108,6 +118,15 @@ export const ComparedRunSchema = z.object({
 	/** "vetor" | "vetor+grafo" (relatório antigo sem o campo = "vetor", anterior ao grafo); null sem relatório */
 	retrievalMode: z.string().nullable(),
 	ensembleMembers: z.array(z.string()).nullable(),
+	/** Parâmetros da fusão; null quando a rodada não registrou (só vetor ou anterior à calibração) */
+	fusion: FusionSchema.nullable(),
+	/**
+	 * "sem grafo" (retrievalMode vetor), "antes da calibração" (vetor+grafo sem `fusion`: rodadas antigas,
+	 * sem limite de inserções) ou "calibrado" (`fusion` com limite). Sem relatório e sem fusion: null.
+	 */
+	graphCalibration: z
+		.enum(["sem grafo", "antes da calibração", "calibrado"])
+		.nullable(),
 	totals: z.object({
 		pass: RatioSchema,
 		action: RatioSchema,
@@ -162,6 +181,8 @@ export const ComparisonSchema = z
 					topK: 4,
 					retrievalMode: "vetor+grafo",
 					ensembleMembers: null,
+					fusion: null,
+					graphCalibration: "antes da calibração",
 					totals: {
 						pass: { ok: 45, total: 48 },
 						action: { ok: 48, total: 48 },
@@ -188,6 +209,8 @@ export const ComparisonSchema = z
 					topK: 4,
 					retrievalMode: "vetor",
 					ensembleMembers: null,
+					fusion: null,
+					graphCalibration: "sem grafo",
 					totals: {
 						pass: { ok: 44, total: 48 },
 						action: { ok: 47, total: 48 },

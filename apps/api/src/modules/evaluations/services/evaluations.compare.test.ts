@@ -18,7 +18,7 @@ const summary = (pass: number, latency?: object) => ({
 });
 let n = 0;
 const row = (over: Partial<EvaluationRow> = {}): EvaluationRow => ({
-	id: `00000000-0000-4000-8000-00000000000${n++}`,
+	id: `00000000-0000-4000-8000-${String(n++).padStart(12, "0")}`,
 	createdAt: new Date("2026-12-01T00:00:00Z"),
 	promptVersion: "compliance-v5",
 	chatModel: "nemotron",
@@ -131,6 +131,41 @@ describe("buildComparison", () => {
 			total: { medianMs: 10, p90Ms: 20 },
 			generation: null,
 		});
+	});
+
+	it("graphCalibration: sem grafo, antes da calibração (sem fusion) e calibrado", () => {
+		const fusion = {
+			rrfK: 60,
+			vectorWeight: 1,
+			graphWeight: 1,
+			hubDamping: 0,
+			maxInserts: 1,
+		};
+		const out = buildComparison([
+			{
+				row: row(),
+				report: { retrievalMode: "vetor", rows: [q("Q01", true)] },
+			},
+			// Rodada antiga com grafo: sem fusion registrada, é a de antes do limite
+			{
+				row: row({ promptVersion: "compliance-v5+grafo" }),
+				report: { retrievalMode: "vetor+grafo", rows: [q("Q01", true)] },
+			},
+			// Rodada nova: fusion no summary com limite
+			{
+				row: row({
+					promptVersion: "compliance-v5+grafo-calibrado",
+					summary: { ...summary(9), fusion },
+				}),
+				report: { retrievalMode: "vetor+grafo", rows: [q("Q01", true)] },
+			},
+		]);
+		expect(ComparisonSchema.parse(out)).toBeTruthy();
+		expect(out.runs.map((x) => [x.graphCalibration, x.fusion])).toEqual([
+			["sem grafo", null],
+			["antes da calibração", null],
+			["calibrado", fusion],
+		]);
 	});
 
 	it("pergunta ausente numa rodada é null e não conta para differs", () => {

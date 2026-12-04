@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { EvaluationRow } from "@/infra/db/schema/index.js";
-import type {
-	ComparedRun,
-	Comparison,
-	EvaluationSummary,
+import {
+	type ComparedRun,
+	type Comparison,
+	type EvaluationSummary,
+	FusionSchema,
 } from "@/modules/evaluations/schemas/index.js";
 
 // Funções puras: o service busca as linhas e os relatórios; aqui só se monta a resposta.
@@ -38,6 +39,7 @@ const Stats = z
 	.nullish()
 	.catch(null);
 const ReportSchema = z.object({
+	fusion: FusionSchema.optional().catch(undefined),
 	retrievalMode: z.string().optional().catch(undefined),
 	ensemble: z
 		.object({ members: z.array(z.string()) })
@@ -85,11 +87,30 @@ const parseReport = (report: unknown) => {
 	return { ...data, rows };
 };
 
+/** Rodada com grafo e sem `fusion` é anterior à calibração (sem limite de inserções). */
+const calibrationOf = (
+	retrievalMode: string | null,
+	fusion: ComparedRun["fusion"],
+): ComparedRun["graphCalibration"] =>
+	retrievalMode === "vetor"
+		? "sem grafo"
+		: fusion
+			? fusion.maxInserts === null
+				? "antes da calibração"
+				: "calibrado"
+			: retrievalMode === "vetor+grafo"
+				? "antes da calibração"
+				: null;
+
 const runOf = (
 	row: EvaluationRow,
 	report: ReturnType<typeof parseReport>,
 ): ComparedRun => {
 	const summary = row.summary as EvaluationSummary;
+	const fusion = summary.fusion ?? report.fusion ?? null;
+	const retrievalMode =
+		// O grafo e o campo entraram no eval no mesmo commit: relatório sem o campo é só vetor
+		report.retrievalMode ?? (report.rows.length > 0 ? "vetor" : null);
 	const total = summary.sets.find((s) => s.name === "total") ?? summary.sets[0];
 	return {
 		id: row.id,
@@ -98,10 +119,10 @@ const runOf = (
 		chatModel: row.chatModel,
 		embedModel: row.embedModel,
 		topK: row.topK,
-		// O grafo e o campo entraram no eval no mesmo commit: relatório sem o campo é só vetor
-		retrievalMode:
-			report.retrievalMode ?? (report.rows.length > 0 ? "vetor" : null),
+		retrievalMode,
 		ensembleMembers: report.ensemble?.members ?? null,
+		fusion,
+		graphCalibration: calibrationOf(retrievalMode, fusion),
 		totals: {
 			pass: total.pass,
 			action: total.action,

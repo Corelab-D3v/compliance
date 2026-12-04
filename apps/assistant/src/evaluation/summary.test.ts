@@ -3,6 +3,8 @@ import {
 	buildSummary,
 	categoryOf,
 	type EvalRow,
+	fusionSummary,
+	graphRunSuffix,
 	sendEvaluation,
 } from "./summary.js";
 
@@ -87,6 +89,36 @@ describe("buildSummary", () => {
 			p90Ms: 1500,
 			meanMs: 900,
 		});
+	});
+});
+
+describe("fusão no summary", () => {
+	const calibrada = fusionSummary({
+		graphWeight: 1,
+		maxInserts: 1,
+		hubDamping: 0,
+	});
+	const antiga = fusionSummary({
+		graphWeight: 1,
+		maxInserts: null,
+		hubDamping: 0,
+	});
+
+	it("leva os parâmetros no summary; sem fusão (só vetor), o campo não existe", () => {
+		expect(buildSummary(rows, calibrada).fusion).toEqual({
+			rrfK: 60,
+			vectorWeight: 1,
+			graphWeight: 1,
+			hubDamping: 0,
+			maxInserts: 1,
+		});
+		expect("fusion" in buildSummary(rows)).toBe(false);
+	});
+
+	it("sufixo do nome: só com grafo; +grafo-calibrado se há limite", () => {
+		expect(graphRunSuffix(null)).toBe("");
+		expect(graphRunSuffix(antiga)).toBe("+grafo");
+		expect(graphRunSuffix(calibrada)).toBe("+grafo-calibrado");
 	});
 });
 

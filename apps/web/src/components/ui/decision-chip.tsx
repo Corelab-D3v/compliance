@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 export type Decision = "responder" | "abster_e_encaminhar" | "manter_fontes";
 
-const DECISION: Record<
+export const DECISION: Record<
   Decision,
   { label: string; short: string; icon: IconName; cls: string }
 > = {

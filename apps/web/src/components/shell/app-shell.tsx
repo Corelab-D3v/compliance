@@ -14,6 +14,7 @@ import {
   getNavCounts,
   type NavCounts,
 } from "@/features/dashboard/services/nav-counts.action";
+import { ConsoleSearch } from "@/features/search/components/console-search";
 import { cn } from "@/lib/cn";
 import { isActive, NAV_ITEMS } from "./nav";
 
@@ -32,6 +33,8 @@ function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
             aria-current={on ? "page" : undefined}
             className={cn(
               "press relative isolate inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] px-3 text-[14px] max-sm:gap-1 max-sm:px-2",
+              // No celular o logo já leva ao Hoje: o espaço vai para a lupa da pesquisa
+              item.href === "/equipe" && "max-sm:hidden",
               on
                 ? "font-medium text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
@@ -91,6 +94,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               Equipe
             </span>
           </Link>
+          <search className="ml-auto flex shrink-0 xl:mx-auto xl:shrink">
+            <ConsoleSearch />
+          </search>
           <nav
             aria-label="Equipe"
             className="flex min-w-0 items-center gap-1 max-sm:gap-0.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"

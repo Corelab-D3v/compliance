@@ -41,6 +41,25 @@ describe("r2Storage", () => {
 		});
 	});
 
+	it("get lê o texto da chave; chave inexistente vira null", async () => {
+		const send = vi.fn().mockResolvedValueOnce({
+			Body: { transformToString: async () => '{"rows":[]}' },
+		});
+		const storage = r2Storage({ ...config, send });
+		expect(await storage.get("evaluations/a.json")).toBe('{"rows":[]}');
+		expect(send.mock.calls[0][0]).toBeInstanceOf(GetObjectCommand);
+		expect(send.mock.calls[0][0].input).toEqual({
+			Bucket: "compliance-dev",
+			Key: "evaluations/a.json",
+		});
+		send.mockRejectedValueOnce(
+			Object.assign(new Error("missing"), { name: "NoSuchKey" }),
+		);
+		expect(await storage.get("evaluations/b.json")).toBeNull();
+		send.mockRejectedValueOnce(new Error("down"));
+		await expect(storage.get("evaluations/c.json")).rejects.toThrow("down");
+	});
+
 	it("signedUrl assina download de 5 minutos com o nome do arquivo", async () => {
 		const presign = vi.fn().mockResolvedValue("https://signed");
 		const url = await r2Storage({ ...config, presign }).signedUrl(

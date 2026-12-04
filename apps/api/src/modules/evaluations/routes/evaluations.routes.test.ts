@@ -62,6 +62,7 @@ describe("evaluations routes", () => {
 		list: vi.fn(),
 		latest: vi.fn(),
 		reportUrl: vi.fn(),
+		compare: vi.fn(),
 	};
 
 	beforeAll(async () => {
@@ -228,7 +229,103 @@ describe("evaluations routes", () => {
 				"/evaluation",
 				"/evaluation/latest",
 				"/evaluation/{id}/report",
+				"/evaluation/compare",
 			]),
 		);
+	});
+
+	describe("GET /evaluation/compare", () => {
+		const id2 = "2c7f4b63-7b4f-4f2e-8e1f-3f4b2d8c0f22";
+		const ids = (n: number) =>
+			Array.from(
+				{ length: n },
+				(_, i) => `${i}c7f4b63-7b4f-4f2e-8e1f-3f4b2d8c0f22`,
+			).join(",");
+		const comparison = {
+			runs: [
+				{
+					id,
+					createdAt: new Date("2026-11-29T12:00:00Z"),
+					name: "v3",
+					chatModel: "nvidia/nemotron",
+					embedModel: "nvidia/embed",
+					topK: 6,
+					retrievalMode: null,
+					ensembleMembers: null,
+					totals: {
+						pass: r(21, 21),
+						action: r(21, 21),
+						citation: r(21, 21),
+						retrieval: r(18, 18),
+					},
+					latency: { total: null, generation: null },
+					categories: summary.categories,
+					reportAvailable: true,
+				},
+			],
+			questions: [
+				{
+					id: "Q01",
+					question: null,
+					category: null,
+					results: [null, { pass: true, action: "responder", failure: null }],
+					differs: false,
+				},
+			],
+		};
+
+		it("2 e 4 ids passam na ordem pedida", async () => {
+			service.compare.mockResolvedValue(comparison);
+			const res = await fastify.inject({
+				url: `/evaluation/compare?ids=${id},${id2}`,
+			});
+			expect(res.statusCode).toBe(200);
+			expect(service.compare).toHaveBeenCalledWith([id, id2]);
+			expect(res.json().runs[0].createdAt).toBe("2026-11-29T12:00:00.000Z");
+			expect(res.json().questions[0].results[0]).toBeNull();
+			await fastify.inject({ url: `/evaluation/compare?ids=${ids(4)}` });
+			expect(service.compare).toHaveBeenLastCalledWith(ids(4).split(","));
+		});
+
+		it("sem ids vai para o padrão (undefined)", async () => {
+			service.compare.mockResolvedValue(comparison);
+			const res = await fastify.inject({ url: "/evaluation/compare" });
+			expect(res.statusCode).toBe(200);
+			expect(service.compare).toHaveBeenCalledWith(undefined);
+		});
+
+		it("1 id, 5 ids, repetidos, vazio ou não-uuid é 400", async () => {
+			for (const q of [
+				`ids=${id}`,
+				`ids=${ids(5)}`,
+				`ids=${id},${id}`,
+				"ids=",
+				`ids=${id},abc`,
+			]) {
+				const res = await fastify.inject({ url: `/evaluation/compare?${q}` });
+				expect(res.statusCode, q).toBe(400);
+			}
+			expect(service.compare).not.toHaveBeenCalled();
+		});
+
+		it("id inexistente é 404", async () => {
+			const { NotFoundError } = await import("@/core/errors/index.js");
+			service.compare.mockRejectedValue(new NotFoundError("Evaluation", id2));
+			const res = await fastify.inject({
+				url: `/evaluation/compare?ids=${id},${id2}`,
+			});
+			expect(res.statusCode).toBe(404);
+			expect(res.json().message).toContain(id2);
+		});
+
+		it("OpenAPI traz o exemplo da resposta", () => {
+			const spec = fastify.swagger() as {
+				paths: Record<string, { get: { responses: Record<string, unknown> } }>;
+			};
+			const ok = JSON.stringify(
+				spec.paths["/evaluation/compare"].get.responses["200"],
+			);
+			expect(ok).toContain("compliance-v5+grafo+claude-sonnet-5-5");
+		});
 	});
 });

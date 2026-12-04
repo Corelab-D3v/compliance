@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { IEvaluationsService } from "@/modules/evaluations/interfaces/evaluations.service.interface.js";
 import type {
+	CompareQuery,
 	CreateEvaluationBody,
 	EvaluationParams,
 	ListEvaluationsQuery,
@@ -33,4 +34,9 @@ export class EvaluationsController {
 		request: FastifyRequest<{ Params: EvaluationParams }>,
 		reply: FastifyReply,
 	) => reply.redirect(await this.service.reportUrl(request.params.id), 302);
+
+	compare = async (
+		request: FastifyRequest<{ Querystring: CompareQuery }>,
+		reply: FastifyReply,
+	) => reply.send(await this.service.compare(request.query.ids));
 }

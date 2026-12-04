@@ -11,4 +11,5 @@ export interface IEvaluationsRepository {
 	}): Promise<{ rows: EvaluationRow[]; total: number }>;
 	findLatest(): Promise<EvaluationRow | null>;
 	findById(id: string): Promise<EvaluationRow | null>;
+	findByIds(ids: string[]): Promise<EvaluationRow[]>;
 }

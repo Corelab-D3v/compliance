@@ -46,11 +46,12 @@ const setup = ({
 		findAll: vi.fn(),
 		findLatest: vi.fn().mockResolvedValue(latest),
 		findById: vi.fn().mockResolvedValue(null),
+		findByIds: vi.fn().mockResolvedValue([]),
 	};
 	const service = new EvaluationsService({
 		evaluationsRepository: repo as unknown as IEvaluationsRepository,
 		storage: storage as unknown as IStorage | null,
-		logger: { error: vi.fn() } as unknown as FastifyBaseLogger,
+		logger: { error: vi.fn(), warn: vi.fn() } as unknown as FastifyBaseLogger,
 		cache,
 	});
 	return { service, repo, storage };
@@ -134,5 +135,129 @@ describe("EvaluationsService", () => {
 		await service.list({ page: 1, limit: 20 });
 		expect(repo.findLatest).toHaveBeenCalledTimes(2);
 		expect(repo.findAll).toHaveBeenCalledTimes(2);
+	});
+
+	describe("compare", () => {
+		const evalRow = (
+			id: string,
+			promptVersion: string,
+			chatModel = "nemotron",
+		) => ({
+			id,
+			createdAt: new Date(),
+			...body,
+			promptVersion,
+			chatModel,
+			r2Key: `evaluations/${id}.json`,
+		});
+		const reports: Record<string, string | null> = {
+			"evaluations/a.json": JSON.stringify({
+				rows: [{ id: "Q01", pass: true }],
+			}),
+			"evaluations/b.json": JSON.stringify({
+				rows: [{ id: "Q01", pass: false }],
+			}),
+			"evaluations/c.json": null,
+			"evaluations/d.json": "{não é json",
+		};
+		const storage = () => ({
+			put: vi.fn(),
+			signedUrl: vi.fn(),
+			get: vi.fn(async (key: string) => reports[key] ?? null),
+		});
+
+		it("com ids: na ordem pedida, lendo os relatórios do R2", async () => {
+			const { service, repo } = setup({ storage: storage() });
+			repo.findByIds.mockResolvedValue([
+				evalRow("a", "v5"),
+				evalRow("b", "v5+grafo"),
+			]);
+			const out = await service.compare(["b", "a"]);
+			expect(repo.findByIds).toHaveBeenCalledWith(["b", "a"]);
+			expect(out.runs.map((x) => x.id)).toEqual(["b", "a"]);
+			expect(out.questions[0]).toMatchObject({ id: "Q01", differs: true });
+			expect(out.questions[0].results.map((x) => x?.pass)).toEqual([
+				false,
+				true,
+			]);
+		});
+
+		it("id inexistente é 404 com o id", async () => {
+			const { service, repo } = setup({ storage: storage() });
+			repo.findByIds.mockResolvedValue([evalRow("a", "v5")]);
+			await expect(service.compare(["a", "zzz"])).rejects.toMatchObject({
+				statusCode: 404,
+				message: expect.stringContaining("zzz"),
+			});
+		});
+
+		it("relatório sumido ou ilegível vira coluna vazia, sem erro", async () => {
+			const { service, repo } = setup({ storage: storage() });
+			repo.findByIds.mockResolvedValue([
+				evalRow("a", "v5"),
+				evalRow("c", "v4"),
+				evalRow("d", "v3"),
+			]);
+			const out = await service.compare(["a", "c", "d"]);
+			expect(out.runs.map((x) => x.reportAvailable)).toEqual([
+				true,
+				false,
+				false,
+			]);
+			expect(out.questions[0].results).toEqual([
+				{ pass: true, action: null, failure: null },
+				null,
+				null,
+			]);
+		});
+
+		it("sem ids: a mais recente de cada modo, até 4", async () => {
+			const { service, repo } = setup({ storage: storage() });
+			repo.findAll.mockResolvedValue({
+				rows: [
+					evalRow("a", "v5+grafo+claude", "claude"),
+					evalRow("b", "v5+grafo+ensemble", "ensemble:x+y"),
+					evalRow("c", "v5+grafo+ensemble", "ensemble:x+y"),
+					evalRow("d", "v5+grafo"),
+					evalRow("e", "v5"),
+					evalRow("f", "v4"),
+				],
+				total: 6,
+			});
+			const out = await service.compare();
+			expect(repo.findAll).toHaveBeenCalledWith({ page: 1, limit: 100 });
+			expect(out.runs.map((x) => x.id)).toEqual(["a", "b", "d", "e"]);
+		});
+
+		it("sem ids e sem rodadas é 404; sem R2 é 503", async () => {
+			const { service, repo } = setup({ storage: storage() });
+			repo.findAll.mockResolvedValue({ rows: [], total: 0 });
+			await expect(service.compare()).rejects.toMatchObject({
+				statusCode: 404,
+			});
+			const noR2 = setup({ storage: null });
+			await expect(noR2.service.compare(["a", "b"])).rejects.toMatchObject({
+				statusCode: 503,
+			});
+		});
+
+		it("cacheia por ids; gravar uma rodada invalida", async () => {
+			const st = storage();
+			const { service, repo } = setup({
+				storage: { ...st, put: vi.fn().mockResolvedValue(undefined) },
+				cache: new CacheService({ redis: fakeRedis() }),
+			});
+			repo.findByIds.mockResolvedValue([
+				evalRow("a", "v5"),
+				evalRow("b", "v4"),
+			]);
+			await service.compare(["a", "b"]);
+			await service.compare(["a", "b"]);
+			expect(repo.findByIds).toHaveBeenCalledTimes(1);
+			expect(st.get).toHaveBeenCalledTimes(2);
+			await service.create(body);
+			await service.compare(["a", "b"]);
+			expect(repo.findByIds).toHaveBeenCalledTimes(2);
+		});
 	});
 });

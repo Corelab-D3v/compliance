@@ -5,14 +5,18 @@ import type { CacheService } from "@/infra/cache/cache.service.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IEvaluationsRepository } from "@/modules/evaluations/interfaces/evaluations.repository.interface.js";
 import type { IEvaluationsService } from "@/modules/evaluations/interfaces/evaluations.service.interface.js";
-import type {
-	CreateEvaluationBody,
-	ListEvaluationsQuery,
+import {
+	COMPARE_MAX,
+	type CreateEvaluationBody,
+	type ListEvaluationsQuery,
 } from "@/modules/evaluations/schemas/index.js";
+import { buildComparison, latestPerMode } from "./evaluations.compare.js";
 
 // Painel lê a cada visita; só muda quando uma rodada de avaliação é gravada
 export const EVALUATIONS_CACHE = "cache:evaluations";
 const CACHE_TTL_SECONDS = 30;
+// shortcut: o modo padrão só olha as últimas 100 rodadas; um modo sem rodada nelas some do padrão (passar ids resolve)
+const DEFAULT_SCAN = 100;
 
 export class EvaluationsService implements IEvaluationsService {
 	private repo: IEvaluationsRepository;
@@ -105,5 +109,64 @@ export class EvaluationsService implements IEvaluationsService {
 		const row = await this.repo.findById(id);
 		if (!row) throw new NotFoundError("Evaluation", id);
 		return storage.signedUrl(row.r2Key, `avaliacao-${id}.json`);
+	}
+
+	/** Com ids: essas rodadas, na ordem pedida. Sem: a mais recente de cada modo, até 4. */
+	async compare(ids?: string[]) {
+		const storage = this.requireStorage();
+		return this.cache.remember(
+			EVALUATIONS_CACHE,
+			`compare:${ids?.join(",") ?? "default"}`,
+			CACHE_TTL_SECONDS,
+			async () => {
+				const rows = ids ? await this.byIds(ids) : await this.latestModes();
+				const reports = await Promise.all(
+					rows.map(async (row) => {
+						const text = await storage.get(row.r2Key);
+						if (text === null) {
+							this.logger.warn(
+								{ id: row.id },
+								"Relatório da avaliação ausente no R2",
+							);
+							return null;
+						}
+						try {
+							return JSON.parse(text) as unknown;
+						} catch {
+							this.logger.warn(
+								{ id: row.id },
+								"Relatório da avaliação ilegível",
+							);
+							return null;
+						}
+					}),
+				);
+				return buildComparison(
+					rows.map((row, i) => ({ row, report: reports[i] })),
+				);
+			},
+		);
+	}
+
+	private async byIds(ids: string[]) {
+		const found = new Map(
+			(await this.repo.findByIds(ids)).map((row) => [row.id, row]),
+		);
+		return ids.map((id) => {
+			const row = found.get(id);
+			if (!row) throw new NotFoundError("Evaluation", id);
+			return row;
+		});
+	}
+
+	private async latestModes() {
+		const { rows } = await this.repo.findAll({ page: 1, limit: DEFAULT_SCAN });
+		if (rows.length === 0)
+			throw new AppError(
+				"Nenhuma avaliação registrada ainda.",
+				404,
+				"NOT_FOUND",
+			);
+		return latestPerMode(rows, COMPARE_MAX);
 	}
 }

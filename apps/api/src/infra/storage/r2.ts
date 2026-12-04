@@ -1,6 +1,7 @@
 import {
 	DeleteObjectCommand,
 	GetObjectCommand,
+	type GetObjectCommandOutput,
 	PutObjectCommand,
 	S3Client,
 } from "@aws-sdk/client-s3";
@@ -11,6 +12,8 @@ export interface IStorage {
 	put(key: string, body: Buffer, contentType: string): Promise<void>;
 	/** Idempotente: chave inexistente também é sucesso. */
 	delete(key: string): Promise<void>;
+	/** Conteúdo como texto; null quando a chave não existe. */
+	get(key: string): Promise<string | null>;
 	signedUrl(key: string, filename: string): Promise<string>;
 }
 
@@ -20,7 +23,9 @@ type R2Config = {
 	secretAccessKey: string;
 	bucket: string;
 	// Injetáveis nos testes
-	send?: (command: PutObjectCommand | DeleteObjectCommand) => Promise<unknown>;
+	send?: (
+		command: PutObjectCommand | DeleteObjectCommand | GetObjectCommand,
+	) => Promise<unknown>;
 	presign?: typeof getSignedUrl;
 };
 
@@ -46,7 +51,7 @@ export function r2Storage(c: R2Config): IStorage {
 	});
 	const send =
 		c.send ??
-		((cmd: PutObjectCommand | DeleteObjectCommand) =>
+		((cmd: PutObjectCommand | DeleteObjectCommand | GetObjectCommand) =>
 			client.send(cmd as PutObjectCommand));
 	const presign = c.presign ?? getSignedUrl;
 	return {
@@ -62,6 +67,17 @@ export function r2Storage(c: R2Config): IStorage {
 		},
 		async delete(key) {
 			await send(new DeleteObjectCommand({ Bucket: c.bucket, Key: key }));
+		},
+		async get(key) {
+			try {
+				const res = (await send(
+					new GetObjectCommand({ Bucket: c.bucket, Key: key }),
+				)) as GetObjectCommandOutput;
+				return (await res.Body?.transformToString("utf-8")) ?? null;
+			} catch (error) {
+				if ((error as { name?: string }).name === "NoSuchKey") return null;
+				throw error;
+			}
 		},
 		async signedUrl(key, filename) {
 			const cmd = new GetObjectCommand({

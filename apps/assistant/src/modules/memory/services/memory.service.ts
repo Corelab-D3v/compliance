@@ -106,6 +106,9 @@ export class MemoryService {
 				},
 				vector,
 			);
+			// Desligou enquanto gravava (o "apagar tudo" pode ter vindo antes desta gravação): desfaz
+			if (!(await this.consent.enabled(uid, { fresh: true })))
+				await this.repo.deleteOne(uid, e.interactionId);
 		} catch (error) {
 			this.log.warn(
 				{ err: (error as Error).message },
@@ -123,17 +126,17 @@ export class MemoryService {
 		return {
 			recall: async (vector: number[]): Promise<RecalledMemory[]> => {
 				try {
-					const found = await this.repo.search(uid, vector, {
+					const near = await this.repo.search(uid, vector, {
 						k: RECALL_K,
-						minScore: this.minScore,
 						exceptConversationId: conversationId,
 					});
-					// Só quantas e a melhor nota (calibrar MEMORY_MIN_SCORE), nunca o texto
+					const found = near.filter((m) => m.score >= this.minScore);
+					// Quantas passaram e a melhor nota mesmo abaixo do limiar (calibrar MEMORY_MIN_SCORE), nunca o texto
 					this.log.info(
 						{
 							event: "memory_recall",
 							memories: found.length,
-							top: found[0]?.score,
+							top: near[0]?.score,
 						},
 						"memory",
 					);

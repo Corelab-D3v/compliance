@@ -40,7 +40,7 @@ describe("MeService.deleteAll", () => {
 		expect(await service.deleteAll("user-1")).toEqual({
 			interactions: 3,
 			files: 2,
-			memories: 0,
+			memories: 2,
 		});
 		expect(repo.filesOf).toHaveBeenCalledWith("user-1");
 		expect(storage.delete.mock.calls.map(([k]) => k)).toEqual(
@@ -68,13 +68,13 @@ describe("MeService.deleteAll", () => {
 		expect(await service.deleteAll("user-1")).toEqual({
 			interactions: 3,
 			files: 0,
-			memories: 0,
+			memories: 2,
 		});
 	});
 
-	it("com a memória ligada apaga as memórias no assistente antes de tudo", async () => {
+	it("apaga as memórias no assistente antes de tudo, mesmo com a memória desligada", async () => {
 		const storage = { delete: vi.fn().mockResolvedValue(undefined) };
-		const { service, repo, memory } = setup(storage, true);
+		const { service, repo, memory } = setup(storage);
 		expect(await service.deleteAll("user-1")).toMatchObject({ memories: 2 });
 		expect(memory.deleteAll).toHaveBeenCalledWith("user-1");
 		memory.deleteAll.mockRejectedValue(down());
@@ -87,11 +87,9 @@ describe("MeService.deleteAll", () => {
 		expect(repo.deleteAll).not.toHaveBeenCalled();
 	});
 
-	it("sem consentimento não chama o assistente", async () => {
+	it("sem consentimento a lista não consulta o assistente", async () => {
 		const { service, memory } = setup(null);
-		service.deleteAll("user-1").catch(() => {});
 		await service.memory("user-1");
-		expect(memory.deleteAll).not.toHaveBeenCalled();
 		expect(memory.list).not.toHaveBeenCalled();
 	});
 });

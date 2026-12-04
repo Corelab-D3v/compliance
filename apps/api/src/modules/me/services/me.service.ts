@@ -63,10 +63,9 @@ export class MeService implements IMeService {
 	}
 
 	async deleteAll(uid: string) {
-		// Memórias primeiro (só existem com o consentimento): assistente fora → 503 sem apagar nada
-		const memories = (await this.repo.memoryEnabled(uid))
-			? await this.clientMemory.deleteAll(uid)
-			: 0;
+		// Memórias primeiro, sempre (uma gravação pode ter chegado depois do desligar; apagar é idempotente):
+		// assistente fora → 503 sem apagar nada
+		const memories = await this.clientMemory.deleteAll(uid);
 		const files = await this.repo.filesOf(uid);
 		// R2 primeiro: se falhar, nada sai do banco e a pessoa pode repetir (apagar no R2 é idempotente)
 		if (files.length) {

@@ -109,6 +109,15 @@ describe("MemoryService", () => {
 		).toBeUndefined();
 	});
 
+	it("desligou durante a gravação: a memória recém-gravada sai", async () => {
+		const { repo, consent, service } = setup(true);
+		vi.mocked(consent.enabled)
+			.mockResolvedValueOnce(true)
+			.mockResolvedValueOnce(false);
+		await service.remember("user-1", exchange);
+		expect(repo.points).toHaveLength(0);
+	});
+
 	it("falha do banco vetorial não lança (nem ao gravar nem ao lembrar)", async () => {
 		const { repo, service } = setup(true);
 		repo.add = vi.fn().mockRejectedValue(new Error("qdrant fora"));

@@ -25,7 +25,7 @@ export class InMemoryMemoryRepository implements IMemoryRepository {
 	async search(
 		uid: string,
 		vector: number[],
-		o: { k: number; minScore: number; exceptConversationId?: string },
+		o: { k: number; exceptConversationId?: string },
 	) {
 		return this.points
 			.filter(
@@ -37,7 +37,6 @@ export class InMemoryMemoryRepository implements IMemoryRepository {
 				createdAt: p.memory.createdAt,
 				score: cosine(vector, p.vector),
 			}))
-			.filter((m) => m.score >= o.minScore)
 			.toSorted((a, b) => b.score - a.score)
 			.slice(0, o.k);
 	}

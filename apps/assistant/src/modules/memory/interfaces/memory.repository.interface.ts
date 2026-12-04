@@ -9,11 +9,11 @@ import type {
  */
 export interface IMemoryRepository {
 	add(uid: string, memory: MemoryItem, vector: number[]): Promise<void>;
-	/** Até `k` memórias com similaridade >= `minScore`, fora da conversa `exceptConversationId`. */
+	/** As `k` memórias mais parecidas desse uid, fora da conversa `exceptConversationId` (o limiar fica no service, para logar a nota real). */
 	search(
 		uid: string,
 		vector: number[],
-		o: { k: number; minScore: number; exceptConversationId?: string },
+		o: { k: number; exceptConversationId?: string },
 	): Promise<RecalledMemory[]>;
 	/** Mais recentes primeiro. */
 	list(uid: string): Promise<MemoryItem[]>;

@@ -82,17 +82,15 @@ describe("MemoryRepository (Qdrant)", () => {
 		expect(points[0]).toMatchObject({ id: "m1", payload: { uid: "user-1" } });
 	});
 
-	it("busca filtrada por uid no próprio Qdrant, fora da conversa atual e com limiar", async () => {
+	it("busca filtrada por uid no próprio Qdrant, fora da conversa atual", async () => {
 		const q = fakeQdrant();
 		const found = await repoWith(q).search("user-1", [1, 0], {
 			k: 3,
-			minScore: 0.3,
 			exceptConversationId: "c9",
 		});
 		expect(q.query).toHaveBeenCalledWith("corpus-memoria", {
 			query: [1, 0],
 			limit: 3,
-			score_threshold: 0.3,
 			with_payload: true,
 			filter: {
 				must: [UID],
@@ -139,9 +137,7 @@ describe("MemoryRepository (Qdrant)", () => {
 	it("sem coleção ainda: nada a buscar, listar ou apagar", async () => {
 		const q = fakeQdrant(false);
 		const repo = repoWith(q);
-		expect(await repo.search("user-1", [1], { k: 3, minScore: 0.3 })).toEqual(
-			[],
-		);
+		expect(await repo.search("user-1", [1], { k: 3 })).toEqual([]);
 		expect(await repo.list("user-1")).toEqual([]);
 		expect(await repo.deleteAll("user-1")).toBe(0);
 		expect(q.query).not.toHaveBeenCalled();

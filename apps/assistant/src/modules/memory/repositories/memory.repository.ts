@@ -60,13 +60,12 @@ export class MemoryRepository implements IMemoryRepository {
 	async search(
 		uid: string,
 		vector: number[],
-		o: { k: number; minScore: number; exceptConversationId?: string },
+		o: { k: number; exceptConversationId?: string },
 	) {
 		if (!(await this.exists())) return [];
 		const { points } = await this.qdrant.query(this.name, {
 			query: vector,
 			limit: o.k,
-			score_threshold: o.minScore,
 			with_payload: true,
 			filter: {
 				must: [byUid(uid)],

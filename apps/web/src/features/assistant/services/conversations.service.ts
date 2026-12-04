@@ -1,18 +1,9 @@
 import "server-only";
-import { apiGetCached } from "@/lib/api-client";
-import { conversationListSchema, conversationSchema } from "../types";
+import { apiFetch } from "@/lib/api-client";
+import { conversationSchema } from "../types";
 
-export function listConversations(page = 1, limit = 20) {
-  return apiGetCached(
-    `/conversation?page=${page}&limit=${limit}`,
-    conversationListSchema,
-    { life: "live", tags: ["interactions"] },
-  );
-}
-
+// Sem listagem aqui: GET /conversation (todas as conversas) é da equipe. O chat público lê só por id.
+// apiFetch e não cache: leva o IP do visitante (limite por pessoa) e não guarda o 404 da conversa recém-criada.
 export function getConversation(id: string) {
-  return apiGetCached(`/conversation/${id}`, conversationSchema, {
-    life: "live",
-    tags: ["interactions"],
-  });
+  return apiFetch(`/conversation/${id}`, conversationSchema);
 }

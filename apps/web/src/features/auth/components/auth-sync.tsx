@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { forgetAllConversations } from "@/features/assistant/lib/local-history";
 import { loadAuth, pushSession } from "../lib/firebase";
 
 export function AuthSync() {
@@ -15,6 +16,8 @@ export function AuthSync() {
       off = onIdTokenChanged(auth, async (user) => {
         const uid = user?.uid ?? null;
         await pushSession(user ? await user.getIdToken() : null);
+        // Saiu (logout, conta apagada): o histórico local não passa para o próximo visitante
+        if (last && !uid) forgetAllConversations();
         if (last !== undefined && last !== uid) router.refresh();
         last = uid;
       });

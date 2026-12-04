@@ -12,6 +12,7 @@ import {
 } from "react";
 import { todayInSaoPaulo } from "@/lib/documents";
 import { askStream, StreamUnavailable } from "../lib/ask-stream";
+import { forgetConversation, rememberConversation } from "../lib/local-history";
 import { mergeTeamReplies } from "../lib/team-reply";
 import { askLina } from "../services/ask.action";
 import type {
@@ -78,6 +79,8 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
     if (!idRef.current) {
       idRef.current = crypto.randomUUID();
       setConversationId(idRef.current);
+      // Histórico do visitante sem login: só o que este navegador criou
+      rememberConversation(idRef.current);
     }
     return idRef.current;
   }, []);
@@ -204,7 +207,9 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
       );
   }, []);
 
+  // "Nova conversa" encerra a atual: ela sai do histórico deste navegador
   const reset = useCallback(() => {
+    if (idRef.current) forgetConversation(idRef.current);
     end();
     setTurns([]);
   }, [end]);

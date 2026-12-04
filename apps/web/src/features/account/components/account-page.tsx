@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LinaFace } from "@/components/ui/lina";
+import { LinaMark } from "@/components/ui/lina";
 import { nullIfNotFound } from "@/lib/api-client";
 import { sessionUser } from "@/lib/session";
 import { listMyConversations } from "../services/me.service";
@@ -13,7 +13,7 @@ export async function AccountPage() {
     return (
       <div className="mx-auto grid min-h-[60dvh] w-full max-w-[520px] place-items-center px-4 py-16 text-center">
         <div>
-          <LinaFace size={56} className="mx-auto" />
+          <LinaMark size={56} className="mx-auto" />
           <h1 className="display mt-5 text-[30px] text-ink leading-[1.1]">
             Suas conversas com a Lina
           </h1>

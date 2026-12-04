@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
-import { LinaFace } from "@/components/ui/lina";
+import { LinaMark } from "@/components/ui/lina";
 import { LockedAction } from "@/components/ui/locked-action";
 import { VigenciaRuler } from "@/components/ui/vigencia-ruler";
 import {
@@ -296,7 +296,7 @@ function Detail({
               </div>
               <div className="flex gap-3">
                 <span className="shrink-0">
-                  <LinaFace size={30} />
+                  <LinaMark size={30} />
                 </span>
                 <div className="min-w-0">
                   <DecisionChip action={it.action} />

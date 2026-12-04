@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { Lina } from "@/components/ui/lina";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
 
 /** API fora ou no limite (429): mostra o erro em vez de uma tela vazia que parece "sem dados". */
@@ -17,12 +16,12 @@ export function ErrorState({
   const [trying, setTrying] = useState(false);
   return (
     <div className="mx-auto grid w-full max-w-[880px] items-center gap-8 px-4 py-16 sm:grid-cols-[auto_1fr] sm:px-7 lg:py-24">
-      <Lina
-        pose="alerta"
-        height={220}
-        decorative
-        className="mx-auto animate-[fade-in_400ms_var(--ease-out)_both] max-sm:h-[160px]!"
-      />
+      <span
+        aria-hidden="true"
+        className="mx-auto grid size-28 animate-[fade-in_400ms_var(--ease-out)_both] place-items-center rounded-[28px] bg-orange-soft text-orange max-sm:size-20 max-sm:rounded-[22px]"
+      >
+        <Icon name="alert" size={44} />
+      </span>
       <div role="alert" className="max-sm:text-center">
         <p className="text-[13px] text-ink-faint">Algo não respondeu</p>
         <h1 className="display mt-1.5 text-[clamp(26px,3vw,36px)] text-ink leading-[1.1]">

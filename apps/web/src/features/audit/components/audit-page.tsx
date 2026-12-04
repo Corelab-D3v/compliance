@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { DecisionChip } from "@/components/ui/decision-chip";
 import { Icon } from "@/components/ui/icon";
-import { LinaFace } from "@/components/ui/lina";
+import { LinaMark } from "@/components/ui/lina";
 import { Pager, pageParam } from "@/components/ui/pager";
 import { getStats } from "@/features/handoffs/services/handoffs.service";
 import { REASON_LABEL } from "@/features/handoffs/types";
@@ -88,7 +88,7 @@ function Detail({ it, now }: { it: Interaction; now: number }) {
           className="flex gap-3 border-border border-t bg-surface-2/60 px-5 py-5 sm:px-6"
         >
           <span className="shrink-0">
-            <LinaFace size={30} />
+            <LinaMark size={30} />
           </span>
           <div className="min-w-0">
             <h3 id="resposta" className="text-[13px] text-ink-soft">

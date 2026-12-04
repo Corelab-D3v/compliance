@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LinaFace } from "@/components/ui/lina";
+import { LinaMark } from "@/components/ui/lina";
 import { LoginForm } from "./login-form";
 
 export function LoginPage({ team = true }: { team?: boolean }) {
   return (
     <div className="grid min-h-[calc(100dvh-60px)] place-items-center px-4 py-10">
       <div className="w-full max-w-[400px]">
-        <LinaFace size={52} />
+        <LinaMark size={52} />
         <h1 className="display mt-5 text-[30px] text-ink leading-[1.1]">
           {team ? "Entrar na área da equipe" : "Entrar na sua conta"}
         </h1>

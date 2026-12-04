@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { DecisionChip } from "@/components/ui/decision-chip";
@@ -18,32 +17,6 @@ import { iconAction, ListenButton } from "./listen-button";
 import { ProofCard } from "./proof-card";
 import { SentQuote } from "./reply-quote";
 import { TeamReplyBubble, TeamWaiting } from "./team-reply";
-
-export function LinaAvatar({
-  size = 44,
-  speaking,
-}: {
-  size?: number;
-  speaking?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "shrink-0 overflow-hidden rounded-full bg-peach ring-teal ring-offset-2 ring-offset-surface transition-[box-shadow] duration-200 ease-out",
-        speaking ? "ring-2" : "ring-0",
-      )}
-      style={{ width: size, height: size }}
-    >
-      <Image
-        src="/lina/rosto.webp"
-        alt=""
-        width={size}
-        height={size}
-        className="size-full object-cover object-top"
-      />
-    </span>
-  );
-}
 
 export function UserAvatar() {
   return (

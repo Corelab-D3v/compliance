@@ -101,7 +101,7 @@ export function suggestedCheck(files: File[]) {
             label: "Endereço da ficha e do comprovante",
             state: "atencao",
             answer: "Diverge",
-            detail: `Ficha: ${a} · Comprovante: ${b}`,
+            detail: `Ficha: ${a}\nComprovante: ${b}`,
           }
       : {
           key: "endereco",

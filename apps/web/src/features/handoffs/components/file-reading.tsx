@@ -105,7 +105,7 @@ export function ReadingSummary({
         </span>
       </p>
       {fields.length ? (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[12.5px]">
+        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[12.5px]">
           {fields.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-ink-faint">{k}</dt>
@@ -159,7 +159,7 @@ export function SuggestedCheck({
               <p className="text-ink-soft">{r.label}</p>
               <p className="font-medium text-ink">{r.answer}</p>
               {r.detail ? (
-                <p className="mt-0.5 break-words text-[12px] text-ink-faint">
+                <p className="mt-0.5 whitespace-pre-line break-words text-[12px] text-ink-faint">
                   {r.detail}
                 </p>
               ) : null}

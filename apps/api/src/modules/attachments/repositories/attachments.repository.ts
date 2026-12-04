@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
 import {
+	type AttachmentExtraction,
 	attachments,
 	endedConversations,
 	handoffs,
@@ -108,6 +109,13 @@ export class AttachmentsRepository implements IAttachmentsRepository {
 			)
 			.orderBy(asc(attachments.createdAt))
 			.limit(limit);
+	}
+
+	async setExtraction(id: string, extraction: AttachmentExtraction) {
+		await this.db
+			.update(attachments)
+			.set({ extraction })
+			.where(eq(attachments.id, id));
 	}
 
 	async deleteById(id: string) {

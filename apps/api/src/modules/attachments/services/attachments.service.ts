@@ -6,6 +6,8 @@ import {
 	NotFoundError,
 	UnprocessableError,
 } from "@/core/errors/index.js";
+import type { IAttachmentReader } from "@/infra/assistant/attachment-reader.js";
+import type { AttachmentExtraction } from "@/infra/db/schema/index.js";
 import type { IFileChecker } from "@/infra/security/file-checks.js";
 import type { IStorage } from "@/infra/storage/r2.js";
 import type { IAttachmentsRepository } from "@/modules/attachments/interfaces/attachments.repository.interface.js";
@@ -27,6 +29,7 @@ export class AttachmentsService implements IAttachmentsService {
 	private handoffs: IHandoffsRepository;
 	private storage: IStorage | null;
 	private fileChecker: IFileChecker;
+	private reader: IAttachmentReader;
 	private logger: FastifyBaseLogger;
 
 	constructor({
@@ -34,18 +37,21 @@ export class AttachmentsService implements IAttachmentsService {
 		handoffsRepository,
 		storage,
 		fileChecker,
+		attachmentReader,
 		logger,
 	}: {
 		attachmentsRepository: IAttachmentsRepository;
 		handoffsRepository: IHandoffsRepository;
 		storage: IStorage | null;
 		fileChecker: IFileChecker;
+		attachmentReader: IAttachmentReader;
 		logger: FastifyBaseLogger;
 	}) {
 		this.repo = attachmentsRepository;
 		this.handoffs = handoffsRepository;
 		this.storage = storage;
 		this.fileChecker = fileChecker;
+		this.reader = attachmentReader;
 		this.logger = logger;
 	}
 
@@ -93,16 +99,41 @@ export class AttachmentsService implements IAttachmentsService {
 				409,
 				"ATTACHMENT_LIMIT",
 			);
-		return this.store(
+		const row = await this.store(
 			file,
-			{ conversationId },
+			{
+				conversationId,
+				// shortcut: "pendente" que cai num reinício fica assim (a tela mostra "não lido"); nova tentativa exigiria uma fila
+				extraction: {
+					status: this.reader.enabled ? "pendente" : "indisponivel",
+					data: null,
+				},
+			},
 			`conversations/${conversationId}`,
 		);
+		// Sem await: o envio não espera a leitura (segundos); o resultado vai para a própria linha
+		if (this.reader.enabled) void this.readFile(row.id, row.mime);
+		return row;
+	}
+
+	/** Lê o arquivo pelo assistente e grava o resultado. Nunca lança; linha já apagada → nada. */
+	async readFile(id: string, mime: string) {
+		try {
+			await this.repo.setExtraction(id, await this.reader.read({ id, mime }));
+		} catch (err) {
+			// Só o nome do erro: o erro do Drizzle traz os parâmetros da query (o JSON lido)
+			this.logger.error(
+				{ attachmentId: id, err: (err as Error).name },
+				"leitura do arquivo não gravada",
+			);
+		}
 	}
 
 	private async store(
 		{ filename, buffer: input, ip, by }: UploadAttachmentInput,
-		owner: { handoffId: string } | { conversationId: string },
+		owner:
+			| { handoffId: string }
+			| { conversationId: string; extraction: AttachmentExtraction },
 		prefix: string,
 	) {
 		if (filename.length > 255)

@@ -55,7 +55,7 @@ async function upstreamMessage(res: Response) {
 /**
  * POST /api/lina/attachment (multipart: conversationId + file) → API /conversation/:id/attachment.
  * Valida id, tipo e tamanho aqui antes de repassar: nada fora da lista chega à API.
- * A Lina não lê o arquivo; ele fica para a equipe se a conversa for encaminhada.
+ * A API pede a leitura ao assistente (dado do cliente, nunca decisão); a equipe vê no encaminhamento.
  */
 export async function uploadConversationFile(request: Request) {
   const blocked = guard(request);

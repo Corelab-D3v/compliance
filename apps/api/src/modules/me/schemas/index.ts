@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AttachmentExtractionSchema } from "@/modules/attachments/schemas/index.js";
 import { HandoffStatusSchema } from "@/modules/handoffs/schemas/index.js";
 import { InteractionSchema } from "@/modules/interactions/schemas/index.js";
 import { DateTimeSchema, UuidSchema } from "@/shared/schemas/common.js";
@@ -20,7 +21,7 @@ export const MeExportSchema = z.object({
 			createdAt: DateTimeSchema,
 		}),
 	),
-	/** Arquivos das conversas e dos encaminhamentos dele (só os metadados; o conteúdo fica no R2). */
+	/** Arquivos das conversas e dos encaminhamentos dele (metadados e o que a Lina leu; o conteúdo fica no R2). */
 	files: z.array(
 		z.object({
 			id: UuidSchema,
@@ -29,6 +30,7 @@ export const MeExportSchema = z.object({
 			filename: z.string(),
 			mime: z.string(),
 			sizeBytes: z.number().int(),
+			extraction: AttachmentExtractionSchema.nullable(),
 			createdAt: DateTimeSchema,
 		}),
 	),

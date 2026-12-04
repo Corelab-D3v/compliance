@@ -5,6 +5,10 @@ import { cn } from "@/lib/cn";
 import { useLinaChat } from "../hooks/use-lina-chat";
 import { filesSummary } from "../lib/files-summary";
 
+/** Transparência (LGPD): o que acontece com o arquivo, assim que a pessoa anexa. */
+export const FILES_READ_NOTICE =
+  "A Lina lê seus arquivos para adiantar a conferência; quem decide é a equipe. Os arquivos e o que foi lido são apagados ao encerrar a conversa.";
+
 /** Arquivos da conversa num resumo de uma linha ("5 arquivos enviados"), que abre a lista. */
 export function ConversationFiles() {
   const { files, notice } = useLinaChat();
@@ -65,6 +69,12 @@ export function ConversationFiles() {
             ))}
           </ul>
         </details>
+      ) : null}
+      {files.some((f) => f.status !== "refused") ? (
+        <p className="flex items-start gap-1.5 px-1 text-[12px] text-ink-soft">
+          <Icon name="eye" size={14} className="mt-px shrink-0" />
+          {FILES_READ_NOTICE}
+        </p>
       ) : null}
       {notice ? (
         <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-ink">

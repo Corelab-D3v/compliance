@@ -11,10 +11,13 @@ import { z } from "zod";
 import { container } from "@/core/di/container.js";
 import { ModelSettings } from "@/infra/ai/model-settings.js";
 import { AIBusyError } from "@/infra/ai/nvidia.js";
+import { noopAttachmentBytes } from "@/infra/api/attachment-bytes.js";
 import { loadCorpus } from "@/infra/corpus/parse.js";
 import errorHandlerPlugin from "@/infra/plugins/error-handler.plugin.js";
 import healthPlugin from "@/infra/plugins/health.plugin.js";
 import swaggerPlugin from "@/infra/plugins/swagger.plugin.js";
+import { ExtractionsController } from "@/modules/extractions/controllers/extractions.controller.js";
+import { ExtractionsService } from "@/modules/extractions/services/extractions.service.js";
 import { IncidentSummariesController } from "@/modules/incidents/controllers/incidents.controller.js";
 import { IncidentSummariesService } from "@/modules/incidents/services/incidents.service.js";
 import { InsightsController } from "@/modules/insights/controllers/insights.controller.js";
@@ -168,6 +171,15 @@ describe("POST /question", () => {
 					}),
 					modelOptions: [],
 					settingsDefaults: SETTINGS,
+				}),
+			),
+			extractionsController: asValue(
+				new ExtractionsController({
+					extractionsService: new ExtractionsService({
+						documentReader: null,
+						attachmentBytes: noopAttachmentBytes,
+						logger: silentLog,
+					}),
 				}),
 			),
 			incidentSummariesController: asValue(

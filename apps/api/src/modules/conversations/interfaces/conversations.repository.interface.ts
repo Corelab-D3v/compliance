@@ -1,4 +1,8 @@
-import type { Handoff, Interaction } from "@/infra/db/schema/index.js";
+import type {
+	AttachmentExtraction,
+	Handoff,
+	Interaction,
+} from "@/infra/db/schema/index.js";
 import type { ContextTurn } from "@/modules/conversations/schemas/index.js";
 
 export type ContextTurnRow = Omit<ContextTurn, "teamReply"> & {
@@ -46,6 +50,11 @@ export interface IConversationsRepository {
 		clientIp: string,
 		interactionId: string,
 	): Promise<ContextTurnRow | null>;
+	/** Arquivos que o IP `clientIp` enviou na conversa, com o que foi lido; mais antigos primeiro. */
+	contextFiles(
+		id: string,
+		clientIp: string,
+	): Promise<{ filename: string; extraction: AttachmentExtraction | null }[]>;
 	/** Encaminhamentos das 100 trocas mais recentes (só as de `userId`, se vier), em ordem cronológica. */
 	handoffsOf(id: string, userId?: string): Promise<HandoffRow[]>;
 }

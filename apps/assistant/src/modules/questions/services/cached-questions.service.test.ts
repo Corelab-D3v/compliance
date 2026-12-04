@@ -255,6 +255,19 @@ describe("CachedQuestionsService", () => {
 		expect(fake.ask).toHaveBeenCalledTimes(2);
 	});
 
+	it("não usa o cache com arquivos do cliente (a resposta depende deles)", async () => {
+		const fake = inner("answered");
+		const service = cached(fake);
+		const files = [
+			{ filename: "ficha.pdf", status: "pendente" as const, data: null },
+		];
+		// Sem arquivos grava; com arquivos não lê nem grava
+		await service.ask({ ...ASK });
+		await service.ask({ ...ASK, files });
+		await service.ask({ ...ASK, files });
+		expect(fake.ask).toHaveBeenCalledTimes(3);
+	});
+
 	it("sem coleção ativa, não cacheia", async () => {
 		const fake = inner();
 		fake.collection = null;

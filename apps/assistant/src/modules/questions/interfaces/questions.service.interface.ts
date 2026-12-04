@@ -1,6 +1,7 @@
 import type { ActiveModels } from "@/infra/ai/model-settings.js";
 import type { Chunk } from "@/infra/corpus/parse.js";
 import type { CorpusSnapshot } from "@/infra/corpus/source.js";
+import type { ClientFile } from "@/modules/extractions/schemas/index.js";
 import type {
 	Answer,
 	OnStep,
@@ -21,6 +22,8 @@ export type AskInput = {
 	history?: Turn[];
 	/** Mensagem que a pessoa citou (já conferida): contexto principal da reescrita, nunca fonte. */
 	quoted?: Quote;
+	/** O que foi lido dos arquivos que a pessoa enviou (da API): DADO dela, nunca fonte. */
+	files?: ClientFile[];
 	/** Modelos deste pedido (o cache tira o retrato antes de montar a chave); padrão: os ativos agora. */
 	models?: ActiveModels;
 };

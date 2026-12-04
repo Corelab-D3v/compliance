@@ -39,8 +39,8 @@ const envSchema = z.object({
 	ENSEMBLE_MEMBERS: z.string().optional(),
 	GEMINI_API_KEY: z.string().optional(),
 	AI_GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
-	// Claude (Anthropic), opcional: só aparece no painel (modelo único ou ensemble), nunca no padrão.
-	// Sem chave, a opção fica indisponível e nunca é chamada.
+	// Claude (Anthropic): lê os arquivos que o cliente envia no chat (POST /attachment-extraction) e, opcional,
+	// responde pelo painel (modelo único ou ensemble, nunca no padrão). Sem chave, os dois ficam indisponíveis.
 	ANTHROPIC_API_KEY: z.string().optional(),
 	AI_ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
 	// Cada pergunta gasta cota da NVIDIA: limite por visitante só nesta rota

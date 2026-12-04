@@ -55,7 +55,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 				tags: ["Attachments"],
 				summary: "Visitante envia imagem (PNG, JPG, WebP) ou PDF na conversa",
 				description:
-					"multipart/form-data, campo `file`. Mesmas regras do anexo de encaminhamento (imagem até 5 MB regravada, PDF até 10 MB e sem conteúdo ativo), até 5 arquivos por conversa. Exige x-internal-key (só o servidor do site chama, repassando o IP do visitante em x-client-ip). A Lina não lê o arquivo: ele serve à equipe se a conversa for encaminhada. Apagado quando a conversa é encerrada (ou fica inativa), salvo encaminhamento aberto. Aceita conversa ainda sem trocas (o site cria o id ao abrir o chat). 409 `CONVERSATION_ENDED` ou `ATTACHMENT_LIMIT`.",
+					"multipart/form-data, campo `file`. Mesmas regras do anexo de encaminhamento (imagem até 5 MB regravada, PDF até 10 MB e sem conteúdo ativo), até 5 arquivos por conversa. Exige x-internal-key (só o servidor do site chama, repassando o IP do visitante em x-client-ip). Depois de aceito, o assistente lê o arquivo em segundo plano (Claude, como dado: nunca aprova nem valida) e o resultado vai para `extraction` (pendente → lido, ilegivel ou indisponivel); a Lina usa o que foi lido na resposta e a equipe vê no encaminhamento. Apagado quando a conversa é encerrada (ou fica inativa), salvo encaminhamento aberto. Aceita conversa ainda sem trocas (o site cria o id ao abrir o chat). 409 `CONVERSATION_ENDED` ou `ATTACHMENT_LIMIT`.",
 				consumes: ["multipart/form-data"],
 				params: AttachmentParamsSchema,
 				response: {

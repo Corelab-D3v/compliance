@@ -113,9 +113,14 @@ export class QuestionsController {
 		const { replyTo } = request.body;
 		// Histórico só do que o próprio assistente gravou na API, e só do mesmo IP: nunca do navegador.
 		// A mensagem citada vem de lá também (o navegador só manda o id); de outra conversa → ignorada
-		const { turns: history, quoted: quotedTurn } = request.body.conversationId
+		// Os arquivos (o que foi lido deles) vêm do mesmo lugar, com a mesma regra do IP
+		const {
+			turns: history,
+			quoted: quotedTurn,
+			files = [],
+		} = request.body.conversationId
 			? await this.context.recent(conversationId, ip, replyTo?.interactionId)
-			: { turns: [], quoted: undefined };
+			: { turns: [], quoted: undefined, files: [] };
 		const quoted = replyTo && quotedTurn && quoteOf(replyTo.kind, quotedTurn);
 		const {
 			reason,
@@ -131,6 +136,7 @@ export class QuestionsController {
 				referenceDate: request.body.referenceDate,
 				history,
 				...(quoted && { quoted }),
+				files,
 			},
 			onStep,
 		);
@@ -157,6 +163,7 @@ export class QuestionsController {
 				referenceDate,
 				conversationId,
 				turns: history.length,
+				files: files.length,
 				...(quoted && { replyTo: quoted.kind }),
 				question: question.slice(0, 300),
 				rewritten: standaloneQuestion?.slice(0, 300),

@@ -33,6 +33,7 @@ const row = {
 	filename: "print.png",
 	mime: "image/png",
 	sizeBytes: 120,
+	extraction: null,
 	sha256: "a".repeat(64),
 	r2Key: "attachments/x.png",
 	uploadedIp: "10.0.0.1",
@@ -105,6 +106,7 @@ describe("attachments routes", () => {
 			filename: "print.png",
 			mime: "image/png",
 			sizeBytes: 120,
+			extraction: null,
 			createdAt: "2026-11-28T12:00:00.000Z",
 		});
 		const arg = service.upload.mock.calls[0][0];

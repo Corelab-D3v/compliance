@@ -8,10 +8,38 @@ const build = (
 	repo: Partial<Record<keyof IConversationsRepository, unknown>>,
 ) =>
 	new ConversationsService({
-		conversationsRepository: repo as unknown as IConversationsRepository,
+		conversationsRepository: {
+			contextFiles: vi.fn().mockResolvedValue([]),
+			...repo,
+		} as unknown as IConversationsRepository,
 	});
 
 describe("ConversationsService", () => {
+	it("context traz os arquivos do mesmo IP com a leitura; sem leitura → indisponivel", async () => {
+		const lido = {
+			status: "lido",
+			data: {
+				tipoDocumento: "ficha_cadastral",
+				campos: { nome: "Rafael" },
+				legivel: true,
+				alertas: [],
+			},
+		};
+		const contextFiles = vi.fn().mockResolvedValue([
+			{ filename: "ficha.pdf", extraction: lido },
+			{ filename: "antigo.png", extraction: null },
+		]);
+		const { files } = await build({
+			recentContext: vi.fn().mockResolvedValue([]),
+			contextFiles,
+		}).context(id, "200.1.2.3");
+		expect(contextFiles).toHaveBeenCalledWith(id, "200.1.2.3");
+		expect(files).toEqual([
+			{ filename: "ficha.pdf", ...lido },
+			{ filename: "antigo.png", status: "indisponivel", data: null },
+		]);
+	});
+
 	it("context pede 3 trocas em 30 min e corta a resposta em 500 caracteres", async () => {
 		const recentContext = vi
 			.fn()
@@ -76,7 +104,7 @@ describe("ConversationsService", () => {
 				"200.1.2.3",
 				"6e1d8f2a-4c1b-4d58-8a62-1a2b3c4d5e6f",
 			),
-		).toEqual({ turns: [] });
+		).toEqual({ turns: [], files: [] });
 		quotedTurn.mockClear();
 		await build({ recentContext, quotedTurn }).context(id, "200.1.2.3");
 		expect(quotedTurn).not.toHaveBeenCalled();
@@ -86,6 +114,7 @@ describe("ConversationsService", () => {
 		const recentContext = vi.fn();
 		expect(await build({ recentContext }).context(id, undefined)).toEqual({
 			turns: [],
+			files: [],
 		});
 		expect(recentContext).not.toHaveBeenCalled();
 	});

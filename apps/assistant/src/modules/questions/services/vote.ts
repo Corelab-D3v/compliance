@@ -13,7 +13,8 @@ export type Checked = {
 		item: string;
 		excerpt: string;
 	}[];
-	reason: "answered" | "model_abstained";
+	/** `suspicious_file`: o service trocou a ação por causa de um arquivo suspeito (depois da votação). */
+	reason: "answered" | "model_abstained" | "suspicious_file";
 };
 
 /** O que cada membro deu: resposta aprovada, reprovada pelas garantias (`reason`) ou exceção. */

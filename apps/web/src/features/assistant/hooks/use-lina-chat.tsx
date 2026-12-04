@@ -26,7 +26,7 @@ import type {
   Turn,
 } from "../types";
 
-/** Arquivo que o visitante enviou na conversa (a Lina não lê; fica para a equipe se houver encaminhamento). */
+/** Arquivo que o visitante enviou na conversa (a Lina lê como dado, para adiantar a conferência; quem decide é a equipe). */
 export type SentFile = {
   key: string;
   name: string;

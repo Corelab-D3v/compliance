@@ -68,7 +68,7 @@ export function Composer({
   onSend: (q: string) => void;
   busy: boolean;
   autoFocus?: boolean;
-  /** Liga o clipe: imagem ou PDF que vai para a conversa (a Lina não lê). */
+  /** Liga o clipe: imagem ou PDF que vai para a conversa (a Lina lê como dado; a equipe confere). */
   onAttach?: (file: File) => void;
   tools?: ReactNode;
   typed?: string;

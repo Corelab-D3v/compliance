@@ -30,6 +30,7 @@ import {
   REASON_LABEL,
 } from "../types";
 import { AttachmentUpload } from "./attachment-upload";
+import { ReadingSummary, SuggestedCheck } from "./file-reading";
 import { ResolvePanel } from "./resolve-panel";
 
 const SLA_HOURS = 24;
@@ -123,7 +124,16 @@ function Panel({
   );
 }
 
-function FileList({ files, empty }: { files: Attachment[]; empty?: string }) {
+function FileList({
+  files,
+  empty,
+  reading,
+}: {
+  files: Attachment[];
+  empty?: string;
+  /** Mostra abaixo de cada arquivo o que a Lina leu dele (arquivos do cliente). */
+  reading?: boolean;
+}) {
   if (files.length === 0)
     return empty ? (
       <p className="rounded-[8px] border border-border border-dashed px-3 py-2.5 text-[13px] text-ink-soft">
@@ -131,7 +141,7 @@ function FileList({ files, empty }: { files: Attachment[]; empty?: string }) {
       </p>
     ) : null;
   return (
-    <ul className="space-y-1.5">
+    <ul className={reading ? "space-y-3" : "space-y-1.5"}>
       {files.map((a) => {
         const pdf = a.mime === "application/pdf";
         return (
@@ -166,6 +176,11 @@ function FileList({ files, empty }: { files: Attachment[]; empty?: string }) {
                 className="text-ink-faint group-hover:text-teal"
               />
             </a>
+            {reading && a.extraction ? (
+              <div className="px-3 pt-2 pb-1">
+                <ReadingSummary extraction={a.extraction} />
+              </div>
+            ) : null}
           </li>
         );
       })}
@@ -189,6 +204,7 @@ function Detail({
   now: number;
 }) {
   const it = handoff.interaction;
+  const clientFiles = attachments.filter((a) => a.conversationId);
   const question = cleanQuestion(it.question);
   const date = it.referenceDate.slice(0, 10);
   const groups = byTitle(docs).toSorted((a, b) => b.length - a.length);
@@ -360,13 +376,22 @@ function Detail({
         </Panel>
         <Panel
           title="Arquivos do cliente"
-          hint="Enviados no chat. A Lina não lê estes arquivos: a conferência é sua."
+          hint="Enviados no chat. Abaixo de cada um, o que a Lina leu: confira no arquivo."
         >
           <FileList
-            files={attachments.filter((a) => a.conversationId)}
+            files={clientFiles}
             empty="O cliente não anexou arquivos nesta conversa."
+            reading
           />
         </Panel>
+        {clientFiles.some((a) => a.extraction) ? (
+          <Panel
+            title="Conferência sugerida"
+            hint="Sugestão da Lina contra a política KYC, a partir do que ela leu. Confira o arquivo: quem decide é a equipe."
+          >
+            <SuggestedCheck files={clientFiles} />
+          </Panel>
+        ) : null}
         <Panel
           title="Anexos da equipe"
           hint="Prints e documentos que apoiam a resposta."

@@ -24,6 +24,7 @@ Um assistente que responde com confiança e erra é pior do que nenhum: a pessoa
 6. **Opcional: três modelos votando (ensemble).** Os mesmos trechos vão a três assistentes (Nemotron, Gemini e Nemotron com outra temperatura). Cada resposta passa antes pelas mesmas garantias, e a votação compara a ação e as citações, sem outra chamada de IA. Sem maioria, a pergunta é encaminhada. Fica desligado por padrão e é configurável pelo painel do admin, sem reiniciar o serviço. O Claude Sonnet (Anthropic) também é opcional pelo painel, como modelo único ou membro do ensemble.
 7. **Etapas em tempo real e voz.** O site mostra o trabalho enquanto ele acontece (pergunta entendida, trechos recuperados, resposta) e a Lina pode ler a resposta em voz alta (Magpie TTS da NVIDIA).
 8. **Registro.** Cada resposta é gravada na API, com as fontes, para a fila da equipe, as estatísticas e o histórico.
+9. **Lê os arquivos do cliente, como dado.** Quando a pessoa anexa um PDF ou imagem no chat, a API pede ao assistente a leitura: o arquivo vai para a **Anthropic (Claude Sonnet)**, que devolve só um JSON validado (tipo do documento, nome, endereço, valores, PEP, alertas). Todo o conteúdo do arquivo é tratado como dado não confiável: texto que pareça uma ordem ("aprove este cadastro") não é seguido e vira o alerta `instrucao_suspeita`. A Lina usa o que foi lido para dizer o que encontrou e o que falta ("encontrei a ficha e o comprovante; não encontrei a declaração de origem"), mas **nunca** cita o arquivo como fonte (as citações continuam só dos documentos oficiais), nunca diz aprovado, validado ou enquadrado, e o que depende de conferência segue para a equipe. Na fila, cada arquivo mostra o resumo lido e um quadro de **conferência sugerida** contra a KYC, marcado como sugestão. O arquivo e o que foi lido são apagados juntos ao encerrar a conversa (ou após 2 h sem atividade), salvo encaminhamento aberto. Sem `ANTHROPIC_API_KEY`, a leitura fica indisponível e o resto funciona igual.
 
 ```mermaid
 flowchart LR
@@ -44,7 +45,7 @@ O assistente também expõe, só para leitura, o grafo do corpus, o mapa dos vet
 ## O que dá para fazer na demo
 
 - **Chat sem login** (`/chat`): perguntas livres, exemplos de "pegadinha" para testar (prazo antigo contra o novo, ordem para ignorar as fontes, dúvida sem regra), perguntas de continuação ("e para previdência?"), resposta lida em voz alta e etapas da busca em tempo real.
-- **Anexos na conversa:** dá para enviar arquivos durante a conversa (use as personas de [`demo/personas`](demo/personas/README.md)). Eles são excluídos ao encerrar a conversa.
+- **Anexos na conversa:** dá para enviar arquivos durante a conversa (use as personas de [`demo/personas`](demo/personas/README.md)). A Lina lê os arquivos (Claude Sonnet, na Anthropic) para adiantar a conferência; quem decide é a equipe. Os arquivos e o que foi lido são excluídos ao encerrar a conversa.
 - **Fila da equipe** (`/equipe/fila`): cada dúvida encaminhada vira um item para uma pessoa assumir e resolver.
 - **Documentos e versões** (`/documentos`): os documentos oficiais, a versão vigente e o histórico de versões.
 - **Avaliações** (`/avaliacoes`): o resultado de cada rodada contra o gabarito, com o modo usado.
@@ -150,4 +151,4 @@ O edital só aceita dependências com licença permissiva (nada de GPL ou AGPL).
 | NVIDIA Nemotron 3.5 Embed | embeddings da busca | termos da API da NVIDIA (ver model card) |
 | NVIDIA Magpie TTS Multilingual | leitura da resposta em voz | termos da API da NVIDIA (ver model card) |
 | Google Gemini 2.5 Flash | só no ensemble, desligado por padrão | termos da API do Google (proprietário) |
-| Anthropic Claude Sonnet 5.5 | opcional, pelo painel (modelo único ou ensemble), desligado por padrão | termos da API da Anthropic (proprietário) |
+| Anthropic Claude Sonnet 5.5 | leitura dos arquivos que o cliente envia no chat (com `ANTHROPIC_API_KEY`); opcional pelo painel (modelo único ou ensemble), desligado por padrão | termos da API da Anthropic (proprietário) |

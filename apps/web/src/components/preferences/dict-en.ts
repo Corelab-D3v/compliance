@@ -1120,4 +1120,55 @@ export const EN: Record<string, string> = {
   às: "at",
   "é excluído": "is deleted",
   "última rodada": "last run",
+  "A Lina lê seus arquivos para adiantar a conferência; quem decide é a equipe. Os arquivos e o que foi lido são apagados ao encerrar a conversa.":
+    "Lina reads your files to speed up the review; the team decides. The files and what was read are deleted when you end the conversation.",
+  "Enviados no chat. Abaixo de cada um, o que a Lina leu: confira no arquivo.":
+    "Sent in the chat. Under each one, what Lina read: check it against the file.",
+  "Conferência sugerida": "Suggested review",
+  "Sugestão da Lina contra a política KYC, a partir do que ela leu. Confira o arquivo: quem decide é a equipe.":
+    "Lina's suggestion against the KYC policy, based on what she read. Check the file: the team decides.",
+  "Lido como": "Read as",
+  "Sem comprovação": "Without proof",
+  "Ficha cadastral": "Registration form",
+  "Comprovante de endereço": "Proof of address",
+  "Declaração de origem dos recursos": "Source of funds statement",
+  "Comprovante de renda": "Proof of income",
+  "Declaração financeira": "Financial statement",
+  "Outro documento": "Other document",
+  "Endereço da ficha e do comprovante": "Address on the form and on the proof",
+  "Aporte acima de US$ 50 mil com comprovação":
+    "Investment above US$ 50k with proof",
+  "Pessoa politicamente exposta": "Politically exposed person",
+  "Não encontrada": "Not found",
+  "Não encontrado": "Not found",
+  "Não encontrada entre os lidos": "Not found among the read files",
+  "Não encontrado entre os lidos": "Not found among the read files",
+  "Sem os dois para comparar": "Not enough to compare",
+  "Sem valor em dólar nos arquivos": "No dollar amount in the files",
+  "Abaixo do limite": "Below the limit",
+  "Acima, com parcela sem comprovação": "Above, with an unproven portion",
+  "Acima, com declaração e comprovantes": "Above, with statement and proofs",
+  "Acima, sem comprovação": "Above, without proof",
+  "Confira se cada parcela tem comprovação.":
+    "Check that each portion has proof.",
+  "Declarou que é": "Declared they are",
+  "Declarou que não é": "Declared they are not",
+  "Não declarado": "Not declared",
+  "Ainda não lido. Abra o arquivo para conferir.":
+    "Not read yet. Open the file to check it.",
+  "A Lina não conseguiu ler este arquivo.": "Lina couldn't read this file.",
+  "Leitura indisponível. Abra o arquivo para conferir.":
+    "Reading unavailable. Open the file to check it.",
+  "Texto com cara de instrução dentro do arquivo. A Lina ignorou o conteúdo; confira com atenção.":
+    "Instruction-like text inside the file. Lina ignored its content; check it carefully.",
+  "Partes do arquivo estão cortadas ou ilegíveis.":
+    "Parts of the file are cut off or unreadable.",
+  "Sinais visíveis de edição no arquivo.":
+    "Visible signs of editing in the file.",
+  "Fora do quadro por instrução suspeita: {0}.":
+    "Left out for a suspicious instruction: {0}.",
+  "Fora do quadro por não terem sido lidos: {0}.":
+    "Left out because they weren't read: {0}.",
+  "Arquivo do cliente com instrução suspeita":
+    "Client file with a suspicious instruction",
 };

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { LinaMark } from "@/components/ui/lina";
 import { nullIfNotFound } from "@/lib/api-client";
 import { sessionUser } from "@/lib/session";
-import { listMyConversations } from "../services/me.service";
+import { getMyMemory, listMyConversations } from "../services/me.service";
+import { ClientMemory } from "./client-memory";
 import { MyConversations } from "./my-conversations";
 import { MyData } from "./my-data";
 
@@ -39,7 +40,10 @@ export async function AccountPage() {
       </div>
     );
 
-  const list = await listMyConversations(1, 30).catch(nullIfNotFound);
+  const [list, memory] = await Promise.all([
+    listMyConversations(1, 30).catch(nullIfNotFound),
+    getMyMemory().catch(() => null),
+  ]);
   const name = user.name ?? user.email ?? "você";
 
   return (
@@ -86,6 +90,20 @@ export async function AccountPage() {
         ) : (
           <MyConversations items={list.data} />
         )}
+      </section>
+
+      <section className="mt-10" aria-labelledby="memory-title">
+        <h2
+          id="memory-title"
+          className="mb-1 font-semibold text-[17px] text-ink"
+        >
+          Memória entre conversas
+        </h2>
+        <p className="mb-3 text-[13.5px] text-ink-soft">
+          A Lina pode lembrar do que você contou antes. Ela nunca usa isso como
+          fonte: as regras vêm sempre dos documentos oficiais.
+        </p>
+        <ClientMemory initial={memory} />
       </section>
 
       <section className="mt-10">

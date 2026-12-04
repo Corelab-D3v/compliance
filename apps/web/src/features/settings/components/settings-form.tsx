@@ -4,64 +4,12 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
 import { LockedAction } from "@/components/ui/locked-action";
+import { Switch } from "@/components/ui/switch";
 import { withSession } from "@/features/auth/lib/firebase";
 import { cn } from "@/lib/cn";
 import { dateBR, timeBR } from "@/lib/format";
 import { saveAssistantSettings } from "../services/settings.action";
 import type { AssistantSettings, SettingsResponse } from "../types";
-
-function Switch({
-  on,
-  onChange,
-  disabled,
-  readOnly,
-  label,
-}: {
-  on: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-  /** Modo leitura: mostra o estado, com cadeado na dica, sem mudar. */
-  readOnly?: boolean;
-  label: string;
-}) {
-  const className = cn(
-    "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50",
-    on ? "bg-teal" : "bg-border-strong",
-  );
-  const knob = (
-    <span
-      className={cn(
-        "absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow-sm transition-transform duration-200 ease-[var(--ease-out)]",
-        on && "translate-x-5",
-      )}
-    />
-  );
-  if (readOnly)
-    return (
-      <LockedAction
-        look="bare"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        className={className}
-      >
-        {knob}
-      </LockedAction>
-    );
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className={className}
-    >
-      {knob}
-    </button>
-  );
-}
 
 function Card({
   title,

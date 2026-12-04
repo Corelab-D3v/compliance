@@ -115,10 +115,11 @@ export function AppShell({
             <Link
               href="/"
               transitionTypes={NAV_TAB}
+              title="Voltar ao site"
               className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2 max-sm:ml-0 max-sm:px-2"
             >
               <Icon name="arrowLeft" size={16} />
-              <span className="max-sm:sr-only">Voltar ao site</span>
+              <span className="max-[1440px]:sr-only">Voltar ao site</span>
             </Link>
             <PreferenceToggles />
             <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />

@@ -117,6 +117,12 @@ describe("interactions routes", () => {
 				getAssistant: vi.fn(),
 				updateAssistant: vi.fn(),
 			}),
+			faqDraftsController: asValue({
+				list: vi.fn(),
+				create: vi.fn(),
+				update: vi.fn(),
+				publish: vi.fn(),
+			}),
 		});
 		fastify = Fastify();
 		fastify.setValidatorCompiler(validatorCompiler);

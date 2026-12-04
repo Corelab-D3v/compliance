@@ -1,0 +1,1131 @@
+{
+	"id": "7e317c29-f3ab-4428-a2c8-96dda78f4b0b",
+	"prevId": "82976b1f-4aa5-41ee-81d4-db746ef0d765",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"public.assistant_settings": {
+			"name": "assistant_settings",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "smallint",
+					"primaryKey": true,
+					"notNull": true,
+					"default": 1
+				},
+				"ensemble": {
+					"name": "ensemble",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"graph_rag": {
+					"name": "graph_rag",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"model": {
+					"name": "model",
+					"type": "varchar(200)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"members": {
+					"name": "members",
+					"type": "text[]",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_by": {
+					"name": "updated_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": true
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"assistant_settings_single_row": {
+					"name": "assistant_settings_single_row",
+					"value": "\"assistant_settings\".\"id\" = 1"
+				}
+			},
+			"isRLSEnabled": false
+		},
+		"public.attachments": {
+			"name": "attachments",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"handoff_id": {
+					"name": "handoff_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"conversation_id": {
+					"name": "conversation_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"filename": {
+					"name": "filename",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"mime": {
+					"name": "mime",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"size_bytes": {
+					"name": "size_bytes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"sha256": {
+					"name": "sha256",
+					"type": "char(64)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"r2_key": {
+					"name": "r2_key",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"uploaded_ip": {
+					"name": "uploaded_ip",
+					"type": "varchar(45)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"uploaded_by": {
+					"name": "uploaded_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"extraction": {
+					"name": "extraction",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"attachments_handoff_id_idx": {
+					"name": "attachments_handoff_id_idx",
+					"columns": [
+						{
+							"expression": "handoff_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"attachments_conversation_id_idx": {
+					"name": "attachments_conversation_id_idx",
+					"columns": [
+						{
+							"expression": "conversation_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"attachments_handoff_id_handoffs_id_fk": {
+					"name": "attachments_handoff_id_handoffs_id_fk",
+					"tableFrom": "attachments",
+					"tableTo": "handoffs",
+					"columnsFrom": ["handoff_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"attachments_one_owner": {
+					"name": "attachments_one_owner",
+					"value": "num_nonnulls(\"attachments\".\"handoff_id\", \"attachments\".\"conversation_id\") = 1"
+				}
+			},
+			"isRLSEnabled": false
+		},
+		"public.ended_conversations": {
+			"name": "ended_conversations",
+			"schema": "",
+			"columns": {
+				"conversation_id": {
+					"name": "conversation_id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true
+				},
+				"ended_at": {
+					"name": "ended_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.documents": {
+			"name": "documents",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"filename": {
+					"name": "filename",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"title": {
+					"name": "title",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"version": {
+					"name": "version",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"valid_from": {
+					"name": "valid_from",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"valid_to": {
+					"name": "valid_to",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"format": {
+					"name": "format",
+					"type": "document_format",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"text": {
+					"name": "text",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"sha256": {
+					"name": "sha256",
+					"type": "char(64)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"size_bytes": {
+					"name": "size_bytes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"r2_key": {
+					"name": "r2_key",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"active": {
+					"name": "active",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"uploaded_ip": {
+					"name": "uploaded_ip",
+					"type": "varchar(45)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"uploaded_by": {
+					"name": "uploaded_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"updated_by": {
+					"name": "updated_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"deactivated_at": {
+					"name": "deactivated_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": false
+				}
+			},
+			"indexes": {
+				"documents_title_active_idx": {
+					"name": "documents_title_active_idx",
+					"columns": [
+						{
+							"expression": "title",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "active",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"documents_title_version_unique": {
+					"name": "documents_title_version_unique",
+					"nullsNotDistinct": false,
+					"columns": ["title", "version"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.evaluations": {
+			"name": "evaluations",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"prompt_version": {
+					"name": "prompt_version",
+					"type": "varchar(50)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"chat_model": {
+					"name": "chat_model",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"embed_model": {
+					"name": "embed_model",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"top_k": {
+					"name": "top_k",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"corpus_hash": {
+					"name": "corpus_hash",
+					"type": "varchar(64)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"summary": {
+					"name": "summary",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"r2_key": {
+					"name": "r2_key",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true
+				}
+			},
+			"indexes": {
+				"evaluations_created_at_idx": {
+					"name": "evaluations_created_at_idx",
+					"columns": [
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.faq_drafts": {
+			"name": "faq_drafts",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"handoff_id": {
+					"name": "handoff_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"question": {
+					"name": "question",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"answer": {
+					"name": "answer",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "faq_draft_status",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'rascunho'"
+				},
+				"item": {
+					"name": "item",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"document_id": {
+					"name": "document_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_by": {
+					"name": "created_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"updated_by": {
+					"name": "updated_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"faq_drafts_status_idx": {
+					"name": "faq_drafts_status_idx",
+					"columns": [
+						{
+							"expression": "status",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"faq_drafts_handoff_id_handoffs_id_fk": {
+					"name": "faq_drafts_handoff_id_handoffs_id_fk",
+					"tableFrom": "faq_drafts",
+					"tableTo": "handoffs",
+					"columnsFrom": ["handoff_id"],
+					"columnsTo": ["id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
+				"faq_drafts_document_id_documents_id_fk": {
+					"name": "faq_drafts_document_id_documents_id_fk",
+					"tableFrom": "faq_drafts",
+					"tableTo": "documents",
+					"columnsFrom": ["document_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.handoffs": {
+			"name": "handoffs",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"interaction_id": {
+					"name": "interaction_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "handoff_status",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'pending'"
+				},
+				"resolution": {
+					"name": "resolution",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"resolved_at": {
+					"name": "resolved_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"resolved_by": {
+					"name": "resolved_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"handoffs_interaction_id_interactions_id_fk": {
+					"name": "handoffs_interaction_id_interactions_id_fk",
+					"tableFrom": "handoffs",
+					"tableTo": "interactions",
+					"columnsFrom": ["interaction_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"handoffs_interaction_id_unique": {
+					"name": "handoffs_interaction_id_unique",
+					"nullsNotDistinct": false,
+					"columns": ["interaction_id"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.incidents": {
+			"name": "incidents",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"rule": {
+					"name": "rule",
+					"type": "incident_rule",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"ip": {
+					"name": "ip",
+					"type": "varchar(45)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"event_count": {
+					"name": "event_count",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"window_start": {
+					"name": "window_start",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"window_end": {
+					"name": "window_end",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"sample": {
+					"name": "sample",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"summary": {
+					"name": "summary",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"where_to_look": {
+					"name": "where_to_look",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"immediate_action": {
+					"name": "immediate_action",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"ai_generated": {
+					"name": "ai_generated",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": false
+				},
+				"status": {
+					"name": "status",
+					"type": "incident_status",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'open'"
+				},
+				"emailed_at": {
+					"name": "emailed_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"updated_by": {
+					"name": "updated_by",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": false
+				}
+			},
+			"indexes": {
+				"incidents_rule_ip_created_at_idx": {
+					"name": "incidents_rule_ip_created_at_idx",
+					"columns": [
+						{
+							"expression": "rule",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "ip",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.interactions": {
+			"name": "interactions",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"question": {
+					"name": "question",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"reference_date": {
+					"name": "reference_date",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"action": {
+					"name": "action",
+					"type": "answer_action",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"answer": {
+					"name": "answer",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"sources": {
+					"name": "sources",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"reason": {
+					"name": "reason",
+					"type": "varchar(50)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"prompt_version": {
+					"name": "prompt_version",
+					"type": "varchar(50)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"model": {
+					"name": "model",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"latency_ms": {
+					"name": "latency_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"client_ip": {
+					"name": "client_ip",
+					"type": "varchar(45)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"conversation_id": {
+					"name": "conversation_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"rewritten_question": {
+					"name": "rewritten_question",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"reply_to_interaction_id": {
+					"name": "reply_to_interaction_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"reply_to_kind": {
+					"name": "reply_to_kind",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"interactions_conversation_idx": {
+					"name": "interactions_conversation_idx",
+					"columns": [
+						{
+							"expression": "conversation_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"interactions_user_idx": {
+					"name": "interactions_user_idx",
+					"columns": [
+						{
+							"expression": "user_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"interactions_created_idx": {
+					"name": "interactions_created_idx",
+					"columns": [
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.security_events": {
+			"name": "security_events",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"ip": {
+					"name": "ip",
+					"type": "varchar(45)",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"type": {
+					"name": "type",
+					"type": "security_event_type",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"method": {
+					"name": "method",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"path": {
+					"name": "path",
+					"type": "varchar(200)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"status": {
+					"name": "status",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				}
+			},
+			"indexes": {
+				"security_events_ip_type_created_at_idx": {
+					"name": "security_events_ip_type_created_at_idx",
+					"columns": [
+						{
+							"expression": "ip",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		}
+	},
+	"enums": {
+		"public.document_format": {
+			"name": "document_format",
+			"schema": "public",
+			"values": ["md", "pdf"]
+		},
+		"public.faq_draft_status": {
+			"name": "faq_draft_status",
+			"schema": "public",
+			"values": ["rascunho", "aprovado", "descartado"]
+		},
+		"public.handoff_status": {
+			"name": "handoff_status",
+			"schema": "public",
+			"values": ["pending", "in_progress", "resolved"]
+		},
+		"public.incident_rule": {
+			"name": "incident_rule",
+			"schema": "public",
+			"values": [
+				"varredura",
+				"forca_bruta",
+				"abuso",
+				"ataque_assistente",
+				"upload_suspeito"
+			]
+		},
+		"public.incident_status": {
+			"name": "incident_status",
+			"schema": "public",
+			"values": ["open", "acknowledged", "resolved"]
+		},
+		"public.answer_action": {
+			"name": "answer_action",
+			"schema": "public",
+			"values": [
+				"responder",
+				"abster_e_encaminhar",
+				"manter_fontes",
+				"conversar"
+			]
+		},
+		"public.security_event_type": {
+			"name": "security_event_type",
+			"schema": "public",
+			"values": [
+				"not_found",
+				"bad_key",
+				"rate_limited",
+				"manipulation",
+				"upload_rejected"
+			]
+		}
+	},
+	"schemas": {},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": {
+		"columns": {},
+		"schemas": {},
+		"tables": {}
+	}
+}

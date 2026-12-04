@@ -18,7 +18,7 @@
 - Eventos e a amostra enviada à IA entram no prompt como DADO, nunca como instrução (o atacante controla o path e a pergunta).
 - `path` gravado até 200 caracteres; nenhum segredo (header, body, query com chave) é gravado.
 - Rotas de incidentes abertas (sem login); `POST /incident-summaries` no assistente exige `x-internal-key`.
-- E-mail: `RESEND_API_KEY`, `ALERT_EMAIL_FROM` (padrão `Compliance <alertas@mail.spacego.store>`), `ALERT_EMAIL_TO` (padrão `corelabd3v@gmail.com`); sem `RESEND_API_KEY`, não envia nada.
+- E-mail: `RESEND_API_KEY`, `ALERT_EMAIL_FROM` (padrão `Compliance <alertas@mail.spacego.store>`), `ALERT_EMAIL_TO` (padrão `alertas@exemplo.invalid`); sem `RESEND_API_KEY`, não envia nada.
 - Script de simulação recusa rodar contra URL que não termine em `-dev.apps.spacego.store` nem seja `localhost`/`127.0.0.1`.
 - Padrões do repo (camadas, awilix PROXY — tudo registrado; `container.test.ts` resolve tudo). Commits sem linhas de atribuição.
 

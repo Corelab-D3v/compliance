@@ -23,7 +23,8 @@ const envSchema = z.object({
 	ALERT_EMAIL_FROM: z
 		.string()
 		.default("Compliance <alertas@mail.spacego.store>"),
-	ALERT_EMAIL_TO: z.string().default("corelabd3v@gmail.com"),
+	// O destino real fica só no ambiente (Coolify); o padrão é um endereço reservado que nunca entrega
+	ALERT_EMAIL_TO: z.string().default("alertas@exemplo.invalid"),
 	// Documentos do kit carregados na primeira subida (tabela vazia)
 	CORPUS_SEED_DIR: z.string().default("../assistant/corpus"),
 	// Rate limit global

@@ -53,7 +53,7 @@ E deixar o backend pronto para o dashboard que o João vai construir: uma págin
 - Padrões já existentes: API e assistente em Fastify + Zod + awilix, camadas `schemas → repositories → services → controllers → routes`, Biome com tabs, Vitest.
 - Vocabulário compartilhado entre web, assistente e API: `action ∈ responder | abster_e_encaminhar | manter_fontes`; `sources: [{ document, version, item, excerpt }]`.
 - R2: buckets privados `compliance-dev` e `compliance`, com as variáveis `R2_*` já na API do Coolify.
-- E-mail: Resend, chave do scope-ai (só envio), remetente `alertas@mail.spacego.store`, destinatário `corelabd3v@gmail.com`.
+- E-mail: Resend, chave do scope-ai (só envio), remetente `alertas@mail.spacego.store`, destinatário `alertas@exemplo.invalid`.
 
 ## Abordagens consideradas
 

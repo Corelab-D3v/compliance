@@ -115,6 +115,8 @@ Tudo é fictício: a estrutura de investimento, o regulamento e suas versões, a
 
 ## Uso de IA e licenças
 
+O código está sob a licença [MIT](LICENSE), em nome do time Corelab-D3v. Os vídeos da página inicial são exceção (ver [`CREDITOS.md`](apps/web/public/home/CREDITOS.md)).
+
 - [Uso de IA neste projeto](docs/uso-de-ia.md): quais modelos a Lina usa e para quê, o que sai para fora (os arquivos do cliente vão para a Anthropic) e como a IA foi usada no desenvolvimento.
 - [Segurança da IA](docs/seguranca-ia.md): testes contra prompt injection e manipulação, com resultado, defesa e limite de cada um.
 - **Vídeos da página inicial:** `apps/web/public/home/hero*` são usados com autorização do autor, não estão cobertos pela licença do repositório e não podem ser reutilizados sem autorização dele. Créditos e lista dos arquivos em [`apps/web/public/home/CREDITOS.md`](apps/web/public/home/CREDITOS.md). <!-- TODO: nome do autor -->

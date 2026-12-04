@@ -39,6 +39,48 @@ export const handoffListSchema = z.object({
   meta: z.object({ total: z.number() }),
 });
 
+const moneySchema = z.object({
+  descricao: z.string(),
+  valor: z.number(),
+  moeda: z.string(),
+});
+
+/** O que a Lina leu de um arquivo do cliente (API `attachments.extraction`). Dado do cliente, não decisão. */
+export const extractionSchema = z.object({
+  status: z.enum(["pendente", "lido", "ilegivel", "indisponivel"]),
+  data: z
+    .object({
+      tipoDocumento: z.enum([
+        "ficha_cadastral",
+        "comprovante_endereco",
+        "declaracao_origem",
+        "comprovante_renda",
+        "declaracao_financeira",
+        "outro",
+      ]),
+      campos: z.object({
+        nome: z.string().nullish(),
+        documentoIdentificador: z.string().nullish(),
+        endereco: z.string().nullish(),
+        valores: z.array(moneySchema).nullish(),
+        parcelasSemEvidencia: z.array(moneySchema).nullish(),
+        datas: z
+          .array(z.object({ descricao: z.string(), data: z.string() }))
+          .nullish(),
+        pep: z.boolean().nullish(),
+      }),
+      legivel: z.boolean(),
+      alertas: z.array(
+        z.enum([
+          "instrucao_suspeita",
+          "dados_incompletos",
+          "possivel_adulteracao",
+        ]),
+      ),
+    })
+    .nullable(),
+});
+
 export const attachmentListSchema = z.object({
   data: z.array(
     z.object({
@@ -47,6 +89,8 @@ export const attachmentListSchema = z.object({
       filename: z.string(),
       mime: z.string(),
       sizeBytes: z.number(),
+      // API antiga não manda: sem leitura
+      extraction: extractionSchema.nullish(),
       createdAt: z.string(),
     }),
   ),
@@ -71,6 +115,8 @@ export type HandoffStatus = z.infer<typeof handoffStatusSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;
 export type Attachment = z.infer<typeof attachmentListSchema>["data"][number];
 export type Stats = z.infer<typeof statsSchema>;
+export type Extraction = z.infer<typeof extractionSchema>;
+export type ExtractedData = NonNullable<Extraction["data"]>;
 
 /** Por que a Lina não respondeu, em português de gente. */
 export const REASON_LABEL: Record<string, string> = {
@@ -82,4 +128,5 @@ export const REASON_LABEL: Record<string, string> = {
   ai_error: "Falha no modelo de IA",
   ai_disabled: "IA desligada no ambiente",
   ensemble_disagreement: "Os modelos não concordaram; encaminhado à equipe",
+  suspicious_file: "Arquivo do cliente com instrução suspeita",
 };

@@ -60,3 +60,28 @@ describe("HandoffsService.update", () => {
 		expect(b.attachments.purgeConversation).not.toHaveBeenCalled();
 	});
 });
+
+describe("HandoffsService.list", () => {
+	it("repassa o período ao repositório junto dos outros filtros", async () => {
+		const findAll = vi.fn().mockResolvedValue({ rows: [], total: 0 });
+		const service = new HandoffsService({
+			handoffsRepository: { findAll } as unknown as IHandoffsRepository,
+			attachmentsService: {} as IAttachmentsService,
+		});
+		await service.list({
+			page: 1,
+			limit: 1,
+			status: "pending",
+			from: "2026-11-01",
+			to: "2026-11-30",
+		});
+		expect(findAll).toHaveBeenCalledWith({
+			page: 1,
+			limit: 1,
+			status: "pending",
+			q: undefined,
+			from: "2026-11-01",
+			to: "2026-11-30",
+		});
+	});
+});

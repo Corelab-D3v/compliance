@@ -29,6 +29,8 @@ export class HandoffsService implements IHandoffsService {
 			limit,
 			status: query.status,
 			q: query.q,
+			from: query.from,
+			to: query.to,
 		});
 		return {
 			data: rows,

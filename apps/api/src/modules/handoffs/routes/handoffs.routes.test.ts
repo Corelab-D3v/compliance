@@ -86,6 +86,33 @@ describe("handoffs routes", () => {
 		);
 	});
 
+	it("período (from/to) chega ao service com status; inválido é 400", async () => {
+		service.list.mockResolvedValue({
+			data: [],
+			meta: { total: 0, page: 1, limit: 1, totalPages: 0 },
+		});
+		const res = await fastify.inject({
+			url: "/handoff?status=pending&limit=1&from=2026-11-01",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({
+			status: "pending",
+			page: 1,
+			limit: 1,
+			from: "2026-11-01",
+		});
+		service.list.mockClear();
+		for (const q of [
+			"from=2026-02-30",
+			"from=2026-11-02&to=2026-11-01",
+			"from=2026-01-01&to=2027-01-03",
+		])
+			expect((await fastify.inject({ url: `/handoff?${q}` })).statusCode).toBe(
+				400,
+			);
+		expect(service.list).not.toHaveBeenCalled();
+	});
+
 	it("resolver sem resposta é 400", async () => {
 		const res = await fastify.inject({
 			method: "PATCH",

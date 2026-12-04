@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { InteractionSchema } from "@/modules/interactions/schemas/index.js";
+import { checkDateRange, DateRangeShape } from "@/shared/date-range.js";
 import {
 	DateTimeSchema,
 	PaginatedResponse,
@@ -41,7 +42,8 @@ export const ListHandoffsQuerySchema = PaginationQuerySchema.extend({
 	/** Busca por texto, sem acento nem maiúscula (cada palavra em algum campo). */
 	q: SearchQuerySchema,
 	status: HandoffStatusSchema.optional(),
-});
+	...DateRangeShape,
+}).superRefine(checkDateRange);
 
 export const PaginatedHandoffsSchema = PaginatedResponse(HandoffSchema);
 

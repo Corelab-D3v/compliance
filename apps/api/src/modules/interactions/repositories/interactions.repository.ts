@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "@/infra/db/client.js";
 import { handoffs, interactions } from "@/infra/db/schema/index.js";
 import type { IInteractionsRepository } from "@/modules/interactions/interfaces/interactions.repository.interface.js";
@@ -8,10 +8,9 @@ import type {
 	MetricsQuery,
 	StatsQuery,
 } from "@/modules/interactions/schemas/index.js";
+import { createdBetween } from "@/shared/date-range.js";
 import { matchTerms } from "@/shared/search.js";
 
-// shortcut: São Paulo fixo em -03:00 (sem horário de verão desde 2019); usar AT TIME ZONE se voltar
-const SP_OFFSET = "-03:00";
 // created_at é timestamp sem fuso, gravado em UTC: a data local é ele menos 3 horas
 const localTs = sql`(${interactions.createdAt} - interval '3 hours')`;
 const notSocial = sql`${interactions.action} <> 'conversar'`;
@@ -57,12 +56,15 @@ export class InteractionsRepository implements IInteractionsRepository {
 		limit,
 		action,
 		q,
+		from,
+		to,
 	}: { page: number; limit: number } & Pick<
 		ListInteractionsQuery,
-		"action" | "q"
+		"action" | "q" | "from" | "to"
 	>) {
 		const where = and(
 			action ? eq(interactions.action, action) : undefined,
+			createdBetween(interactions.createdAt, { from, to }),
 			matchTerms(q, [interactions.question, interactions.answer]),
 		);
 		const [rows, [{ value: total }]] = await Promise.all([
@@ -88,18 +90,8 @@ export class InteractionsRepository implements IInteractionsRepository {
 	}
 
 	async countByAction({ from, to }: StatsQuery) {
-		// Datas inclusivas: `to` cobre o dia inteiro
-		const where = and(
-			from
-				? gte(interactions.createdAt, new Date(`${from}T00:00:00Z`))
-				: undefined,
-			to
-				? lt(
-						interactions.createdAt,
-						new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000),
-					)
-				: undefined,
-		);
+		// Datas inclusivas, dias de São Paulo (como as listas)
+		const where = createdBetween(interactions.createdAt, { from, to });
 		const rows = await this.db
 			.select({ action: interactions.action, value: count() })
 			.from(interactions)
@@ -114,13 +106,7 @@ export class InteractionsRepository implements IInteractionsRepository {
 		bucket,
 	}: Required<Pick<MetricsQuery, "from" | "to">> &
 		Pick<MetricsQuery, "bucket">) {
-		const where = and(
-			gte(interactions.createdAt, new Date(`${from}T00:00:00${SP_OFFSET}`)),
-			lt(
-				interactions.createdAt,
-				new Date(Date.parse(`${to}T00:00:00${SP_OFFSET}`) + 86_400_000),
-			),
-		);
+		const where = createdBetween(interactions.createdAt, { from, to });
 		// bucket vem do enum validado ("day" | "week"); a semana do Postgres começa na segunda
 		const start = sql<string>`to_char(date_trunc('${sql.raw(bucket)}', ${localTs}), 'YYYY-MM-DD')`;
 		const [buckets, [overall], models, handoffQuestions] = await Promise.all([

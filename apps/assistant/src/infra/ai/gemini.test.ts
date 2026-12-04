@@ -80,6 +80,15 @@ describe("geminiChat", () => {
 		expect(always).toHaveBeenCalledTimes(3);
 	});
 
+	it("503 (modelo sobrecarregado) tenta de novo como o 429", async () => {
+		const retried = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(new Response("{}", { status: 503 }))
+			.mockResolvedValueOnce(answer([{ text: JSON.stringify(REPLY) }]));
+		await expect(chat(retried).completeJson("S", "U")).resolves.toEqual(REPLY);
+		expect(retried).toHaveBeenCalledTimes(2);
+	});
+
 	it("erro não vaza o corpo nem a chave", async () => {
 		const fetchImpl = vi
 			.fn<typeof fetch>()

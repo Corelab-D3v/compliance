@@ -393,7 +393,7 @@ export async function CalibrationCompare() {
 
 const modelRunLabel: Label = (r) => ({
   title: modelLabel(r),
-  sub: `${modeLabel(r)} · ${dateBR(r.createdAt)}`,
+  sub: `${modeLabel(r)} · ${dateBR(r.createdAt)}${r.chatModel.includes("gemini") ? " · instável no plano gratuito do Google" : ""}`,
 });
 
 /** Até 4 rodadas lado a lado, escolhidas pela URL (`?rodada=…`), com acerto e tempo juntos. */

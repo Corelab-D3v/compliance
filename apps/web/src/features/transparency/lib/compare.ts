@@ -7,12 +7,10 @@ export const CALIBRATION_IDS = [
   "cc0c9204-9529-46ce-be2a-85e93c308bbc",
 ] as const;
 
-/** Sonnet calibrado, ensemble, Nemotron com grafo e Sonnet só vetor. */
+/** Claude Sonnet e Gemini 2.5 Flash com o mesmo gabarito (55 perguntas), prompt v11 e grafo calibrado. */
 export const DEFAULT_MODEL_IDS = [
-  "cc0c9204-9529-46ce-be2a-85e93c308bbc",
-  "3649ff3b-e22d-4450-b055-fddf5ad2b225",
-  "cff00930-7e37-4c65-a74f-7a87695092d4",
-  "1966be28-6ad3-461c-92e8-ae2f6391a315",
+  "78c8cd71-dd6f-4121-8d12-4cd99c2628d1",
+  "4a476a37-85d0-4b12-a4b5-7f552c16a2fa",
 ] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

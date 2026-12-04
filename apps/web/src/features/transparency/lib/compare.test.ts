@@ -47,8 +47,8 @@ describe("parseIds", () => {
     expect(parseIds(A)).toEqual([...DEFAULT_MODEL_IDS]);
     expect(parseIds(["x", "../admin"])).toEqual([...DEFAULT_MODEL_IDS]);
     expect(parseIds(undefined)).toEqual([...DEFAULT_MODEL_IDS]);
-    const five = [...DEFAULT_MODEL_IDS, A.replace("1966", "2966")];
-    expect(parseIds([...five, B])).toEqual([...DEFAULT_MODEL_IDS]);
+    const five = ["1", "2", "3", "4", "5"].map((d) => A.slice(0, -1) + d);
+    expect(parseIds(five)).toEqual([...DEFAULT_MODEL_IDS]);
   });
 });
 

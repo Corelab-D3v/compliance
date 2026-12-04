@@ -1798,7 +1798,7 @@ html[data-lang="en"]:not([data-i18n-ready]) body {
 /* Barras crescem da base, uma coluna depois da outra */
 .bar-grow {
   transform-origin: bottom;
-  animation: grow-y 300ms var(--ease-out) calc(min(var(--i, 0), 10) * 25ms) both;
+  animation: grow-y 300ms var(--ease-out) calc(min(var(--i, 0), 6) * 20ms) both;
 }
 @keyframes grow-y {
   from {

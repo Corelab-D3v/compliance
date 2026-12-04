@@ -7,14 +7,16 @@ import { dateBR } from "@/lib/format";
 
 const COUNT_MS = 300;
 
-/** Número que conta de 0 uma vez; a largura final fica reservada (sem pulo de layout). */
+/** Número que conta de 0 uma vez; o valor final, invisível, reserva a largura (sem pulo de layout). */
 function Count({ value, decimals = 0 }: { value: number; decimals?: number }) {
-  const width = value.toFixed(decimals).length;
   return (
-    <span
-      className="inline-block text-right"
-      style={{ minWidth: `${width}ch` }}
-    >
+    <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+      <span className="invisible">
+        {value.toLocaleString("pt-BR", {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        })}
+      </span>
       <CountUp value={value} decimals={decimals} duration={COUNT_MS} />
     </span>
   );
@@ -22,7 +24,7 @@ function Count({ value, decimals = 0 }: { value: number; decimals?: number }) {
 
 function Cell({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <div className="flex flex-col-reverse gap-1 bg-surface px-5 py-5 sm:px-6">
+    <div className="flex flex-col-reverse justify-end gap-1 bg-surface px-5 py-5 sm:px-6">
       <dt className="text-[13.5px] text-ink-soft leading-snug">{label}</dt>
       <dd className="font-semibold text-[30px] text-ink tabular-nums tracking-[-0.03em] sm:text-[34px]">
         {value}
@@ -49,10 +51,8 @@ export function ProofStrip({ evaluation }: { evaluation: Evaluation | null }) {
       aria-labelledby="provas"
       className="mx-auto w-full max-w-[1180px] px-4 pt-16 sm:px-8 sm:pt-20"
     >
-      <div
-        data-reveal
-        className="overflow-hidden rounded-[16px] border border-border bg-surface"
-      >
+      {/* Sem reveal: o movimento aqui é a contagem, que não deve competir com o cartão surgindo */}
+      <div className="overflow-hidden rounded-[16px] border border-border bg-surface">
         <h2 id="provas" className="sr-only">
           Números da última avaliação
         </h2>

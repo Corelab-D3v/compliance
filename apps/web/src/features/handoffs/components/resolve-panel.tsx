@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
 import { LockedAction } from "@/components/ui/locked-action";
 import { outlineButton, solidButton } from "@/components/ui/page-header";
 import { withSession } from "@/features/auth/lib/firebase";
+import {
+  type DraftResult,
+  proposeFaqDraft,
+} from "@/features/faq-drafts/services/faq-drafts.action";
 import { cn } from "@/lib/cn";
 import { type ActionState, updateHandoff } from "../services/handoffs.action";
 import type { HandoffStatus } from "../types";
@@ -20,7 +24,7 @@ type ResolvePanelProps = {
   canEdit: boolean;
 };
 
-/** A resposta da equipe e, se a dúvida for comum, o rascunho do novo item do FAQ. */
+/** A resposta da equipe e, se a dúvida for comum, a proposta de item do FAQ (vai para revisão). */
 export function ResolvePanel({
   id,
   status,
@@ -35,7 +39,9 @@ export function ResolvePanel({
     { status: "idle" },
   );
   const [text, setText] = useState(resolution ?? "");
-  const [faqDone, setFaqDone] = useState(false);
+  const [proposing, startPropose] = useTransition();
+  const [proposal, setProposal] = useState<DraftResult | null>(null);
+  const proposed = proposal?.ok === true;
   const resolved = status === "resolved";
   const ready = text.trim().length >= 3;
   const nextVersion = (() => {
@@ -163,12 +169,12 @@ export function ResolvePanel({
               Transformar em item do FAQ
             </p>
             <p className="mt-0.5 text-[13px] text-ink-soft">
-              A próxima pessoa que perguntar isso recebe a resposta na hora, com
-              fonte.
+              Vira um rascunho para revisão. Depois de aprovado, a próxima
+              pessoa que perguntar isso recebe a resposta na hora, com fonte.
             </p>
             <div className="mt-3 rounded-[10px] bg-surface-2 px-4 py-3 text-[13.5px]">
               <p className="text-[12px] text-teal-strong">
-                FAQ v{nextVersion} · §{faqNextItem}
+                Rascunho · previsto para o FAQ v{nextVersion} · §{faqNextItem}
               </p>
               <p className="mt-1 font-medium text-ink">
                 {question.replace(/\?$/, "")}
@@ -184,23 +190,57 @@ export function ResolvePanel({
               {canEdit ? (
                 <button
                   type="button"
-                  disabled={!ready || faqDone}
-                  onClick={() => setFaqDone(true)}
+                  disabled={!ready || proposing || proposed}
+                  onClick={() =>
+                    startPropose(async () =>
+                      setProposal(
+                        await withSession(() =>
+                          proposeFaqDraft(id, {
+                            question,
+                            answer: text,
+                          }),
+                        ),
+                      ),
+                    )
+                  }
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
                 >
-                  {faqDone ? "Publicado (simulado)" : "Publicar no FAQ"}
+                  {proposed
+                    ? "Rascunho criado"
+                    : proposing
+                      ? "Enviando…"
+                      : "Propor ao FAQ"}
                 </button>
               ) : (
                 <LockedAction className="h-9 rounded-full px-4 text-[13px]">
-                  Publicar no FAQ
+                  Propor ao FAQ
                 </LockedAction>
               )}
             </div>
-            {faqDone ? (
-              <p className="mt-2 animate-fade text-[12px] text-ink-soft">
-                No protótipo a publicação é simulada para não alterar a base
-                oficial. Na versão final vai para <code>POST /document</code> e
-                a Lina reindexa sozinha.
+            {proposal ? (
+              <p
+                role="status"
+                className={cn(
+                  "mt-2 animate-fade text-[12.5px]",
+                  proposal.ok ? "text-ink-soft" : "text-danger",
+                )}
+              >
+                {proposal.message}{" "}
+                {proposal.ok ? (
+                  <Link
+                    href="/equipe/faq"
+                    className="font-medium text-teal underline-offset-2 hover:underline"
+                  >
+                    Revisar em Rascunhos do FAQ
+                  </Link>
+                ) : proposal.login ? (
+                  <Link
+                    href={`/equipe/entrar?volta=${encodeURIComponent(`/equipe/fila?id=${id}`)}`}
+                    className="font-medium text-teal underline-offset-2 hover:underline"
+                  >
+                    Entrar
+                  </Link>
+                ) : null}
               </p>
             ) : null}
           </div>

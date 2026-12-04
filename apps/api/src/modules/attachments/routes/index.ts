@@ -78,7 +78,7 @@ export async function attachmentsRoutes(app: FastifyInstance) {
 				tags: ["Attachments"],
 				summary: "Encerra a conversa e exclui os arquivos do visitante",
 				description:
-					"Idempotente. Apaga os arquivos do R2 e do banco; com encaminhamento aberto eles ficam (`keptForHandoff`) até o encaminhamento ser resolvido. `pending`: falhou no R2, a faxina tenta de novo. Vale também para conversa sem trocas (só arquivos, ou nada). Depois de encerrada, a conversa não aceita arquivo. Exige x-internal-key.",
+					"Idempotente. Apaga os arquivos do R2 e do banco; com encaminhamento aberto eles ficam (`keptForHandoff`) até o encaminhamento ser resolvido. `deletedFiles`/`keptFiles`: os nomes, para o aviso do chat. `pending`: falhou no R2, a faxina tenta de novo. Vale também para conversa sem trocas (só arquivos, ou nada). Depois de encerrada, a conversa não aceita arquivo. Exige x-internal-key.",
 				params: AttachmentParamsSchema,
 				response: {
 					200: EndConversationSchema,

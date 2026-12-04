@@ -269,14 +269,17 @@ describe("attachments routes", () => {
 			401,
 		);
 		expect(service.endConversation).not.toHaveBeenCalled();
-		service.endConversation.mockResolvedValue({
+		const body = {
 			deleted: 2,
 			keptForHandoff: 0,
 			pending: 0,
-		});
+			deletedFiles: ["ficha.pdf", "comprovante.png"],
+			keptFiles: [],
+		};
+		service.endConversation.mockResolvedValue(body);
 		const res = await fastify.inject({ method: "POST", url, headers: KEY });
 		expect(res.statusCode).toBe(200);
-		expect(res.json()).toEqual({ deleted: 2, keptForHandoff: 0, pending: 0 });
+		expect(res.json()).toEqual(body);
 		expect(service.endConversation).toHaveBeenCalledWith(handoffId);
 	});
 

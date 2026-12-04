@@ -29,7 +29,8 @@ beforeAll(async () => {
 const setup = ({
 	handoff = { id: HANDOFF, interaction: { conversationId: CONV } } as unknown,
 	conversation = { ended: false, files: 0, openHandoff: false },
-	deletable = [] as { id: string; r2Key: string }[],
+	deletable = [] as { id: string; r2Key: string; filename?: string }[],
+	filenames = [] as string[],
 	storage = {
 		put: vi.fn().mockResolvedValue(undefined),
 		delete: vi.fn().mockResolvedValue(undefined),
@@ -47,6 +48,7 @@ const setup = ({
 		findByHandoff: vi.fn().mockResolvedValue([]),
 		findById: vi.fn().mockResolvedValue(null),
 		conversationState: vi.fn().mockResolvedValue(conversation),
+		filenamesByConversation: vi.fn().mockResolvedValue(filenames),
 		markEnded: vi.fn().mockResolvedValue(undefined),
 		findDeletable: vi.fn().mockResolvedValue(deletable),
 		deleteById: vi.fn().mockResolvedValue(undefined),
@@ -315,8 +317,8 @@ describe("AttachmentsService.uploadToConversation", () => {
 
 describe("AttachmentsService.endConversation", () => {
 	const files = [
-		{ id: "f1", r2Key: "conversations/c/1.png" },
-		{ id: "f2", r2Key: "conversations/c/2.pdf" },
+		{ id: "f1", r2Key: "conversations/c/1.png", filename: "ficha.png" },
+		{ id: "f2", r2Key: "conversations/c/2.pdf", filename: "origem.pdf" },
 	];
 
 	it("encerra e apaga do R2 e depois do banco, só da conversa", async () => {
@@ -325,6 +327,8 @@ describe("AttachmentsService.endConversation", () => {
 			deleted: 2,
 			keptForHandoff: 0,
 			pending: 0,
+			deletedFiles: ["ficha.png", "origem.pdf"],
+			keptFiles: [],
 		});
 		expect(repo.markEnded).toHaveBeenCalledWith(CONV);
 		expect(repo.findDeletable).toHaveBeenCalledWith(
@@ -349,17 +353,22 @@ describe("AttachmentsService.endConversation", () => {
 			deleted: 0,
 			keptForHandoff: 0,
 			pending: 0,
+			deletedFiles: [],
+			keptFiles: [],
 		});
 	});
 
-	it("com encaminhamento aberto mantém os arquivos e diz quantos", async () => {
+	it("com encaminhamento aberto mantém os arquivos e diz quantos e quais", async () => {
 		const { service, repo, storage } = setup({
 			conversation: { ended: false, files: 3, openHandoff: true },
+			filenames: ["ficha.pdf", "comprovante.png", "origem.pdf"],
 		});
 		await expect(service.endConversation(CONV)).resolves.toEqual({
 			deleted: 0,
 			keptForHandoff: 3,
 			pending: 0,
+			deletedFiles: [],
+			keptFiles: ["ficha.pdf", "comprovante.png", "origem.pdf"],
 		});
 		expect(repo.markEnded).toHaveBeenCalledWith(CONV);
 		expect(storage?.delete).not.toHaveBeenCalled();
@@ -368,7 +377,7 @@ describe("AttachmentsService.endConversation", () => {
 
 	it("conversa só com arquivos (sem trocas) encerra e apaga", async () => {
 		const { service, repo } = setup({ deletable: files });
-		await expect(service.endConversation(CONV)).resolves.toEqual({
+		await expect(service.endConversation(CONV)).resolves.toMatchObject({
 			deleted: 2,
 			keptForHandoff: 0,
 			pending: 0,
@@ -389,6 +398,8 @@ describe("AttachmentsService.endConversation", () => {
 			deleted: 1,
 			keptForHandoff: 0,
 			pending: 1,
+			deletedFiles: ["origem.pdf"],
+			keptFiles: [],
 		});
 		expect(repo.deleteById.mock.calls.map(([id]) => id)).toEqual(["f2"]);
 		expect(logger.error).toHaveBeenCalledWith(

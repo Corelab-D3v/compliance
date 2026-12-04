@@ -20,6 +20,8 @@ export interface IAttachmentsRepository {
 	): Promise<AttachmentRow[]>;
 	findById(id: string): Promise<AttachmentRow | null>;
 	conversationState(conversationId: string): Promise<ConversationFilesState>;
+	/** Nomes dos arquivos do visitante na conversa, mais antigos primeiro. */
+	filenamesByConversation(conversationId: string): Promise<string[]>;
 	/** Idempotente. */
 	markEnded(conversationId: string): Promise<void>;
 	/**

@@ -15,6 +15,7 @@ const VOTO: Record<AnswerAction, string> = {
   responder: "respondeu",
   abster_e_encaminhar: "encaminhou à equipe",
   manter_fontes: "recusou o pedido",
+  conversar: "conversou",
 };
 
 /**

@@ -73,11 +73,12 @@ export class InteractionsService implements IInteractionsService {
 			abster_e_encaminhar: byAction.abster_e_encaminhar ?? 0,
 			manter_fontes: byAction.manter_fontes ?? 0,
 		};
+		// Conversa social ("oi") fica fora do total: não dilui a taxa de abstenção
 		const total =
 			actions.responder + actions.abster_e_encaminhar + actions.manter_fontes;
 		return {
 			total,
-			byAction: actions,
+			byAction: { ...actions, conversar: byAction.conversar ?? 0 },
 			abstentionRate: total ? actions.abster_e_encaminhar / total : null,
 			handoffs: {
 				pending: byStatus.pending ?? 0,

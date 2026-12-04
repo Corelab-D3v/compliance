@@ -418,7 +418,12 @@ describe("interactions routes", () => {
 	it("GET /interaction/stats repassa o período", async () => {
 		service.stats.mockResolvedValue({
 			total: 0,
-			byAction: { responder: 0, abster_e_encaminhar: 0, manter_fontes: 0 },
+			byAction: {
+				responder: 0,
+				abster_e_encaminhar: 0,
+				manter_fontes: 0,
+				conversar: 0,
+			},
 			abstentionRate: null,
 			handoffs: { pending: 0, in_progress: 0, resolved: 0 },
 		});

@@ -99,7 +99,7 @@ export function LinaChatProvider({ children }: { children: ReactNode }) {
   const ask = useCallback(
     (raw: string, referenceDate?: string, replyTo?: ReplyTo) => {
       const question = raw.trim();
-      if (question.length < 3 || busy) return false;
+      if (question.length < 2 || busy) return false;
       const ref = referenceDate || date || todayInSaoPaulo();
       const id = crypto.randomUUID();
       setNotice(null);

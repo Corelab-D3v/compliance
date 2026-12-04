@@ -39,7 +39,12 @@ import { appModules } from "../../index.js";
 // Cópia do contrato que apps/web valida (features/assistant/types): se a API mudar, este teste quebra.
 const webAnswerSchema = z.object({
 	interactionId: z.uuid().nullish(),
-	action: z.enum(["responder", "abster_e_encaminhar", "manter_fontes"]),
+	action: z.enum([
+		"responder",
+		"abster_e_encaminhar",
+		"manter_fontes",
+		"conversar",
+	]),
 	answer: z.string(),
 	sources: z.array(
 		z.object({
@@ -222,6 +227,35 @@ describe("POST /question", () => {
 				sources: expect.any(Array),
 				promptVersion: expect.any(String),
 				clientIp: "10.0.0.31",
+			}),
+			undefined,
+		);
+	});
+
+	it("conversa social: responde sem modelo e sem fonte, e grava com a razão conversa", async () => {
+		recorder.record.mockClear();
+		const before = chat.calls.length;
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: { question: "oi" },
+			remoteAddress: "10.0.0.36",
+		});
+		expect(res.statusCode).toBe(200);
+		const body = res.json();
+		expect(webAnswerSchema.parse(body)).toMatchObject({
+			action: "conversar",
+			sources: [],
+		});
+		expect(body.answer).toContain("Lina");
+		expect(chat.calls.length).toBe(before);
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				question: "oi",
+				action: "conversar",
+				reason: "conversa",
+				sources: [],
+				id: body.interactionId,
 			}),
 			undefined,
 		);

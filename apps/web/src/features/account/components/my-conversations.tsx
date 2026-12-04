@@ -16,6 +16,7 @@ const ACTION: Record<string, string> = {
   responder: "Respondeu",
   abster_e_encaminhar: "Encaminhou à equipe",
   manter_fontes: "Recusou",
+  conversar: "Conversa",
 };
 
 function Row({ c }: { c: ConversationSummary }) {

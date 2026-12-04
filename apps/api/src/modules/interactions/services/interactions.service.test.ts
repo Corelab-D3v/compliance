@@ -110,12 +110,18 @@ describe("InteractionsService.stats", () => {
 
 	it("stats calcula a taxa e preenche zeros", async () => {
 		const { service } = setup(
-			{ responder: 3, abster_e_encaminhar: 1 },
+			{ responder: 3, abster_e_encaminhar: 1, conversar: 5 },
 			{ pending: 1 },
 		);
+		// A conversa social aparece à parte e fica fora do total e da taxa de abstenção
 		expect(await service.stats({})).toEqual({
 			total: 4,
-			byAction: { responder: 3, abster_e_encaminhar: 1, manter_fontes: 0 },
+			byAction: {
+				responder: 3,
+				abster_e_encaminhar: 1,
+				manter_fontes: 0,
+				conversar: 5,
+			},
 			abstentionRate: 0.25,
 			handoffs: { pending: 1, in_progress: 0, resolved: 0 },
 		});

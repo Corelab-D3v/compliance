@@ -1,17 +1,27 @@
 import { z } from "zod";
 
-// Mesmo vocabulário do perguntas-gabarito.json, e o mesmo contrato que apps/web valida
-export const AnswerActionSchema = z.enum([
+// Mesmo vocabulário do perguntas-gabarito.json: as únicas ações que o modelo pode devolver
+export const ModelActionSchema = z.enum([
 	"responder",
 	"abster_e_encaminhar",
 	"manter_fontes",
+]);
+
+/**
+ * Ação da resposta, o mesmo contrato que apps/web e apps/api validam. `conversar` (cumprimento,
+ * agradecimento) só sai do código (`services/social.ts`), nunca do modelo: sem regra, sem fonte e sem encaminhamento.
+ */
+export const AnswerActionSchema = z.enum([
+	...ModelActionSchema.options,
+	"conversar",
 ]);
 
 /** Qual balão a pessoa citou: a resposta da Lina, a própria pergunta ou a resposta da equipe. */
 export const ReplyKindSchema = z.enum(["lina", "pergunta", "equipe"]);
 
 export const AskBodySchema = z.object({
-	question: z.string().trim().min(3).max(500),
+	// 2: "oi" é conversa social (services/social.ts)
+	question: z.string().trim().min(2).max(500),
 	/** Data a que a pergunta se refere (AAAA-MM-DD). Padrão: hoje em São Paulo. */
 	referenceDate: z.iso.date().optional(),
 	/** Conversa em andamento: o histórico vem da API, nunca do navegador. */
@@ -43,7 +53,7 @@ export const ConsensusSchema = z.object({
 	members: z.array(
 		z.object({
 			model: z.string(),
-			action: AnswerActionSchema.nullable(),
+			action: ModelActionSchema.nullable(),
 			items: z.array(z.object({ document: z.string(), item: z.string() })),
 		}),
 	),
@@ -92,12 +102,13 @@ export type Quote = {
 
 /** O que o modelo devolve. Citações são os rótulos [S1], [S2]... dos trechos enviados a ele. */
 export const ModelReplySchema = z.object({
-	acao: AnswerActionSchema,
+	acao: ModelActionSchema,
 	resposta: z.string().min(1),
 	citacoes: z.array(z.string()).default([]),
 });
 
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
+export type ModelAction = z.infer<typeof ModelActionSchema>;
 export type AskBody = z.infer<typeof AskBodySchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
 export type Consensus = z.infer<typeof ConsensusSchema>;

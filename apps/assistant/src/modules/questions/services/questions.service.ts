@@ -41,6 +41,7 @@ import {
 	SYSTEM_PROMPT,
 } from "./prompt.js";
 import { rewriteQuestion } from "./rewrite.js";
+import { socialReply } from "./social.js";
 import { type Checked, type MemberOutcome, vote } from "./vote.js";
 
 export const HANDOFF =
@@ -334,6 +335,20 @@ export class QuestionsService implements IQuestionsService {
 			standaloneQuestion,
 			config,
 		});
+
+		// Conversa social ("oi", "obrigado"): texto pronto, sem modelo, sem fonte e sem encaminhamento.
+		// Testa o que a pessoa escreveu (nunca a reescrita); com qualquer pergunta junto, segue o fluxo normal
+		const social = socialReply(question);
+		if (social)
+			return {
+				action: "conversar",
+				answer: social,
+				sources: [],
+				reason: "conversa",
+				referenceDate,
+				standaloneQuestion: null,
+				config: { ensemble: false, graphRag: false, model: null },
+			};
 
 		if (!this.embedder || !chat) return abstain("ai_disabled");
 

@@ -136,7 +136,7 @@ Interactive docs at `/docs` (OpenAPI generated from the Zod schemas).
 
 Reads stay public on purpose (the judges browse without login); every team write needs the admin claim. **admin** = `Authorization: Bearer <ID token>` with the claim → 401 without a valid token, 403 without the claim, 503 when login is not configured. **login** = any valid ID token (401 otherwise). Contract for the front: `docs/login.md`.
 
-Vocabulary shared with the assistant and the web: `action` ∈ `responder | abster_e_encaminhar | manter_fontes`; `sources: [{ document, version, item, excerpt }]`. Change it in all three apps together.
+Vocabulary shared with the assistant and the web: `action` ∈ `responder | abster_e_encaminhar | manter_fontes | conversar`; `conversar` (reason `conversa`: greeting, thanks, "quem é você?") is a canned assistant reply, never from the model: no sources, no handoff, out of the `/conversation/:id/context` turns, and counted apart in `/interaction/stats` (`byAction.conversar`, not in `total` nor in the abstention rate); `sources: [{ document, version, item, excerpt }]`. Change it in all three apps together.
 
 `trustProxy` is on (behind the Coolify proxy), so `request.ip` is the real client of the connection. Through the site that client is the Next server, so `clientIp(request)` (`infra/plugins/internal-key.ts`, same rule as `apps/assistant/src/infra/http/client-ip.ts`) uses the visitor IP the web server forwards in `x-client-ip`, **only** when the request also carries a valid `x-internal-key` (otherwise the header is ignored, or anyone could dodge the limit). It is the rate-limit key for anonymous requests, the IP stored on uploads (documents and attachments) and the IP of security events.
 

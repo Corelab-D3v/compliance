@@ -5,6 +5,8 @@ export const answerActionSchema = z.enum([
   "responder",
   "abster_e_encaminhar",
   "manter_fontes",
+  // Cumprimento/agradecimento: texto pronto da Lina, sem regra, sem fonte e sem encaminhamento
+  "conversar",
 ]);
 
 // "Responder a mensagem": qual balão de uma troca anterior a pessoa citou
@@ -18,7 +20,8 @@ export const askInputSchema = z.object({
   question: z
     .string()
     .trim()
-    .min(3, "Escreva a pergunta.")
+    // 2: "oi" já é conversa (a Lina responde sem regra)
+    .min(2, "Escreva a pergunta.")
     .max(500, "Use no máximo 500 caracteres."),
   // A regra que vale depende da data (o regulamento muda de versão). Vazio = hoje, decidido pelo assistente.
   referenceDate: z.preprocess(

@@ -209,5 +209,8 @@ export const endConversationSchema = z.object({
   deleted: z.number().int(),
   keptForHandoff: z.number().int(),
   pending: z.number().int(),
+  // Nomes para o aviso; API antiga não manda (cai no texto por contagem)
+  deletedFiles: z.array(z.string()).default([]),
+  keptFiles: z.array(z.string()).default([]),
 });
 export type EndConversation = z.infer<typeof endConversationSchema>;

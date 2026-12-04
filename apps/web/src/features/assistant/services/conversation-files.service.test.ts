@@ -90,13 +90,17 @@ describe("POST /api/lina/attachment", () => {
   it("devolve em português o motivo da recusa da API", async () => {
     api = () =>
       Response.json(
-        { message: "Limite de 5 arquivos por conversa atingido." },
+        {
+          message: "Limite de 5 arquivos por conversa atingido.",
+          error: "ATTACHMENT_LIMIT",
+        },
         { status: 409 },
       );
     const res = await upload(pdf());
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
       message: "Limite de 5 arquivos por conversa atingido.",
+      code: "ATTACHMENT_LIMIT",
     });
     api = () =>
       Response.json({ message: "Rate limit exceeded" }, { status: 429 });
@@ -115,17 +119,31 @@ describe("POST /api/lina/end", () => {
       }),
     );
 
-  it("encerra na API e devolve o resultado", async () => {
+  it("encerra na API e devolve o resultado (API antiga: nomes vazios)", async () => {
     api = () => Response.json({ deleted: 2, keptForHandoff: 0, pending: 0 });
     const res = await end({ conversationId: ID });
     expect(await res.json()).toEqual({
       deleted: 2,
       keptForHandoff: 0,
       pending: 0,
+      deletedFiles: [],
+      keptFiles: [],
     });
     const [[url, init]] = fetchMock.mock.calls;
     expect(String(url)).toBe(`http://api.test/conversation/${ID}/end`);
     expect(init?.body).toBeUndefined();
+  });
+
+  it("repassa os nomes dos arquivos que a API devolve", async () => {
+    const body = {
+      deleted: 0,
+      keptForHandoff: 2,
+      pending: 0,
+      deletedFiles: [],
+      keptFiles: ["ficha.pdf", "comprovante.png"],
+    };
+    api = () => Response.json(body);
+    expect(await (await end({ conversationId: ID })).json()).toEqual(body);
   });
 
   it("id inválido é 400 e nada é repassado", async () => {

@@ -16,8 +16,9 @@ const LIMITS: Record<string, { type: string; max: number }> = {
 // Folga para o resto do multipart (boundary, campos)
 const MAX_BODY = 10 * MB + 64 * 1024;
 
-const fail = (status: number, message: string) =>
-  Response.json({ message }, { status });
+// `code`: o código da API (o 409 tem dois sentidos: CONVERSATION_ENDED e ATTACHMENT_LIMIT)
+const fail = (status: number, message: string, code?: string) =>
+  Response.json({ message, code }, { status });
 
 /** Mesmas guardas nas duas rotas: só o próprio site, e só com a chave para assinar o repasse. */
 function guard(request: Request) {
@@ -38,18 +39,26 @@ function signed(request: Request) {
   return headers;
 }
 
-/** Erro da API em português: 409/422 já vêm prontos; limite e corpo grande, não. */
-async function upstreamMessage(res: Response) {
+/** Erro da API em português: 409/422 já vêm prontos (com o código); limite e corpo grande, não. */
+async function upstreamError(
+  res: Response,
+): Promise<{ message: string; code?: string }> {
   if (res.status === 429)
-    return "Muitos arquivos em sequência. Espere um minuto e tente de novo.";
-  if (res.status === 413) return "Arquivo grande demais.";
+    return {
+      message:
+        "Muitos arquivos em sequência. Espere um minuto e tente de novo.",
+    };
+  if (res.status === 413) return { message: "Arquivo grande demais." };
   if (res.status === 409 || res.status === 422) {
-    const body: unknown = await res.json().catch(() => null);
-    if (body && typeof body === "object" && "message" in body)
-      return String(body.message);
-    return "Arquivo recusado.";
+    const body = z
+      .object({ message: z.string().optional(), error: z.string().optional() })
+      .safeParse(await res.json().catch(() => null));
+    return {
+      message: body.data?.message ?? "Arquivo recusado.",
+      code: body.data?.error,
+    };
   }
-  return "Não consegui enviar o arquivo agora.";
+  return { message: "Não consegui enviar o arquivo agora." };
 }
 
 /**
@@ -88,7 +97,10 @@ export async function uploadConversationFile(request: Request) {
   } catch {
     return fail(502, "Não consegui enviar o arquivo agora.");
   }
-  if (!res.ok) return fail(res.status, await upstreamMessage(res));
+  if (!res.ok) {
+    const { message, code } = await upstreamError(res);
+    return fail(res.status, message, code);
+  }
   return Response.json({ ok: true }, { status: 201 });
 }
 

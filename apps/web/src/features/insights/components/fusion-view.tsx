@@ -103,7 +103,7 @@ export function FusionView({
                     className="bg-series-4"
                     delay={i * 70}
                   />
-                  <Reasons reasons={h.reasons} />
+                  <Reasons reasons={h.reasons} versao={h.versao} />
                   <span className="mt-0.5 block text-[12px] text-ink-faint tabular-nums">
                     {num(h.score, 1)} pontos
                     {h.damping < 1
@@ -313,9 +313,16 @@ function Key({
   );
 }
 
-function Reasons({ reasons }: { reasons: GraphReason[] }) {
+function Reasons({
+  reasons,
+  versao,
+}: {
+  reasons: GraphReason[];
+  versao?: string | null;
+}) {
   if (!reasons.length) return null;
   const top = topReasons(reasons);
+  const text = (r: GraphReason) => reasonText(r, versao);
   const rest = top.length - 2;
   return (
     <span className="mt-1.5 flex flex-wrap gap-1">
@@ -324,15 +331,20 @@ function Reasons({ reasons }: { reasons: GraphReason[] }) {
           key={`${r.tipo}:${r.de}`}
           className="rounded-full bg-surface-2 px-2 py-0.5 text-[12px] text-ink-soft"
         >
-          {reasonText(r)}
+          {text(r)}
         </span>
       ))}
       {rest > 0 ? (
         <span
           className="px-1 py-0.5 text-[12px] text-ink-faint"
-          title={top.slice(2).map(reasonText).join(" · ")}
+          title={top.slice(2).map(text).join(" · ")}
         >
-          +{rest} {rest === 1 ? "motivo" : "motivos"}
+          <span aria-hidden="true">
+            +{rest} {rest === 1 ? "motivo" : "motivos"}
+          </span>
+          <span className="sr-only">
+            Outros motivos: {top.slice(2).map(text).join("; ")}
+          </span>
         </span>
       ) : null}
     </span>
@@ -494,7 +506,9 @@ function FusedRow({
           <span className="mt-1 block text-[12px] text-ink-faint tabular-nums">
             {parts.join(" + ")}
           </span>
-          {h.graph ? <Reasons reasons={h.graph.reasons} /> : null}
+          {h.graph ? (
+            <Reasons reasons={h.graph.reasons} versao={h.versao} />
+          ) : null}
         </span>
       </button>
     </li>
@@ -589,7 +603,7 @@ function LeftOut({
                         </span>
                         {why ? (
                           <span className="text-[12px] text-ink-faint">
-                            sugerido porque {reasonText(why)}
+                            sugerido porque {reasonText(why, h.versao)}
                           </span>
                         ) : null}
                       </button>

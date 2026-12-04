@@ -30,6 +30,15 @@ describe("motivos do grafo em português", () => {
     );
   });
 
+  it("ALTERA vindo da versão nova numa data antiga", () => {
+    expect(reasonText(r("ALTERA", "x", "regulamento-v2.md#7.2"), "1.1")).toBe(
+      "a versão seguinte ainda não vale (item 7.2 · Regulamento v2)",
+    );
+    expect(reasonText(r("ALTERA", "x", "regulamento-v1.md#7.2"), "2.1")).toBe(
+      "altera a versão anterior (item 7.2 · Regulamento v1)",
+    );
+  });
+
   it("assunto com acento e data em timestamp", () => {
     expect(reasonText(r("TRATA_DE", "liquidacao"))).toBe("trata de liquidação");
     expect(dayLabel(String(Date.UTC(2026, 2, 1)))).toBe("01/03/2026");

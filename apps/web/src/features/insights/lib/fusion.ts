@@ -26,8 +26,15 @@ export function dayLabel(v: string) {
   return d.toISOString().slice(0, 10).split("-").reverse().join("/");
 }
 
-/** Por que o grafo pontuou o item, em português. */
-export function reasonText(r: GraphReason) {
+/** ALTERA vale nos dois sentidos: com data antiga, a versão nova passa pontos para a antiga. */
+function newerSource(rotulo: string, versao?: string | null) {
+  const from = /-v(\d+)\.md#/.exec(rotulo)?.[1];
+  const mine = Number.parseInt(versao ?? "", 10);
+  return from != null && !Number.isNaN(mine) && Number(from) > mine;
+}
+
+/** Por que o grafo pontuou o item, em português. `versao` é a do próprio item. */
+export function reasonText(r: GraphReason, versao?: string | null) {
   switch (r.tipo) {
     case "TRATA_DE":
       return `trata de ${conceptLabel(r.de)}`;
@@ -42,7 +49,9 @@ export function reasonText(r: GraphReason) {
     case "CITA":
       return `citado pelo ${fileRef(r.rotulo)}`;
     case "ALTERA":
-      return `altera a versão anterior (${fileRef(r.rotulo)})`;
+      return newerSource(r.rotulo, versao)
+        ? `a versão seguinte ainda não vale (${fileRef(r.rotulo)})`
+        : `altera a versão anterior (${fileRef(r.rotulo)})`;
   }
 }
 

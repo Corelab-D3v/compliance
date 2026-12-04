@@ -917,6 +917,10 @@ body {
   background: var(--pill-purple);
   color: var(--pill-purple-ink);
 }
+.stage-pill.is-gray {
+  background: var(--pill-gray);
+  color: var(--pill-gray-ink);
+}
 .xr-guard {
   margin-top: 12px;
   display: grid;

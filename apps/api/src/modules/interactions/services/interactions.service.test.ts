@@ -90,6 +90,23 @@ describe("InteractionsService.create", () => {
 		expect(repo.create).toHaveBeenNthCalledWith(1, expect.anything(), false);
 		expect(repo.create).toHaveBeenNthCalledWith(2, expect.anything(), false);
 	});
+
+	it("conversa social (conversar) é gravada sem handoff nem evento de segurança", async () => {
+		const { repo, service, incidentsService } = setup();
+		const res = await service.create({
+			...body("conversar"),
+			question: "oi",
+			answer: "Oi! Eu sou a Lina.",
+			reason: "conversa",
+			clientIp: "203.0.113.9",
+		});
+		expect(repo.create).toHaveBeenCalledWith(
+			expect.objectContaining({ action: "conversar", reason: "conversa" }),
+			false,
+		);
+		expect(res.handoffId).toBeNull();
+		expect(incidentsService.track).not.toHaveBeenCalled();
+	});
 });
 
 describe("InteractionsService.stats", () => {

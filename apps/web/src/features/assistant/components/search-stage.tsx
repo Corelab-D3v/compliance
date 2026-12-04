@@ -403,6 +403,14 @@ export function SearchStage({
         return;
       }
       const a = t.answer;
+      // Conversa social ("oi"): nenhuma regra buscada, nada a marcar nos documentos
+      if (a.action === "conversar") {
+        setCaption({ icon: "check", text: "Só conversa, sem regra envolvida" });
+        await wait(200, signal);
+        setCardOpen(true);
+        await hold(signal);
+        return;
+      }
       const tone: Tone =
         a.action === "manter_fontes"
           ? "rule"
@@ -583,7 +591,9 @@ export function SearchStage({
       ? { text: "Com fonte", cls: "is-teal" }
       : answer?.action === "manter_fontes"
         ? { text: "Instrução recusada", cls: "is-purple" }
-        : { text: "Encaminhada à equipe", cls: "is-orange" };
+        : answer?.action === "conversar"
+          ? { text: "Conversa", cls: "is-gray" }
+          : { text: "Encaminhada à equipe", cls: "is-orange" };
   const guard = answer?.action === "manter_fontes";
   const manip = turn.question.match(MANIP);
   const pre = manip ? turn.question.slice(0, manip.index) : "";

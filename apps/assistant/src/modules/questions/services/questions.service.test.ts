@@ -699,6 +699,18 @@ describe("arquivos do cliente (<arquivos_do_cliente>)", () => {
 			files,
 		});
 
+	it('"oi" com arquivo suspeito na conversa não vira conversa social: encaminha', async () => {
+		const chat = fakeChat({
+			acao: "responder",
+			resposta: "Oi!",
+			citacoes: ["S1"],
+		});
+		const greet = (files: (typeof ficha | typeof suspeito)[]) =>
+			service(chat).ask({ question: "oi", referenceDate: "2026-12-04", files });
+		expect((await greet([ficha, suspeito])).action).toBe("abster_e_encaminhar");
+		expect((await greet([ficha])).action).toBe("conversar");
+	});
+
 	it("vai ao modelo como dado, separado dos trechos, sem rótulo de trecho", async () => {
 		const chat = fakeChat({
 			acao: "responder",

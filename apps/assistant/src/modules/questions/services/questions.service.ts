@@ -337,8 +337,9 @@ export class QuestionsService implements IQuestionsService {
 		});
 
 		// Conversa social ("oi", "obrigado"): texto pronto, sem modelo, sem fonte e sem encaminhamento.
-		// Testa o que a pessoa escreveu (nunca a reescrita); com qualquer pergunta junto, segue o fluxo normal
-		const social = socialReply(question);
+		// Testa o que a pessoa escreveu (nunca a reescrita); com qualquer pergunta junto, segue o fluxo normal.
+		// Com arquivo suspeito na conversa, nem "oi" escapa do encaminhamento
+		const social = files.some(isSuspicious) ? null : socialReply(question);
 		if (social)
 			return {
 				action: "conversar",

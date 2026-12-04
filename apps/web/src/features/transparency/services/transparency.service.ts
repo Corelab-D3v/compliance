@@ -1,6 +1,11 @@
 import "server-only";
 import { apiGetCached } from "@/lib/api-client";
-import { evaluationListSchema, evaluationSchema, reportSchema } from "../types";
+import {
+  comparisonSchema,
+  evaluationListSchema,
+  evaluationSchema,
+  reportSchema,
+} from "../types";
 
 export function latestEvaluation() {
   return apiGetCached("/evaluation/latest", evaluationSchema, {
@@ -24,4 +29,13 @@ export function evaluationReport(id: string) {
     life: "hours",
     tags: ["evaluations"],
   });
+}
+
+/** Rodadas lado a lado. Sempre com ids: sem eles a API escolhe por nome, e há rodada mal rotulada. */
+export function evaluationCompare(ids: readonly string[]) {
+  return apiGetCached(
+    `/evaluation/compare?ids=${ids.join(",")}`,
+    comparisonSchema,
+    { life: "hours", tags: ["evaluations"] },
+  );
 }

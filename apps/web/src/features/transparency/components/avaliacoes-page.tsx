@@ -1,17 +1,19 @@
+import { Suspense } from "react";
 import { Icon } from "@/components/ui/icon";
 import { nullIfNotFound } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { dateBR, pct, timeBR } from "@/lib/format";
+import { secs } from "../lib/compare";
 import {
   evaluationHistory,
   evaluationReport,
 } from "../services/transparency.service";
 import type { Ratio } from "../types";
 import { CasesTable } from "./cases-table";
+import { CalibrationCompare, CompareSkeleton, ModelsCompare } from "./compare";
 import { HubBody, HubHeader, RunStrip, Section, totalOf } from "./hub";
 
 const model = (m: string) => m.split("/").at(-1) ?? m;
-const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
 
 function Dimension({ label, r }: { label: string; r?: Ratio }) {
   const v = r && r.total > 0 ? pct(r.ok, r.total) : null;
@@ -48,7 +50,11 @@ function Delta({ pp }: { pp: number | null }) {
   );
 }
 
-export async function AvaliacoesPage() {
+export async function AvaliacoesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const history = await evaluationHistory();
   const latest = history[0];
   const report = latest
@@ -68,6 +74,8 @@ export async function AvaliacoesPage() {
   const index = [
     { id: "nota", label: "Última rodada" },
     { id: "historico", label: "Histórico" },
+    { id: "calibracao", label: "Calibração do grafo" },
+    { id: "modelos", label: "Comparar modelos" },
     { id: "erros", label: "Onde errou" },
     ...(report ? [{ id: "caderno", label: "Caderno de questões" }] : []),
     { id: "repetir", label: "Como repetir" },
@@ -257,6 +265,19 @@ export async function AvaliacoesPage() {
                 })}
               </ul>
             </details>
+          </Section>
+
+          <Section
+            id="calibracao"
+            title="Antes x depois da calibração do grafo"
+          >
+            <CalibrationCompare />
+          </Section>
+
+          <Section id="modelos" title="Comparar modelos">
+            <Suspense fallback={<CompareSkeleton />}>
+              <ModelsCompare searchParams={searchParams} history={history} />
+            </Suspense>
           </Section>
 
           <Section

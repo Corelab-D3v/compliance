@@ -7,10 +7,10 @@ export const CALIBRATION_IDS = [
   "cc0c9204-9529-46ce-be2a-85e93c308bbc",
 ] as const;
 
-/** Claude Sonnet e Gemini 2.5 Flash com o mesmo gabarito (55 perguntas), prompt v11 e grafo calibrado. */
+/** Reserva quando a API de opções falha: Claude Sonnet e Nemotron 3 Ultra no prompt v17, mesma prova de 55 perguntas e grafo calibrado. */
 export const DEFAULT_MODEL_IDS = [
-  "78c8cd71-dd6f-4121-8d12-4cd99c2628d1",
-  "4a476a37-85d0-4b12-a4b5-7f552c16a2fa",
+  "e8016999-4526-49ce-ba90-eb7cf1e2ea8d",
+  "c7b01e5c-3a21-490e-9a9b-91aa67c29617",
 ] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

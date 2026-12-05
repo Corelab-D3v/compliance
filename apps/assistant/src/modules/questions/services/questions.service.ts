@@ -40,6 +40,7 @@ import { handoffKindOf } from "./handoff-kind.js";
 import {
 	isSuspicious,
 	label,
+	latestTeamDecision,
 	needsHumanReview,
 	renderUserMessage,
 	SYSTEM_PROMPT,
@@ -447,7 +448,7 @@ export class QuestionsService implements IQuestionsService {
 
 		if (!this.embedder || !chat) return abstain("ai_disabled");
 
-		// Continuação: histórico e mensagem citada só servem para completar a pergunta; o prompt de resposta nunca os vê
+		// Continuação: histórico e mensagem citada só servem para completar a pergunta; o prompt de resposta só vê a decisão da equipe (regra 13)
 		if (history.length > 0 || quoted)
 			standaloneQuestion = await rewriteQuestion(
 				this.chat ?? chat,
@@ -549,6 +550,8 @@ export class QuestionsService implements IQuestionsService {
 				files,
 				memories,
 				style,
+				// Decisão da equipe vem do contexto da própria conversa (mesmo dono); não vai para a memória
+				latestTeamDecision(history),
 			);
 			if (config.ensemble && models.ensemble) {
 				const members = models.ensemble;

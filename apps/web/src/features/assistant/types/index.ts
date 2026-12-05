@@ -91,7 +91,17 @@ export const streamEventSchema = z.discriminatedUnion("event", [
 ]);
 
 // O navegador só manda o id da resposta, nunca texto: a Lina só lê o que ela mesma respondeu.
-export const speechQuerySchema = z.strictObject({ interactionId: z.uuid() });
+// A voz também é só a chave do enum; o assistente traduz para o id do Magpie.
+export const VOICES = [
+  { id: "isabela", label: "Isabela" },
+  { id: "diego", label: "Diego" },
+] as const;
+export const voiceSchema = z.enum(["isabela", "diego"]);
+
+export const speechQuerySchema = z.strictObject({
+  interactionId: z.uuid(),
+  voz: voiceSchema.optional(),
+});
 
 export type Hit = z.infer<typeof hitSchema>;
 export type ReplyKind = z.infer<typeof replyKindSchema>;

@@ -23,7 +23,11 @@ export async function speakInteraction(request: Request) {
   const parsed = speechQuerySchema.safeParse(
     Object.fromEntries(new URL(request.url).searchParams),
   );
-  if (!parsed.success) return fail(400, "Informe só o id da resposta.");
+  if (!parsed.success)
+    return fail(
+      400,
+      "Informe só o id da resposta e, se quiser, a voz (isabela ou diego).",
+    );
   // Sem a chave o assistente recusa (401): melhor dizer que a voz está desligada
   if (!env.INTERNAL_API_KEY)
     return fail(503, "A voz da Lina não está disponível agora.");
@@ -61,7 +65,7 @@ export async function speakInteraction(request: Request) {
     upstream = await fetch(new URL("/speech", env.ASSISTANT_URL), {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, voice: parsed.data.voz }),
       signal: request.signal,
     });
   } catch {
@@ -75,7 +79,7 @@ export async function speakInteraction(request: Request) {
   return new Response(upstream.body, {
     headers: {
       "Content-Type": "audio/wav",
-      // A interação não muda: o mesmo navegador ouve de novo sem gastar cota
+      // A interação não muda: o mesmo navegador ouve de novo sem gastar cota (a voz está na URL, então entra na chave)
       "Cache-Control": "private, max-age=86400, immutable",
     },
   });

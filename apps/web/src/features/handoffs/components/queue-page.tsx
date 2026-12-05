@@ -24,6 +24,8 @@ import {
 import { ago, dateBR, timeBR } from "@/lib/format";
 import { sessionUser } from "@/lib/session";
 import { byTitle, dmy, vigenciaOf } from "@/lib/vigencia";
+import { KIND, missingFromCheck } from "../lib/decision";
+import { suggestedCheck } from "../lib/suggested-check";
 import {
   countHandoffs,
   getHandoff,
@@ -33,11 +35,14 @@ import {
 import {
   type Attachment,
   type Handoff,
+  type HandoffKind,
   type HandoffStatus,
+  handoffKindSchema,
   REASON_LABEL,
 } from "../types";
 import { AttachmentUpload } from "./attachment-upload";
 import { ReadingSummary, SuggestedCheck } from "./file-reading";
+import { DecisionBadge, KindBadge } from "./handoff-badges";
 import { ResolvePanel } from "./resolve-panel";
 
 const SLA_HOURS = 24;
@@ -229,6 +234,7 @@ function Detail({
         <article className="overflow-hidden rounded-[14px] border border-border bg-surface">
           <header className="px-5 pt-5 pb-5 sm:px-6">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-faint">
+              <KindBadge kind={handoff.kind} size="sm" />
               <span className="text-ink-soft tabular-nums">
                 {protocolOf(handoff.id)}
               </span>
@@ -339,7 +345,10 @@ function Detail({
           key={handoff.id}
           id={handoff.id}
           status={handoff.status}
+          kind={handoff.kind}
           resolution={handoff.resolution}
+          decision={handoff.decision ?? null}
+          missing={missingFromCheck(suggestedCheck(clientFiles).rows)}
           question={question}
           faqNextItem={faq.next}
           faqVersion={faq.version}
@@ -414,13 +423,15 @@ function Detail({
   );
 }
 
-/** Link da fila mantendo a situação e o período (`?de=&ate=`). */
+/** Link da fila mantendo a situação, o motivo (`?motivo=`) e o período (`?de=&ate=`). */
 function queueHref(p: {
   status: HandoffStatus;
+  kind?: HandoffKind;
   id?: string;
   range?: DayRange;
 }) {
   const q = new URLSearchParams({ status: p.status, ...rangeParams(p.range) });
+  if (p.kind) q.set("motivo", p.kind);
   if (p.id) q.set("id", p.id);
   return `/equipe/fila?${q}`;
 }
@@ -432,10 +443,11 @@ export async function QueuePage({
 }) {
   const sp = await searchParams;
   const status = TABS.find((t) => t.status === sp.status)?.status ?? "pending";
+  const kind = handoffKindSchema.safeParse(sp.motivo).data;
   const range = parseRange(sp);
   const user = await sessionUser();
   const [list, counts, docs] = await Promise.all([
-    listHandoffs(status, 50, undefined, range),
+    listHandoffs(status, 50, undefined, range, kind),
     // Contagens das abas no mesmo período da lista
     Promise.all(TABS.map((t) => countHandoffs(t.status, range))).then(
       ([pending, in_progress, resolved]) => ({
@@ -481,14 +493,19 @@ export async function QueuePage({
     if (i >= 0 && i < DAYS) arrivals[i]++;
   }
   const peak = Math.max(1, ...arrivals);
-  const reasons = Object.entries(
-    Object.groupBy(
-      items,
-      (h) => REASON_LABEL[h.interaction.reason] ?? h.interaction.reason,
-    ),
-  )
-    .map(([label, list]) => ({ label, n: list?.length ?? 0 }))
-    .toSorted((a, b) => b.n - a.n);
+  // Contagem por motivo vem da API (sem o filtro de motivo); API antiga: conta a página
+  const byKind =
+    list?.byKind ??
+    Object.fromEntries(
+      handoffKindSchema.options.map((k) => [
+        k,
+        items.filter((h) => h.kind === k).length,
+      ]),
+    );
+  const reasons = handoffKindSchema.options
+    .map((k) => ({ kind: k, n: byKind[k] ?? 0 }))
+    .filter((r) => r.n > 0 || r.kind === kind);
+  const ready = byKind.dossie_completo ?? 0;
   const tab = TABS.find((t) => t.status === status) ?? TABS[0];
 
   return (
@@ -506,7 +523,7 @@ export async function QueuePage({
             return (
               <Link
                 key={t.status}
-                href={queueHref({ status: t.status, range })}
+                href={queueHref({ status: t.status, kind, range })}
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors",
@@ -527,9 +544,37 @@ export async function QueuePage({
               </Link>
             );
           })}
+          <Link
+            href={queueHref({
+              status,
+              kind: kind === "dossie_completo" ? undefined : "dossie_completo",
+              range,
+            })}
+            aria-current={kind === "dossie_completo" ? "page" : undefined}
+            className={cn(
+              "inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors",
+              kind === "dossie_completo"
+                ? "bg-pill-green text-pill-green-ink ring-1 ring-pill-green-ink/40"
+                : "border border-border bg-surface text-ink-soft hover:border-border-strong hover:text-ink",
+            )}
+          >
+            <Icon name="checkCircle" size={14} />
+            Prontos para aprovação
+            <span
+              className={cn(
+                "tabular-nums",
+                kind === "dossie_completo" ? "opacity-80" : "text-ink-faint",
+              )}
+            >
+              {ready}
+            </span>
+            {kind === "dossie_completo" ? (
+              <Icon name="close" size={13} />
+            ) : null}
+          </Link>
           <PeriodFilter
             path="/equipe/fila"
-            params={{ status }}
+            params={kind ? { status, motivo: kind } : { status }}
             value={range}
             today={today}
           />
@@ -590,22 +635,45 @@ export async function QueuePage({
           aria-label="Por motivo"
           className="rounded-[14px] border border-border bg-surface p-5"
         >
-          <p className="text-[13px] text-ink-soft">
-            Por que a Lina não respondeu
+          <p className="flex items-center justify-between gap-3 text-[13px] text-ink-soft">
+            Por que a Lina encaminhou
+            {kind ? (
+              <Link
+                href={queueHref({ status, range })}
+                scroll={false}
+                className="shrink-0 text-[12.5px] text-teal underline-offset-2 hover:underline"
+              >
+                Ver todos
+              </Link>
+            ) : null}
           </p>
           {reasons.length ? (
-            <ul className="mt-3 divide-y divide-border">
-              {reasons.map((r) => (
-                <li
-                  key={r.label}
-                  className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]"
-                >
-                  <span className="truncate text-ink">{r.label}</span>
-                  <span className="shrink-0 font-medium text-ink tabular-nums">
-                    {r.n}
-                  </span>
-                </li>
-              ))}
+            <ul className="mt-2 divide-y divide-border">
+              {reasons.map((r) => {
+                const on = r.kind === kind;
+                return (
+                  <li key={r.kind}>
+                    <Link
+                      href={queueHref({
+                        status,
+                        kind: on ? undefined : r.kind,
+                        range,
+                      })}
+                      scroll={false}
+                      aria-current={on ? "true" : undefined}
+                      className={cn(
+                        "-mx-2 flex items-center justify-between gap-3 rounded-[8px] px-2 py-2 text-[13.5px] transition-colors",
+                        on ? "bg-surface-2" : "hover:bg-surface-2/60",
+                      )}
+                    >
+                      <KindBadge kind={r.kind} size="sm" />
+                      <span className="shrink-0 font-medium text-ink tabular-nums">
+                        {r.n}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="mt-3 text-[13.5px] text-ink-faint">
@@ -653,26 +721,30 @@ export async function QueuePage({
                 />
               </span>
               <p className="mt-4 font-medium text-[14.5px] text-ink">
-                {range
-                  ? "Nada neste período"
-                  : status === "resolved"
-                    ? "Nada resolvido ainda"
-                    : "Fila em dia"}
+                {kind
+                  ? `Nada com o motivo “${KIND[kind].label}”`
+                  : range
+                    ? "Nada neste período"
+                    : status === "resolved"
+                      ? "Nada resolvido ainda"
+                      : "Fila em dia"}
               </p>
               <p className="mt-1 text-[13px] text-ink-soft">
-                {range
-                  ? "Escolha outras datas ou veja a fila inteira."
-                  : status === "resolved"
-                    ? "As respostas da equipe aparecem aqui."
-                    : "Quando a Lina não tiver certeza, a pergunta chega aqui."}
+                {kind
+                  ? "Tire o filtro de motivo para ver a fila inteira."
+                  : range
+                    ? "Escolha outras datas ou veja a fila inteira."
+                    : status === "resolved"
+                      ? "As respostas da equipe aparecem aqui."
+                      : "Quando a Lina não tiver certeza, a pergunta chega aqui."}
               </p>
-              {range ? (
+              {range || kind ? (
                 <Link
                   href={queueHref({ status })}
                   scroll={false}
                   className="mt-4 inline-flex h-8 items-center rounded-full border border-border px-3.5 text-[13px] text-ink-soft transition-colors hover:border-border-strong hover:text-ink"
                 >
-                  Limpar período
+                  {kind ? "Limpar filtros" : "Limpar período"}
                 </Link>
               ) : null}
             </div>
@@ -683,7 +755,7 @@ export async function QueuePage({
                 return (
                   <li key={h.id} className="relative">
                     <Link
-                      href={queueHref({ status, id: h.id, range })}
+                      href={queueHref({ status, kind, id: h.id, range })}
                       scroll={false}
                       aria-current={on ? "true" : undefined}
                       className={cn(
@@ -702,10 +774,14 @@ export async function QueuePage({
                         </span>
                         <Wait at={h.createdAt} now={now} status={status} />
                       </span>
-                      <span className="mt-1 block truncate text-[12px] text-ink-faint">
-                        {protocolOf(h.id)} ·{" "}
-                        {REASON_LABEL[h.interaction.reason] ??
-                          h.interaction.reason}
+                      <span className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <KindBadge kind={h.kind} size="sm" />
+                        {h.decision ? (
+                          <DecisionBadge decision={h.decision} size="sm" />
+                        ) : null}
+                        <span className="min-w-0 truncate text-[12px] text-ink-faint tabular-nums">
+                          {protocolOf(h.id)}
+                        </span>
                       </span>
                     </Link>
                   </li>

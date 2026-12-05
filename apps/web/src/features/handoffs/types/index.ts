@@ -1,10 +1,23 @@
 import { z } from "zod";
-import { answerActionSchema, sourceSchema } from "@/features/assistant/types";
+import {
+  answerActionSchema,
+  handoffDecisionSchema,
+  sourceSchema,
+} from "@/features/assistant/types";
 
 export const handoffStatusSchema = z.enum([
   "pending",
   "in_progress",
   "resolved",
+]);
+
+// Por que a Lina encaminhou (decidido no assistente); API antiga ou valor novo = sem_regra
+export const handoffKindSchema = z.enum([
+  "dossie_completo",
+  "divergencia",
+  "alerta_arquivo",
+  "depende_documento",
+  "sem_regra",
 ]);
 
 export const interactionSchema = z.object({
@@ -27,16 +40,29 @@ export const interactionSchema = z.object({
 export const handoffSchema = z.object({
   id: z.uuid(),
   status: handoffStatusSchema,
+  kind: handoffKindSchema.catch("sem_regra"),
   resolution: z.string().nullable(),
+  decision: handoffDecisionSchema.nullish().catch(null),
   resolvedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   interaction: interactionSchema,
 });
 
+const count = z.number().int();
 export const handoffListSchema = z.object({
   data: z.array(handoffSchema),
   meta: z.object({ total: z.number() }),
+  // Contagem por motivo com os mesmos filtros, sem o de motivo (API antiga não manda)
+  byKind: z
+    .object({
+      dossie_completo: count,
+      divergencia: count,
+      alerta_arquivo: count,
+      depende_documento: count,
+      sem_regra: count,
+    })
+    .optional(),
 });
 
 const moneySchema = z.object({
@@ -114,6 +140,8 @@ export const statsSchema = z.object({
 });
 
 export type HandoffStatus = z.infer<typeof handoffStatusSchema>;
+export type HandoffKind = z.infer<typeof handoffKindSchema>;
+export type { HandoffDecision } from "@/features/assistant/types";
 export type Handoff = z.infer<typeof handoffSchema>;
 export type Attachment = z.infer<typeof attachmentListSchema>["data"][number];
 export type Stats = z.infer<typeof statsSchema>;
@@ -131,5 +159,6 @@ export const REASON_LABEL: Record<string, string> = {
   ai_disabled: "IA desligada no ambiente",
   ensemble_disagreement: "Os modelos não concordaram; encaminhado à equipe",
   suspicious_file: "Arquivo do cliente com instrução suspeita",
+  file_review: "Arquivo do cliente para conferência humana",
   conversa: "Cumprimento ou agradecimento, sem regra",
 };

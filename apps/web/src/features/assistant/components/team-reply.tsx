@@ -1,4 +1,5 @@
 import { Icon } from "@/components/ui/icon";
+import { DecisionBadge } from "@/features/handoffs/components/handoff-badges";
 import { cn } from "@/lib/cn";
 import { shortDay, timeBR } from "@/lib/format";
 import { messageAnchor } from "../lib/reply";
@@ -60,6 +61,13 @@ export function TeamReplyBubble({
             </button>
           ) : null}
         </div>
+        {reply.decision ? (
+          <DecisionBadge
+            decision={reply.decision}
+            client
+            className="mt-2 mb-1"
+          />
+        ) : null}
         <p className="mt-1 whitespace-pre-line text-[15px] text-ink leading-relaxed">
           {reply.text}
         </p>

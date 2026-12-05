@@ -165,12 +165,21 @@ export const interactionSchema = z.object({
   createdAt: z.string(),
 });
 
+// Decisão de cadastro que a equipe registra ao resolver um encaminhamento (API `handoffs.decision`)
+export const handoffDecisionSchema = z.enum([
+  "aprovado",
+  "complementacao",
+  "recusado",
+]);
+
 // Encaminhamento de uma troca: aberto = aguardando_equipe sem texto; resolvido = respondida com o texto
 export const teamReplySchema = z.object({
   type: z.literal("equipe"),
   interactionId: z.uuid(),
   status: z.enum(["aguardando_equipe", "respondida"]),
   text: z.string().nullable(),
+  // nullish: API antiga ainda não manda; desconhecida vira null
+  decision: handoffDecisionSchema.nullish().catch(null),
   resolvedAt: z.string().nullable(),
   updatedAt: z.string(),
 });
@@ -197,6 +206,7 @@ export const conversationSchema = z.object({
 });
 
 export type TeamReply = z.infer<typeof teamReplySchema>;
+export type HandoffDecision = z.infer<typeof handoffDecisionSchema>;
 export type TeamReplies = z.infer<typeof teamRepliesSchema>;
 
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;

@@ -11,13 +11,31 @@ import {
   proposeFaqDraft,
 } from "@/features/faq-drafts/services/faq-drafts.action";
 import { cn } from "@/lib/cn";
+import {
+  DECIDABLE,
+  DECISION,
+  DECISIONS,
+  decisionMessage,
+} from "../lib/decision";
 import { type ActionState, updateHandoff } from "../services/handoffs.action";
-import type { HandoffStatus } from "../types";
+import type { HandoffDecision, HandoffKind, HandoffStatus } from "../types";
+import { DecisionBadge } from "./handoff-badges";
+
+const PRESSED: Record<HandoffDecision, string> = {
+  aprovado: "border-pill-green-ink/40 bg-pill-green text-pill-green-ink",
+  complementacao:
+    "border-pill-orange-ink/40 bg-pill-orange text-pill-orange-ink",
+  recusado: "border-pill-purple-ink/40 bg-pill-purple text-pill-purple-ink",
+};
 
 type ResolvePanelProps = {
   id: string;
   status: HandoffStatus;
+  kind: HandoffKind;
   resolution: string | null;
+  decision: HandoffDecision | null;
+  /** O que falta segundo a conferência sugerida: vira a lista da mensagem de complementação. */
+  missing: string[];
   question: string;
   faqNextItem: string;
   faqVersion: string;
@@ -28,7 +46,10 @@ type ResolvePanelProps = {
 export function ResolvePanel({
   id,
   status,
+  kind,
   resolution,
+  decision: savedDecision,
+  missing,
   question,
   faqNextItem,
   faqVersion,
@@ -39,11 +60,21 @@ export function ResolvePanel({
     { status: "idle" },
   );
   const [text, setText] = useState(resolution ?? "");
+  const [decision, setDecision] = useState<HandoffDecision | null>(null);
   const [proposing, startPropose] = useTransition();
   const [proposal, setProposal] = useState<DraftResult | null>(null);
   const proposed = proposal?.ok === true;
   const resolved = status === "resolved";
   const ready = text.trim().length >= 3;
+  const decidable = DECIDABLE.has(kind) && !resolved;
+  // A mensagem pronta só substitui texto vazio ou outra mensagem pronta: nunca o que a equipe escreveu
+  const untouched = (t: string) =>
+    !t.trim() || DECISIONS.some((d) => decisionMessage(d, missing) === t);
+  const choose = (d: HandoffDecision) => {
+    const next = decision === d ? null : d;
+    setDecision(next);
+    if (untouched(text)) setText(next ? decisionMessage(next, missing) : "");
+  };
   const nextVersion = (() => {
     const [maj, min = "0"] = faqVersion.split(".");
     return `${maj}.${Number(min) + 1}`;
@@ -64,11 +95,58 @@ export function ResolvePanel({
             Resposta da equipe
           </label>
           {resolved ? (
-            <span className="inline-flex items-center gap-1.5 text-[13px] text-success">
-              <Icon name="checkCircle" size={16} /> Resolvido
+            <span className="flex flex-wrap items-center justify-end gap-2">
+              {savedDecision ? (
+                <DecisionBadge decision={savedDecision} size="sm" />
+              ) : null}
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-success">
+                <Icon name="checkCircle" size={16} /> Resolvido
+              </span>
             </span>
           ) : null}
         </div>
+        {decidable ? (
+          <fieldset className="border-border border-b px-5 py-3.5">
+            <legend className="float-left mb-2.5 w-full text-[13px] text-ink-soft">
+              Decisão do cadastro{" "}
+              <span className="text-ink-faint">
+                · preenche uma mensagem que você pode editar
+              </span>
+            </legend>
+            <div className="clear-left flex flex-wrap gap-2">
+              {DECISIONS.map((d) =>
+                canEdit ? (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={decision === d}
+                    onClick={() => choose(d)}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 font-medium text-[13px] transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-[0.97]",
+                      decision === d
+                        ? PRESSED[d]
+                        : "border-border-strong bg-surface text-ink-soft hover:border-ink-faint hover:text-ink",
+                    )}
+                  >
+                    <Icon name={DECISION[d].icon} size={15} strokeWidth={2.2} />
+                    {DECISION[d].action}
+                  </button>
+                ) : (
+                  <LockedAction
+                    key={d}
+                    align="start"
+                    className="h-9 rounded-full px-3.5 text-[13px]"
+                  >
+                    {DECISION[d].action}
+                  </LockedAction>
+                ),
+              )}
+            </div>
+            {canEdit ? (
+              <input type="hidden" name="decision" value={decision ?? ""} />
+            ) : null}
+          </fieldset>
+        ) : null}
         <textarea
           id="resolution"
           name="resolution"
@@ -132,7 +210,9 @@ export function ResolvePanel({
         {!resolved && canEdit ? (
           <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-5 py-3">
             <p className="mr-auto text-[12px] text-ink-soft">
-              Português simples. Cite o documento quando houver.
+              {decision
+                ? `${DECISION[decision].label}: a decisão vai junto com a resposta.`
+                : "Português simples. Cite o documento quando houver."}
             </p>
             {status === "pending" ? (
               <button

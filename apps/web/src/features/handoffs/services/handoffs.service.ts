@@ -4,6 +4,7 @@ import { apiGetCached } from "@/lib/api-client";
 import { type DayRange, rangeApi } from "@/lib/day-range";
 import {
   attachmentListSchema,
+  type HandoffKind,
   type HandoffStatus,
   handoffListSchema,
   handoffSchema,
@@ -16,12 +17,13 @@ const interactionListSchema = z.object({
   meta: z.object({ total: z.number() }),
 });
 
-/** `q`: busca por texto feita na API (pergunta, resposta e resolução); `range`: dias de chegada. */
+/** `q`: busca por texto feita na API (pergunta, resposta e resolução); `range`: dias de chegada; `kind`: motivo. */
 export function listHandoffs(
   status?: HandoffStatus,
   limit = 50,
   q?: string,
   range?: DayRange,
+  kind?: HandoffKind,
 ) {
   const query = new URLSearchParams({
     limit: String(limit),
@@ -29,6 +31,7 @@ export function listHandoffs(
   });
   if (status) query.set("status", status);
   if (q) query.set("q", q);
+  if (kind) query.set("kind", kind);
   return apiGetCached(`/handoff?${query}`, handoffListSchema, {
     life: "live",
     tags: ["handoffs"],

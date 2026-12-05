@@ -12,6 +12,8 @@ export type Series = {
 
 type LineChartProps = {
   labels: string[];
+  /** Linha extra por ponto na dica ao passar o mouse (ex.: versão e hora da rodada) */
+  hints?: string[];
   series: Series[];
   height?: number;
   /** Eixo em porcentagem (0–100) */
@@ -26,6 +28,7 @@ type LineChartProps = {
 /** Linhas suaves com área clara, mira e dica ao passar o mouse. Um eixo só. */
 export function LineChart({
   labels,
+  hints,
   series,
   height = 200,
   yTicks = [50, 100],
@@ -83,6 +86,22 @@ export function LineChart({
     const px = ((e.clientX - box.left) / box.width) * W;
     const i = Math.round(((px - padL) / (W - padL - padR)) * (n - 1));
     setHover(Math.max(0, Math.min(n - 1, i)));
+  };
+
+  // Dica ao lado da mira (nunca em cima do ponto) e abaixo das linhas; com notas baixas, acima
+  const tipStyle = (i: number): React.CSSProperties => {
+    const vals = series
+      .map((s) => s.values[i])
+      .filter((v): v is number => v != null);
+    const topY = y(Math.max(...vals, lo));
+    const lowY = y(Math.min(...vals, hi));
+    const right = x(i) > W / 2;
+    const below = lowY + 12 < height * 0.55;
+    return {
+      left: `${(x(i) / W) * 100}%`,
+      top: `${((below ? lowY + 12 : topY - 12) / height) * 100}%`,
+      transform: `translate(${right ? "calc(-100% - 12px)" : "12px"}, ${below ? "0" : "-100%"})`,
+    };
   };
 
   const first = series[0];
@@ -261,12 +280,13 @@ export function LineChart({
       </svg>
       {hover !== null ? (
         <div
-          className="pointer-events-none absolute top-8 z-10 min-w-[150px] rounded-[10px] border border-border bg-surface px-3 py-2 text-[12px] shadow-[var(--shadow-card)]"
-          style={{
-            left: `clamp(0px, calc(${(x(hover) / W) * 100}% - 75px), calc(100% - 160px))`,
-          }}
+          className="pointer-events-none absolute z-10 whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 py-2 text-[12px] shadow-[var(--shadow-card)]"
+          style={tipStyle(hover)}
         >
           <p className="font-medium text-ink">{labels[hover]}</p>
+          {hints?.[hover] ? (
+            <p className="text-ink-faint">{hints[hover]}</p>
+          ) : null}
           {series.map((s) =>
             s.values[hover] != null ? (
               <p

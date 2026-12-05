@@ -2,8 +2,7 @@
 
 **Lina** é a assistente de compliance do desafio 7 do Hacklab Glina 2026, "Compliance que fala português". Ela responde, em português simples, dúvidas sobre as regras de uma estrutura de investimento **fictícia** (a Estrutura Horizonte), usando só os documentos oficiais do cenário. Cada resposta cita documento, versão e item, vale a versão vigente na data da pergunta e, quando não há evidência, a Lina encaminha a dúvida a uma pessoa em vez de arriscar um palpite.
 
-- Demo (desenvolvimento): https://compliance-web-dev.apps.spacego.store
-- Demo (produção): `<!-- TODO: trocar pelo link de produção quando for validado -->`
+- Demo: https://compliance-web-dev.apps.spacego.store
 - Não pede login, cadastro nem instalação.
 
 Todos os documentos, regras e pessoas do repositório são fictícios (ver [Dados](#dados)).

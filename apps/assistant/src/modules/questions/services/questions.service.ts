@@ -36,9 +36,11 @@ import {
 	fuseRows,
 	hybridRetrieve,
 } from "./graph-retrieval.js";
+import { handoffKindOf } from "./handoff-kind.js";
 import {
 	isSuspicious,
 	label,
+	needsHumanReview,
 	renderUserMessage,
 	SYSTEM_PROMPT,
 } from "./prompt.js";
@@ -96,7 +98,7 @@ export function checkReply(
 ): { checked: Checked } | { rejected: string } {
 	const parsed = ModelReplySchema.safeParse(reply);
 	if (!parsed.success) return { rejected: "invalid_model_reply" };
-	const { acao, citacoes } = parsed.data;
+	const { acao, citacoes, motivo } = parsed.data;
 	const answer = stripLabels(parsed.data.resposta);
 
 	const byLabel = new Map(hits.map((hit, i) => [label(i), hit]));
@@ -107,7 +109,13 @@ export function checkReply(
 
 	if (acao === "abster_e_encaminhar")
 		return {
-			checked: { action: acao, answer, sources, reason: "model_abstained" },
+			checked: {
+				action: acao,
+				answer,
+				sources,
+				reason: "model_abstained",
+				...(motivo && { motivo }),
+			},
 		};
 	if (sources.length === 0) return { rejected: "answer_without_citation" };
 	return { checked: { action: acao, answer, sources, reason: "answered" } };
@@ -415,6 +423,7 @@ export class QuestionsService implements IQuestionsService {
 			referenceDate,
 			standaloneQuestion,
 			config,
+			handoffKind: handoffKindOf("abster_e_encaminhar", files),
 		});
 
 		// Conversa social ("oi", "obrigado"): texto pronto, sem modelo, sem fonte e sem encaminhamento.
@@ -422,9 +431,9 @@ export class QuestionsService implements IQuestionsService {
 		// Com arquivo suspeito na conversa, nem "oi" escapa do encaminhamento
 		// Tom pelo jeito de a pessoa escrever nesta conversa (o que ela escreveu, nunca a reescrita)
 		const style = detectStyle([...history.map((t) => t.question), question]);
-		const social = files.some(isSuspicious)
-			? null
-			: socialReply(question, style);
+		// Arquivo que vai para conferência humana: nem "oi" escapa do encaminhamento
+		const review = needsHumanReview(files);
+		const social = review ? null : socialReply(question, style);
 		if (social)
 			return {
 				action: "conversar",
@@ -457,25 +466,31 @@ export class QuestionsService implements IQuestionsService {
 		const asked = standaloneQuestion ?? question;
 
 		// shortcut: enquanto o arquivo suspeito existir, toda resposta encaminha (um encaminhamento por pergunta); limitar a um exigiria consultar a fila
-		const suspicious = files.some(isSuspicious);
+		// Também vale para adulteração e para o mesmo documento ilegível de novo (needsHumanReview)
 		const reviewed = (c: Checked): Checked =>
-			suspicious && c.action !== "abster_e_encaminhar"
+			review && c.action !== "abster_e_encaminhar"
 				? {
 						...c,
 						action: "abster_e_encaminhar",
 						answer: /confer[êe]ncia humana/i.test(c.answer)
 							? c.answer
 							: `${c.answer} ${FILE_REVIEW}`,
-						reason: "suspicious_file",
+						reason: files.some(isSuspicious)
+							? "suspicious_file"
+							: "file_review",
 					}
 				: c;
-		const done = (c: Checked, consensus?: Consensus): AskResult => ({
-			...reviewed(c),
-			...(consensus && { consensus }),
-			referenceDate,
-			standaloneQuestion,
-			config,
-		});
+		const done = (c: Checked, consensus?: Consensus): AskResult => {
+			const { motivo, ...checked } = reviewed(c);
+			return {
+				...checked,
+				...(consensus && { consensus }),
+				referenceDate,
+				standaloneQuestion,
+				config,
+				handoffKind: handoffKindOf(checked.action, files, motivo),
+			};
+		};
 		const busy = () => {
 			this.log.warn("assistant: AI quota exhausted");
 			return { ...abstain("ai_busy"), answer: BUSY };

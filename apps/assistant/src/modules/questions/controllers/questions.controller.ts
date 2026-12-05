@@ -140,6 +140,7 @@ export class QuestionsController {
 			cached,
 			consensus,
 			config,
+			handoffKind,
 			...answer
 		} = await this.service.ask(
 			{
@@ -212,6 +213,9 @@ export class QuestionsController {
 							replyToInteractionId: replyTo.interactionId,
 							replyToKind: replyTo.kind,
 						}),
+					// Motivo do encaminhamento: só na gravação (a fila da equipe), nunca para a pessoa
+					...(answer.action === "abster_e_encaminhar" &&
+						handoffKind && { handoffKind }),
 				},
 				request.headers.authorization,
 			)

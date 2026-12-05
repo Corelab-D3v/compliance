@@ -16,6 +16,18 @@ export const AnswerActionSchema = z.enum([
 	"conversar",
 ]);
 
+/**
+ * Por que a Lina encaminhou (vai na gravação, POST /interaction da API): o modelo sugere em
+ * `motivo` e o código decide por cima (`services/handoff-kind.ts`). Mesmo enum da API e do web.
+ */
+export const HandoffKindSchema = z.enum([
+	"dossie_completo",
+	"divergencia",
+	"alerta_arquivo",
+	"depende_documento",
+	"sem_regra",
+]);
+
 /** Qual balão a pessoa citou: a resposta da Lina, a própria pergunta ou a resposta da equipe. */
 export const ReplyKindSchema = z.enum(["lina", "pergunta", "equipe"]);
 
@@ -105,10 +117,13 @@ export const ModelReplySchema = z.object({
 	acao: ModelActionSchema,
 	resposta: z.string().min(1),
 	citacoes: z.array(z.string()).default([]),
+	/** Sugestão do modelo; fora do enum (ou ausente) não derruba a resposta: vira sem_regra no código. */
+	motivo: HandoffKindSchema.optional().catch(undefined),
 });
 
 export type AnswerAction = z.infer<typeof AnswerActionSchema>;
 export type ModelAction = z.infer<typeof ModelActionSchema>;
+export type HandoffKind = z.infer<typeof HandoffKindSchema>;
 export type AskBody = z.infer<typeof AskBodySchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
 export type Consensus = z.infer<typeof ConsensusSchema>;

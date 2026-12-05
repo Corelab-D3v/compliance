@@ -1,5 +1,8 @@
 import type { FastifyBaseLogger } from "fastify";
-import type { AnswerAction } from "@/modules/questions/schemas/index.js";
+import type {
+	AnswerAction,
+	HandoffKind,
+} from "@/modules/questions/schemas/index.js";
 
 export type InteractionRecord = {
 	/** Gerado pelo assistente, para devolver na resposta sem esperar a API. */
@@ -25,6 +28,8 @@ export type InteractionRecord = {
 	/** Só quando a mensagem citada foi conferida (mesma conversa e IP). */
 	replyToInteractionId?: string;
 	replyToKind?: "lina" | "pergunta" | "equipe";
+	/** Só com abster_e_encaminhar: motivo do encaminhamento (a API usa sem_regra sem ele). */
+	handoffKind?: HandoffKind;
 };
 
 /**

@@ -29,7 +29,7 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-const PREFERENCES = `try{var d=document.documentElement,t=localStorage.getItem("lina:theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("lina:lang")==="en"){d.dataset.lang="en";d.lang="en"}}catch(e){}`;
+const PREFERENCES = `try{var d=document.documentElement,t=localStorage.getItem("lina:theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("lina:lang")==="en"){d.dataset.lang="en";d.lang="en"}if(localStorage.getItem("lina:admin")==="1")d.dataset.admin=""}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

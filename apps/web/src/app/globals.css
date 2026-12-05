@@ -222,6 +222,8 @@
 
 html {
   background: var(--bg);
+  /* Barra de rolagem clássica (Windows) não desloca o topo centralizado ao aparecer */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -1870,5 +1872,14 @@ html[data-lang="en"]:not([data-i18n-ready]) body {
     translate: 0 -100%;
     opacity: 0;
     pointer-events: none;
+  }
+}
+
+/* Admin vê o topo da equipe também no site, mas ele só entra depois da hidratação.
+   Abaixo de lg esse topo tem a 2ª linha das abas (48 px): o topo público já reserva
+   a altura para o conteúdo não descer quando um troca pelo outro. */
+@media (max-width: 1023px) {
+  html[data-admin] .public-header {
+    padding-bottom: 48px;
   }
 }

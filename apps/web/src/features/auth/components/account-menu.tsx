@@ -2,13 +2,34 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import type { SessionUser } from "@/lib/session";
+import { refreshSession } from "../hooks/use-session-user";
 import { loadAuth, pushSession } from "../lib/firebase";
 
-export function AccountMenu({ team = true }: { team?: boolean }) {
+/**
+ * Lugar da conta no topo, com a mesma largura antes e depois de a sessão
+ * carregar (vazio, "Entrar"/"Sign in" ou avatar): o menu não pula. No celular
+ * fica mais estreito (sem a seta); na equipe, só o ícone.
+ */
+export function AccountSlot({ team = false }: { team?: boolean }) {
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 justify-end",
+        team ? "w-9 sm:w-16" : "w-14 sm:w-16",
+      )}
+    >
+      <Suspense>
+        <AccountMenu team={team} />
+      </Suspense>
+    </div>
+  );
+}
+
+function AccountMenu({ team }: { team: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
@@ -45,12 +66,14 @@ export function AccountMenu({ team = true }: { team?: boolean }) {
     const auth = await loadAuth();
     if (auth) await (await import("firebase/auth")).signOut(auth);
     await pushSession(null);
+    // Sem isso o topo da equipe (admin) fica até a próxima troca de página
+    refreshSession();
     setUser(null);
     setOpen(false);
     router.refresh();
   }
 
-  if (user === undefined) return <span className="size-9" aria-hidden />;
+  if (user === undefined) return null;
 
   if (!user)
     return (
@@ -60,7 +83,7 @@ export function AccountMenu({ team = true }: { team?: boolean }) {
             ? `/equipe/entrar?volta=${encodeURIComponent(pathname)}`
             : "/entrar?volta=/minha-conta"
         }
-        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-[8px] px-3 text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink max-sm:px-2"
+        className="inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[8px] px-1 text-[14px] text-ink-soft transition-colors hover:bg-surface-3 hover:text-ink"
       >
         {team ? <Icon name="users" size={16} className="sm:hidden" /> : null}
         <span className={team ? "max-sm:sr-only" : undefined}>Entrar</span>
@@ -69,15 +92,23 @@ export function AccountMenu({ team = true }: { team?: boolean }) {
 
   const name = user.name ?? user.email ?? "Conta";
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative w-full">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`Conta: ${name}`}
-        className="grid size-9 place-items-center rounded-full bg-teal-soft font-semibold text-[13px] text-teal uppercase transition-colors hover:bg-teal hover:text-on-accent"
+        className="group/acc flex h-9 w-full items-center justify-center gap-1 rounded-full transition-colors hover:bg-surface-3 aria-expanded:bg-surface-3"
       >
-        {name.slice(0, 1)}
+        <span className="grid size-8 place-items-center rounded-full bg-teal-soft font-semibold text-[13px] text-teal uppercase transition-colors group-hover/acc:bg-teal group-hover/acc:text-on-accent">
+          {name.slice(0, 1)}
+        </span>
+        {/* A seta diz que abre um menu; no celular não cabe */}
+        <Icon
+          name="chevronDown"
+          size={14}
+          className="text-ink-faint transition-transform duration-200 group-aria-expanded/acc:rotate-180 max-sm:hidden"
+        />
       </button>
       <div
         data-popover

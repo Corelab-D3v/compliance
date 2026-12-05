@@ -73,6 +73,38 @@ describe("ConversationsService", () => {
 		});
 	});
 
+	it("context leva a decisão da equipe e a data só com a resposta final", async () => {
+		const at = new Date("2026-12-05T13:00:00Z");
+		const recentContext = vi.fn().mockResolvedValue([
+			{
+				question: "Meu cadastro foi aprovado?",
+				answer: "Vou encaminhar.",
+				action: "abster_e_encaminhar",
+				teamReply: "Conferimos seus documentos e seu cadastro foi aprovado.",
+				teamDecision: "aprovado",
+				teamResolvedAt: at,
+			},
+			{
+				question: "q2",
+				answer: "a2",
+				action: "abster_e_encaminhar",
+				teamReply: null,
+				teamDecision: null,
+				teamResolvedAt: null,
+			},
+		]);
+		const { turns } = await build({ recentContext }).context(id, "200.1.2.3");
+		expect(turns[0]).toMatchObject({
+			teamDecision: "aprovado",
+			teamResolvedAt: at,
+		});
+		expect(turns[1]).toEqual({
+			question: "q2",
+			answer: "a2",
+			action: "abster_e_encaminhar",
+		});
+	});
+
 	it("context com replyTo busca a troca citada (mesma conversa e IP) e corta como as outras", async () => {
 		const recentContext = vi.fn().mockResolvedValue([]);
 		const quotedTurn = vi.fn().mockResolvedValue({
@@ -147,6 +179,7 @@ describe("ConversationsService", () => {
 		interactionId: "a",
 		status: "resolved",
 		resolution: "Sim, com carência de 60 dias.",
+		decision: "aprovado",
 		resolvedAt: t2,
 		updatedAt: t2,
 	};
@@ -154,6 +187,7 @@ describe("ConversationsService", () => {
 		interactionId: "c",
 		status: "pending",
 		resolution: null,
+		decision: null,
 		resolvedAt: null,
 		updatedAt: t1,
 	};
@@ -177,6 +211,7 @@ describe("ConversationsService", () => {
 				interactionId: "a",
 				status: "respondida",
 				text: "Sim, com carência de 60 dias.",
+				decision: "aprovado",
 				resolvedAt: t2,
 				updatedAt: t2,
 			},
@@ -185,6 +220,7 @@ describe("ConversationsService", () => {
 				interactionId: "c",
 				status: "aguardando_equipe",
 				text: null,
+				decision: null,
 				resolvedAt: null,
 				updatedAt: t1,
 			},
@@ -199,6 +235,7 @@ describe("ConversationsService", () => {
 		expect(data[0]).toMatchObject({
 			status: "aguardando_equipe",
 			text: null,
+			decision: null,
 			resolvedAt: null,
 		});
 	});

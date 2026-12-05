@@ -23,9 +23,18 @@ import { handoffsRoutes } from "./index.js";
 
 const id = "0b6f3a52-6a3f-4f1e-9d0e-2f3a1c7b9e11";
 const now = new Date("2026-11-28T12:00:00Z");
+const byKind = {
+	dossie_completo: 0,
+	divergencia: 0,
+	alerta_arquivo: 0,
+	depende_documento: 0,
+	sem_regra: 0,
+};
 const handoff = {
 	id,
 	status: "resolved",
+	kind: "dossie_completo",
+	decision: "aprovado",
 	resolution: "Consulte um contador; a base não trata de IR.",
 	resolvedAt: now,
 	createdAt: now,
@@ -78,6 +87,7 @@ describe("handoffs routes", () => {
 		service.list.mockResolvedValue({
 			data: [],
 			meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+			byKind,
 		});
 		const ok = await fastify.inject({ url: "/handoff?q=%20resgate%20" });
 		expect(ok.statusCode).toBe(200);
@@ -90,6 +100,7 @@ describe("handoffs routes", () => {
 		service.list.mockResolvedValue({
 			data: [],
 			meta: { total: 0, page: 1, limit: 1, totalPages: 0 },
+			byKind,
 		});
 		const res = await fastify.inject({
 			url: "/handoff?status=pending&limit=1&from=2026-11-01",
@@ -180,6 +191,7 @@ describe("handoffs routes", () => {
 		service.list.mockResolvedValue({
 			data: [withConv],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+			byKind,
 		});
 		for (const url of ["/handoff", `/handoff/${id}`]) {
 			for (const headers of [{}, USER]) {
@@ -201,6 +213,7 @@ describe("handoffs routes", () => {
 		service.list.mockResolvedValue({
 			data: [],
 			meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+			byKind,
 		});
 		const res = await fastify.inject({ url: "/handoff?status=pending" });
 		expect(res.statusCode).toBe(200);
@@ -222,6 +235,7 @@ describe("handoffs routes", () => {
 		service.list.mockResolvedValue({
 			data: [withIp],
 			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+			byKind,
 		});
 		service.getById.mockResolvedValue(withIp);
 		service.update.mockResolvedValue(withIp);
@@ -240,6 +254,68 @@ describe("handoffs routes", () => {
 			expect(res.body).toContain("200.1.2.x");
 			expect(res.body).not.toContain("200.1.2.3");
 		}
+	});
+
+	it("filtra por kind e devolve kind, decision e a contagem por motivo", async () => {
+		service.list.mockResolvedValue({
+			data: [handoff],
+			meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+			byKind: { ...byKind, dossie_completo: 1, sem_regra: 4 },
+		});
+		const res = await fastify.inject({
+			url: "/handoff?status=resolved&kind=dossie_completo",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(service.list).toHaveBeenCalledWith({
+			status: "resolved",
+			kind: "dossie_completo",
+			page: 1,
+			limit: 20,
+		});
+		expect(res.json()).toMatchObject({
+			data: [{ kind: "dossie_completo", decision: "aprovado" }],
+			byKind: { dossie_completo: 1, sem_regra: 4 },
+		});
+		expect(
+			(await fastify.inject({ url: "/handoff?kind=pronto" })).statusCode,
+		).toBe(400);
+	});
+
+	it("PATCH grava a decisão com o autor; decisão inválida ou sem resolver é 400; não admin 403", async () => {
+		const patch = (payload: object, headers = ADMIN) =>
+			fastify.inject({
+				method: "PATCH",
+				url: `/handoff/${id}`,
+				headers,
+				payload,
+			});
+		for (const payload of [
+			{ status: "resolved", resolution: "ok", decision: "talvez" },
+			{ status: "in_progress", decision: "aprovado" },
+		])
+			expect((await patch(payload)).statusCode).toBe(400);
+		expect(
+			(
+				await patch(
+					{ status: "resolved", resolution: "ok", decision: "aprovado" },
+					USER,
+				)
+			).statusCode,
+		).toBe(403);
+		expect(service.update).not.toHaveBeenCalled();
+		service.update.mockResolvedValue(handoff);
+		const ok = await patch({
+			status: "resolved",
+			resolution: "Aprovado.",
+			decision: "aprovado",
+		});
+		expect(ok.statusCode).toBe(200);
+		expect(service.update).toHaveBeenCalledWith(
+			id,
+			{ status: "resolved", resolution: "Aprovado.", decision: "aprovado" },
+			"admin-1",
+		);
+		expect(ok.json().decision).toBe("aprovado");
 	});
 
 	it("404 quando não existe", async () => {

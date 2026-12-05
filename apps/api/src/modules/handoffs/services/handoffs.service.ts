@@ -24,10 +24,11 @@ export class HandoffsService implements IHandoffsService {
 	async list(query: ListHandoffsQuery) {
 		const page = query.page ?? 1;
 		const limit = query.limit ?? 20;
-		const { rows, total } = await this.repo.findAll({
+		const { rows, total, byKind } = await this.repo.findAll({
 			page,
 			limit,
 			status: query.status,
+			kind: query.kind,
 			q: query.q,
 			from: query.from,
 			to: query.to,
@@ -35,6 +36,7 @@ export class HandoffsService implements IHandoffsService {
 		return {
 			data: rows,
 			meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+			byKind,
 		};
 	}
 

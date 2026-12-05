@@ -5,12 +5,22 @@ import type {
 } from "@/infra/db/schema/index.js";
 import type { ContextTurn } from "@/modules/conversations/schemas/index.js";
 
-export type ContextTurnRow = Omit<ContextTurn, "teamReply"> & {
+export type ContextTurnRow = Omit<
+	ContextTurn,
+	"teamReply" | "teamDecision" | "teamResolvedAt"
+> & {
 	teamReply: string | null;
+	teamDecision: Handoff["decision"];
+	teamResolvedAt: Date | null;
 };
 export type HandoffRow = Pick<
 	Handoff,
-	"interactionId" | "status" | "resolution" | "resolvedAt" | "updatedAt"
+	| "interactionId"
+	| "status"
+	| "resolution"
+	| "decision"
+	| "resolvedAt"
+	| "updatedAt"
 >;
 
 export type ConversationRow = {

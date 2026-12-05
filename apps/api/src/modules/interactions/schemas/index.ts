@@ -24,6 +24,15 @@ export const SourceSchema = z.object({
 	excerpt: z.string(),
 });
 
+/** Por que a Lina encaminhou: o assistente decide; ausente (ou antigo) = sem_regra. */
+export const HandoffKindSchema = z.enum([
+	"dossie_completo",
+	"divergencia",
+	"alerta_arquivo",
+	"depende_documento",
+	"sem_regra",
+]);
+
 /** Qual balão de uma troca a pessoa citou: a resposta da Lina, a própria pergunta ou a resposta da equipe. */
 export const ReplyKindSchema = z.enum(["lina", "pergunta", "equipe"]);
 
@@ -62,6 +71,8 @@ export const CreateInteractionBodySchema = z.object({
 	/** Mensagem citada (o assistente já conferiu que é da mesma conversa). Só volta nas rotas de conversa. */
 	replyToInteractionId: UuidSchema.optional(),
 	replyToKind: ReplyKindSchema.optional(),
+	/** Motivo do encaminhamento (só com abster_e_encaminhar; nas outras ações é ignorado). */
+	handoffKind: HandoffKindSchema.optional(),
 });
 
 export const CreatedInteractionSchema = InteractionSchema.extend({

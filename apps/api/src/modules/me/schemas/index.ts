@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { AttachmentExtractionSchema } from "@/modules/attachments/schemas/index.js";
-import { HandoffStatusSchema } from "@/modules/handoffs/schemas/index.js";
+import {
+	HandoffDecisionSchema,
+	HandoffStatusSchema,
+} from "@/modules/handoffs/schemas/index.js";
 import { InteractionSchema } from "@/modules/interactions/schemas/index.js";
 import { DateTimeSchema, UuidSchema } from "@/shared/schemas/common.js";
 
@@ -42,6 +45,7 @@ export const MeExportSchema = z.object({
 			interactionId: UuidSchema,
 			status: HandoffStatusSchema,
 			resolution: z.string().nullable(),
+			decision: HandoffDecisionSchema.nullable(),
 			resolvedAt: DateTimeSchema.nullable(),
 			createdAt: DateTimeSchema,
 		}),

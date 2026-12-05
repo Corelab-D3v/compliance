@@ -50,6 +50,7 @@ const reply = {
 	interactionId: turn.id,
 	status: "respondida",
 	text: "Sim, com a carência de 60 dias.",
+	decision: "aprovado",
 	resolvedAt: new Date("2026-11-28T13:00:00Z"),
 	updatedAt: new Date("2026-11-28T13:00:00Z"),
 	resolvedBy: "admin-uid",
@@ -302,6 +303,7 @@ describe("conversations routes", () => {
 				interactionId: turn.id,
 				status: "respondida",
 				text: "Sim, com a carência de 60 dias.",
+				decision: "aprovado",
 				resolvedAt: "2026-11-28T13:00:00.000Z",
 				updatedAt: "2026-11-28T13:00:00.000Z",
 			},
@@ -323,7 +325,13 @@ describe("conversations routes", () => {
 			checkedAt: at,
 			waiting: 1,
 			data: [
-				{ ...reply, status: "aguardando_equipe", text: null, resolvedAt: null },
+				{
+					...reply,
+					status: "aguardando_equipe",
+					text: null,
+					decision: null,
+					resolvedAt: null,
+				},
 			],
 		});
 		const since = "2026-11-28T12:00:00.000Z";

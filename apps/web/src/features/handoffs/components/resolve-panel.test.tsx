@@ -56,6 +56,17 @@ describe("ResolvePanel", () => {
     expect(html).toContain("Decisão do cadastro");
   });
 
+  it("caso de uma pessoa nunca vira FAQ; só dúvida sem regra oferece", () => {
+    for (const kind of [
+      "dossie_completo",
+      "divergencia",
+      "alerta_arquivo",
+      "depende_documento",
+    ] as const)
+      expect(render(true, { kind })).not.toContain("Propor ao FAQ");
+    expect(render(true, { kind: "sem_regra" })).toContain("Propor ao FAQ");
+  });
+
   it("sem regra ou alerta no arquivo: sem botões de decisão", () => {
     for (const kind of ["sem_regra", "alerta_arquivo"] as const) {
       const html = render(true, { kind });
@@ -66,7 +77,8 @@ describe("ResolvePanel", () => {
 
   it("modo leitura: os botões de decisão aparecem com cadeado", () => {
     const html = render(false, { kind: "divergencia" });
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(6);
+    // 3 decisões + Assumir + Responder (caso de cadastro não oferece FAQ)
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(5);
     expect(html).toContain("Aprovar cadastro");
     expect(html).not.toContain('name="decision"');
   });

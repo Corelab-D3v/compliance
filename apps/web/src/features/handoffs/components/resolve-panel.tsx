@@ -239,93 +239,96 @@ export function ResolvePanel({
         ) : null}
       </form>
 
-      <div className="rounded-[14px] border border-border bg-surface p-5">
-        <div className="flex items-start gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-soft text-teal">
-            <Icon name="bulb" size={17} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-[14px] text-ink">
-              Transformar em item do FAQ
-            </p>
-            <p className="mt-0.5 text-[13px] text-ink-soft">
-              Vira um rascunho para revisão. Depois de aprovado, a próxima
-              pessoa que perguntar isso recebe a resposta na hora, com fonte.
-            </p>
-            <div className="mt-3 rounded-[10px] bg-surface-2 px-4 py-3 text-[13.5px]">
-              <p className="text-[12px] text-teal-strong">
-                Rascunho · previsto para o FAQ v{nextVersion} · §{faqNextItem}
+      {/* Caso de uma pessoa (cadastro, arquivo, documento) nunca vira FAQ público: só dúvida sem regra */}
+      {kind === "sem_regra" ? (
+        <div className="rounded-[14px] border border-border bg-surface p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-soft text-teal">
+              <Icon name="bulb" size={17} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-[14px] text-ink">
+                Transformar em item do FAQ
               </p>
-              <p className="mt-1 font-medium text-ink">
-                {question.replace(/\?$/, "")}
+              <p className="mt-0.5 text-[13px] text-ink-soft">
+                Vira um rascunho para revisão. Depois de aprovado, a próxima
+                pessoa que perguntar isso recebe a resposta na hora, com fonte.
               </p>
-              <p className="mt-1 text-ink-soft">
-                {text.trim() || "A resposta da equipe entra aqui."}
-              </p>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] text-ink-soft">
-                A v{faqVersion} continua guardada.
-              </p>
-              {canEdit ? (
-                <button
-                  type="button"
-                  disabled={!ready || proposing || proposed}
-                  onClick={() =>
-                    startPropose(async () =>
-                      setProposal(
-                        await withSession(() =>
-                          proposeFaqDraft(id, {
-                            question,
-                            answer: text,
-                          }),
+              <div className="mt-3 rounded-[10px] bg-surface-2 px-4 py-3 text-[13.5px]">
+                <p className="text-[12px] text-teal-strong">
+                  Rascunho · previsto para o FAQ v{nextVersion} · §{faqNextItem}
+                </p>
+                <p className="mt-1 font-medium text-ink">
+                  {question.replace(/\?$/, "")}
+                </p>
+                <p className="mt-1 text-ink-soft">
+                  {text.trim() || "A resposta da equipe entra aqui."}
+                </p>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12px] text-ink-soft">
+                  A v{faqVersion} continua guardada.
+                </p>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    disabled={!ready || proposing || proposed}
+                    onClick={() =>
+                      startPropose(async () =>
+                        setProposal(
+                          await withSession(() =>
+                            proposeFaqDraft(id, {
+                              question,
+                              answer: text,
+                            }),
+                          ),
                         ),
-                      ),
-                    )
-                  }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
-                >
-                  {proposed
-                    ? "Rascunho criado"
-                    : proposing
-                      ? "Enviando…"
-                      : "Propor ao FAQ"}
-                </button>
-              ) : (
-                <LockedAction className="h-9 rounded-full px-4 text-[13px]">
-                  Propor ao FAQ
-                </LockedAction>
-              )}
-            </div>
-            {proposal ? (
-              <p
-                role="status"
-                className={cn(
-                  "mt-2 animate-fade text-[12.5px]",
-                  proposal.ok ? "text-ink-soft" : "text-danger",
+                      )
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 font-medium text-[13px] text-on-accent transition-[background-color,scale] hover:bg-teal-strong active:scale-[0.97] disabled:opacity-40"
+                  >
+                    {proposed
+                      ? "Rascunho criado"
+                      : proposing
+                        ? "Enviando…"
+                        : "Propor ao FAQ"}
+                  </button>
+                ) : (
+                  <LockedAction className="h-9 rounded-full px-4 text-[13px]">
+                    Propor ao FAQ
+                  </LockedAction>
                 )}
-              >
-                {proposal.message}{" "}
-                {proposal.ok ? (
-                  <Link
-                    href="/equipe/faq"
-                    className="font-medium text-teal underline-offset-2 hover:underline"
-                  >
-                    Revisar em Rascunhos do FAQ
-                  </Link>
-                ) : proposal.login ? (
-                  <Link
-                    href={`/equipe/entrar?volta=${encodeURIComponent(`/equipe/fila?id=${id}`)}`}
-                    className="font-medium text-teal underline-offset-2 hover:underline"
-                  >
-                    Entrar
-                  </Link>
-                ) : null}
-              </p>
-            ) : null}
+              </div>
+              {proposal ? (
+                <p
+                  role="status"
+                  className={cn(
+                    "mt-2 animate-fade text-[12.5px]",
+                    proposal.ok ? "text-ink-soft" : "text-danger",
+                  )}
+                >
+                  {proposal.message}{" "}
+                  {proposal.ok ? (
+                    <Link
+                      href="/equipe/faq"
+                      className="font-medium text-teal underline-offset-2 hover:underline"
+                    >
+                      Revisar em Rascunhos do FAQ
+                    </Link>
+                  ) : proposal.login ? (
+                    <Link
+                      href={`/equipe/entrar?volta=${encodeURIComponent(`/equipe/fila?id=${id}`)}`}
+                      className="font-medium text-teal underline-offset-2 hover:underline"
+                    >
+                      Entrar
+                    </Link>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

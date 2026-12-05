@@ -10,10 +10,12 @@ import {
 import { PageTransition } from "@/components/motion/page-transition";
 import { NAV_TAB } from "@/components/motion/transition-types";
 import { PreferenceToggles } from "@/components/preferences/preference-toggles";
+import { TeamHeader } from "@/components/shell/app-shell";
 import { Wordmark } from "@/components/ui/brand";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
 import { AccountMenu } from "@/features/auth/components/account-menu";
+import { useIsAdmin } from "@/features/auth/hooks/use-session-user";
 import { cn } from "@/lib/cn";
 
 const LINKS: {
@@ -86,46 +88,53 @@ function ActiveLinks() {
 }
 
 export function PublicShell({ children }: { children: ReactNode }) {
+  const admin = useIsAdmin();
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="public-header sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 max-sm:gap-1 sm:px-8 lg:h-[60px]">
-          <Link
-            href="/"
-            transitionTypes={NAV_TAB}
-            aria-label="Lina, início"
-            className="rounded-[6px] outline-offset-4"
-          >
-            <Wordmark />
-          </Link>
-          <nav
-            aria-label="Principal"
-            className="group/nav relative flex items-center gap-1 max-sm:gap-0"
-          >
-            <Suspense fallback={<Links pathname="" />}>
-              <ActiveLinks />
-            </Suspense>
-            <Link
-              href="/equipe"
-              transitionTypes={NAV_TAB}
-              className="ml-1 inline-flex h-9 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] max-sm:ml-0 max-sm:px-2.5 text-ink transition-colors hover:bg-surface-2"
-            >
-              <Icon name="users" size={16} />
-              <span className="max-sm:sr-only">Área da equipe</span>
-            </Link>
-            <PreferenceToggles />
-            <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
-            <Suspense>
-              <AccountMenu team={false} />
-            </Suspense>
-          </nav>
-        </div>
-      </header>
+      {admin ? <TeamHeader /> : <PublicHeader />}
       <main className="min-w-0 flex-1">
         <LinaChatProvider>
           <PageTransition>{children}</PageTransition>
         </LinaChatProvider>
       </main>
     </div>
+  );
+}
+
+function PublicHeader() {
+  return (
+    <header className="public-header sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
+      <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 max-sm:gap-1 sm:px-8 lg:h-[60px]">
+        <Link
+          href="/"
+          transitionTypes={NAV_TAB}
+          aria-label="Lina, início"
+          className="rounded-[6px] outline-offset-4"
+        >
+          <Wordmark />
+        </Link>
+        <nav
+          aria-label="Principal"
+          className="group/nav relative flex items-center gap-1 max-sm:gap-0"
+        >
+          <Suspense fallback={<Links pathname="" />}>
+            <ActiveLinks />
+          </Suspense>
+          <Link
+            href="/equipe"
+            transitionTypes={NAV_TAB}
+            className="ml-1 inline-flex h-9 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] max-sm:ml-0 max-sm:px-2.5 text-ink transition-colors hover:bg-surface-2"
+          >
+            <Icon name="users" size={16} />
+            <span className="max-sm:sr-only">Área da equipe</span>
+          </Link>
+          <PreferenceToggles />
+          <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
+          <Suspense>
+            <AccountMenu team={false} />
+          </Suspense>
+        </nav>
+      </div>
+    </header>
   );
 }

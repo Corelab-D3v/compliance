@@ -95,7 +95,6 @@ export function ChatPage() {
   const [dateOpen, setDateOpen] = useState(false);
   const [typed, setTyped] = useState<string | undefined>(undefined);
   const [sideMin, setSideMin] = usePanelPref("lina:chat-side-min");
-  // Painel do documento citado: fechado até alguém clicar numa citação
   const [docOpen, setDocOpen] = useState(false);
   const [animated] = useStagePref();
   const wide = useWide();
@@ -236,6 +235,12 @@ export function ChatPage() {
   useEffect(() => {
     if (turns.length) scrollToEnd(turns.length === 1 ? "instant" : "smooth");
   }, [turns, scrollToEnd]);
+
+  const sent = useRef(turns.length);
+  useEffect(() => {
+    if (turns.length > sent.current && wide) setDocOpen(true);
+    sent.current = turns.length;
+  }, [turns.length, wide]);
 
   const lastDone = turns.findLast((t) => t.status === "done" && t.answer);
   const waiting = turns.at(-1)?.status === "pending";

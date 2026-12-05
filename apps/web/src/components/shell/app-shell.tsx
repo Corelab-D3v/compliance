@@ -57,10 +57,9 @@ function Links({
             style={unlock ? { animationDelay: `${220 + i * 55}ms` } : undefined}
             className={cn(
               unlock &&
+                item.href !== "/chat" &&
                 "motion-safe:animate-[unlock-in_460ms_var(--ease-out)_both]",
               "press relative isolate inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] px-3 text-[14px] max-sm:gap-1 max-sm:px-2",
-              // No celular o logo já leva ao Hoje: o espaço vai para a lupa da pesquisa
-              item.href === "/equipe" && "max-sm:hidden",
               lit
                 ? "font-medium text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
@@ -96,7 +95,6 @@ function Links({
 
 const SITE: { href: string; label: string; icon: IconName; match: string[] }[] =
   [
-    { href: "/chat", label: "Perguntar", icon: "chat", match: ["/chat"] },
     {
       href: "/documentos",
       label: "Documentos",
@@ -189,9 +187,9 @@ export function TeamHeader() {
       <SessionRefresh />
       <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-8 lg:h-[60px]">
         <Link
-          href="/equipe"
+          href="/"
           transitionTypes={NAV_TAB}
-          aria-label="Lina, área da equipe"
+          aria-label="Lina, início"
           className="flex items-center gap-2.5 rounded-[6px] outline-offset-4"
         >
           <Wordmark className="max-sm:[&>span:last-child]:hidden" />

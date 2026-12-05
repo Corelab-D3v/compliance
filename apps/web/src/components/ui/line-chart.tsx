@@ -122,192 +122,195 @@ export function LineChart({
           ))}
         </ul>
       ) : null}
-      <svg
-        ref={ref}
-        viewBox={`0 0 ${W} ${height}`}
-        className="block h-auto w-full touch-none"
-        role="img"
-        aria-label={ariaLabel}
-        onPointerMove={onMove}
-        onPointerLeave={() => setHover(null)}
-      >
-        <defs>
-          {series.map((s) => (
-            <linearGradient
-              key={s.key}
-              id={`${gid}-${s.key}`}
-              x1="0"
-              x2="0"
-              y1="0"
-              y2="1"
-            >
-              <stop offset="0%" stopColor={s.color} stopOpacity="0.16" />
-              <stop offset="100%" stopColor={s.color} stopOpacity="0" />
-            </linearGradient>
-          ))}
-        </defs>
-        {yTicks.map((t) => (
-          <g key={t}>
-            <line
-              x1={padL}
-              x2={W - padR}
-              y1={y(t)}
-              y2={y(t)}
-              stroke="var(--border)"
-              strokeDasharray="3 4"
-            />
-            <text x={0} y={y(t) + 4} fontSize="11" fill="var(--ink-soft)">
-              {t}%
-            </text>
-          </g>
-        ))}
-        {labels.map((l, i) =>
-          n <= 8 || i % Math.ceil(n / 8) === 0 || i === n - 1 ? (
-            <text
-              key={`${l}@${x(i).toFixed(0)}`}
-              x={x(i)}
-              y={height - 4}
-              fontSize="10.5"
-              fill="var(--ink-soft)"
-              textAnchor="middle"
-            >
-              {l}
-            </text>
-          ) : null,
-        )}
-        {dots
-          ? series.map((s) =>
-              s.values.map((v, i) =>
-                v == null ? null : (
-                  <circle
-                    // biome-ignore lint/suspicious/noArrayIndexKey: um ponto por rodada, posição fixa
-                    key={`${s.key}-${i}`}
-                    cx={x(i)}
-                    cy={y(v)}
-                    r="3.5"
-                    fill={s.color}
-                    stroke="var(--surface)"
-                    strokeWidth="1.5"
-                  />
-                ),
-              ),
-            )
-          : null}
-        {series.map((s) => {
-          const d = path(s.values);
-          if (!d) return null;
-          const firstI = s.values.findIndex((v) => v != null);
-          const lastI = s.values.findLastIndex((v) => v != null);
-          return (
-            <g key={s.key}>
-              {s.fill ? (
-                <path
-                  d={`${d} L${x(lastI)} ${height - padB} L${x(firstI)} ${height - padB}Z`}
-                  fill={`url(#${gid}-${s.key})`}
-                />
-              ) : null}
-              <path
-                d={d}
-                fill="none"
-                stroke={s.color}
-                strokeWidth="2"
-                strokeLinecap="round"
-                pathLength={1}
-                style={{
-                  strokeDasharray: 1,
-                  ["--len" as string]: "1",
-                  animation: "draw 1200ms var(--ease-out) both",
-                }}
-              />
-            </g>
-          );
-        })}
-        {endBadge && first && lastIdx >= 0 ? (
-          <g>
-            <circle
-              cx={x(lastIdx)}
-              cy={y(first.values[lastIdx] as number)}
-              r="4"
-              fill={first.color}
-              stroke="var(--surface)"
-              strokeWidth="2"
-            />
-            <rect
-              x={x(lastIdx) - 20}
-              y={y(first.values[lastIdx] as number) - 28}
-              width="40"
-              height="18"
-              rx="9"
-              fill={first.color}
-            />
-            <text
-              x={x(lastIdx)}
-              y={y(first.values[lastIdx] as number) - 15}
-              fontSize="10.5"
-              fill="var(--on-accent)"
-              textAnchor="middle"
-              fontWeight="600"
-            >
-              {Math.round(first.values[lastIdx] as number)}%
-            </text>
-          </g>
-        ) : null}
-        {hover !== null ? (
-          <g pointerEvents="none">
-            <line
-              x1={x(hover)}
-              x2={x(hover)}
-              y1={padT}
-              y2={height - padB}
-              stroke="var(--ink-faint)"
-              strokeWidth="1"
-            />
-            {series.map((s) =>
-              s.values[hover] != null ? (
-                <circle
-                  key={s.key}
-                  cx={x(hover)}
-                  cy={y(s.values[hover] as number)}
-                  r="4"
-                  fill={s.color}
-                  stroke="var(--surface)"
-                  strokeWidth="2"
-                />
-              ) : null,
-            )}
-          </g>
-        ) : null}
-      </svg>
-      {hover !== null ? (
-        <div
-          className="pointer-events-none absolute z-10 whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 py-2 text-[12px] shadow-[var(--shadow-card)]"
-          style={tipStyle(hover)}
+      {/* A dica se posiciona em relação ao gráfico, sem contar a altura da legenda */}
+      <div className="relative">
+        <svg
+          ref={ref}
+          viewBox={`0 0 ${W} ${height}`}
+          className="block h-auto w-full touch-none"
+          role="img"
+          aria-label={ariaLabel}
+          onPointerMove={onMove}
+          onPointerLeave={() => setHover(null)}
         >
-          <p className="font-medium text-ink">{labels[hover]}</p>
-          {hints?.[hover] ? (
-            <p className="text-ink-faint">{hints[hover]}</p>
-          ) : null}
-          {series.map((s) =>
-            s.values[hover] != null ? (
-              <p
+          <defs>
+            {series.map((s) => (
+              <linearGradient
                 key={s.key}
-                className="mt-0.5 flex items-center justify-between gap-3 text-ink-soft"
+                id={`${gid}-${s.key}`}
+                x1="0"
+                x2="0"
+                y1="0"
+                y2="1"
               >
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ background: s.color }}
-                  />
-                  {s.label}
-                </span>
-                <span className="text-ink tabular-nums">
-                  {Math.round(s.values[hover] as number)}%
-                </span>
-              </p>
+                <stop offset="0%" stopColor={s.color} stopOpacity="0.16" />
+                <stop offset="100%" stopColor={s.color} stopOpacity="0" />
+              </linearGradient>
+            ))}
+          </defs>
+          {yTicks.map((t) => (
+            <g key={t}>
+              <line
+                x1={padL}
+                x2={W - padR}
+                y1={y(t)}
+                y2={y(t)}
+                stroke="var(--border)"
+                strokeDasharray="3 4"
+              />
+              <text x={0} y={y(t) + 4} fontSize="11" fill="var(--ink-soft)">
+                {t}%
+              </text>
+            </g>
+          ))}
+          {labels.map((l, i) =>
+            n <= 8 || i % Math.ceil(n / 8) === 0 || i === n - 1 ? (
+              <text
+                key={`${l}@${x(i).toFixed(0)}`}
+                x={x(i)}
+                y={height - 4}
+                fontSize="10.5"
+                fill="var(--ink-soft)"
+                textAnchor="middle"
+              >
+                {l}
+              </text>
             ) : null,
           )}
-        </div>
-      ) : null}
+          {dots
+            ? series.map((s) =>
+                s.values.map((v, i) =>
+                  v == null ? null : (
+                    <circle
+                      // biome-ignore lint/suspicious/noArrayIndexKey: um ponto por rodada, posição fixa
+                      key={`${s.key}-${i}`}
+                      cx={x(i)}
+                      cy={y(v)}
+                      r="3.5"
+                      fill={s.color}
+                      stroke="var(--surface)"
+                      strokeWidth="1.5"
+                    />
+                  ),
+                ),
+              )
+            : null}
+          {series.map((s) => {
+            const d = path(s.values);
+            if (!d) return null;
+            const firstI = s.values.findIndex((v) => v != null);
+            const lastI = s.values.findLastIndex((v) => v != null);
+            return (
+              <g key={s.key}>
+                {s.fill ? (
+                  <path
+                    d={`${d} L${x(lastI)} ${height - padB} L${x(firstI)} ${height - padB}Z`}
+                    fill={`url(#${gid}-${s.key})`}
+                  />
+                ) : null}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  pathLength={1}
+                  style={{
+                    strokeDasharray: 1,
+                    ["--len" as string]: "1",
+                    animation: "draw 1200ms var(--ease-out) both",
+                  }}
+                />
+              </g>
+            );
+          })}
+          {endBadge && first && lastIdx >= 0 ? (
+            <g>
+              <circle
+                cx={x(lastIdx)}
+                cy={y(first.values[lastIdx] as number)}
+                r="4"
+                fill={first.color}
+                stroke="var(--surface)"
+                strokeWidth="2"
+              />
+              <rect
+                x={x(lastIdx) - 20}
+                y={y(first.values[lastIdx] as number) - 28}
+                width="40"
+                height="18"
+                rx="9"
+                fill={first.color}
+              />
+              <text
+                x={x(lastIdx)}
+                y={y(first.values[lastIdx] as number) - 15}
+                fontSize="10.5"
+                fill="var(--on-accent)"
+                textAnchor="middle"
+                fontWeight="600"
+              >
+                {Math.round(first.values[lastIdx] as number)}%
+              </text>
+            </g>
+          ) : null}
+          {hover !== null ? (
+            <g pointerEvents="none">
+              <line
+                x1={x(hover)}
+                x2={x(hover)}
+                y1={padT}
+                y2={height - padB}
+                stroke="var(--ink-faint)"
+                strokeWidth="1"
+              />
+              {series.map((s) =>
+                s.values[hover] != null ? (
+                  <circle
+                    key={s.key}
+                    cx={x(hover)}
+                    cy={y(s.values[hover] as number)}
+                    r="4"
+                    fill={s.color}
+                    stroke="var(--surface)"
+                    strokeWidth="2"
+                  />
+                ) : null,
+              )}
+            </g>
+          ) : null}
+        </svg>
+        {hover !== null ? (
+          <div
+            className="pointer-events-none absolute z-10 whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 py-2 text-[12px] shadow-[var(--shadow-card)]"
+            style={tipStyle(hover)}
+          >
+            <p className="font-medium text-ink">{labels[hover]}</p>
+            {hints?.[hover] ? (
+              <p className="text-ink-faint">{hints[hover]}</p>
+            ) : null}
+            {series.map((s) =>
+              s.values[hover] != null ? (
+                <p
+                  key={s.key}
+                  className="mt-0.5 flex items-center justify-between gap-3 text-ink-soft"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ background: s.color }}
+                    />
+                    {s.label}
+                  </span>
+                  <span className="text-ink tabular-nums">
+                    {Math.round(s.values[hover] as number)}%
+                  </span>
+                </p>
+              ) : null,
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

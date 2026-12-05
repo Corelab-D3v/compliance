@@ -1539,4 +1539,6 @@ export const EN: Record<string, string> = {
   "Voz da Lina": "Lina's voice",
   "Trocar a voz": "Switch voice",
   "Voz:": "Voice:",
+  "valem:": "apply:",
+  ". Em": ". On",
 };

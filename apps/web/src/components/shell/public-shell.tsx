@@ -123,10 +123,11 @@ function PublicHeader() {
           <Link
             href="/equipe"
             transitionTypes={NAV_TAB}
-            className="ml-1 inline-flex h-9 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] max-sm:ml-0 max-sm:px-2.5 text-ink transition-colors hover:bg-surface-2"
+            className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] max-sm:ml-0 max-sm:px-2.5 text-ink transition-colors hover:bg-surface-2"
           >
             <Icon name="users" size={16} />
-            <span className="max-sm:sr-only">Área da equipe</span>
+            <span className="max-sm:sr-only lg:hidden">Equipe</span>
+            <span className="max-lg:hidden">Área da equipe</span>
           </Link>
           <PreferenceToggles />
           <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />

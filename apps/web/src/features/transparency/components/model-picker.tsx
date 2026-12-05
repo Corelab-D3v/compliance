@@ -111,7 +111,7 @@ function Slot({
       </summary>
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-20 animate-[fade_160ms_var(--ease-out)_both] bg-inverse/30 sm:hidden"
+        className="fixed inset-0 z-20 animate-[fade_160ms_var(--ease-out)_both] bg-scrim sm:hidden"
       />
       <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(420px,60vh)] origin-top animate-[fade-in_160ms_var(--ease-out)_both] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-surface p-1.5 shadow-[var(--shadow-card)] max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-4">
         {groups.map(([model, items]) => (

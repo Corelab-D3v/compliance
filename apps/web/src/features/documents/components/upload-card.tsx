@@ -41,7 +41,7 @@ export function UploadButton() {
       <dialog
         ref={dialog}
         aria-labelledby="upload-titulo"
-        className="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-border bg-surface p-0 text-ink shadow-[0_30px_60px_-30px_rgb(11_46_39/0.45)] backdrop:bg-ink/30 open:animate-rise"
+        className="m-auto w-[min(480px,calc(100vw-32px))] rounded-[14px] border border-border bg-surface p-0 text-ink shadow-[0_30px_60px_-30px_rgb(11_46_39/0.45)] backdrop:bg-scrim open:animate-rise open:backdrop:animate-fade"
       >
         <form action={action} className="p-6">
           <div className="flex items-start justify-between gap-3">

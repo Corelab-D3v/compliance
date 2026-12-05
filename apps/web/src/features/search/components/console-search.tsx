@@ -290,7 +290,7 @@ export function ConsoleSearch() {
           setQuery("");
         }}
         onClick={(e) => e.target === e.currentTarget && setOpen(false)}
-        className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-ink/30 open:flex open:animate-fade open:flex-col sm:m-auto sm:mt-[10vh] sm:h-auto sm:max-h-[min(620px,80dvh)] sm:w-[min(640px,calc(100vw-32px))] sm:rounded-[14px] sm:border sm:border-border sm:shadow-[0_30px_60px_-30px_rgb(0_0_0/0.35)]"
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-scrim open:backdrop:animate-fade open:flex open:animate-fade open:flex-col sm:m-auto sm:mt-[10vh] sm:h-auto sm:max-h-[min(620px,80dvh)] sm:w-[min(640px,calc(100vw-32px))] sm:rounded-[14px] sm:border sm:border-border sm:shadow-[0_30px_60px_-30px_rgb(0_0_0/0.35)]"
       >
         <div className="flex h-14 shrink-0 items-center gap-3 border-border border-b px-4">
           <Icon name="search" size={18} className="shrink-0 text-ink-faint" />

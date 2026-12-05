@@ -16,18 +16,18 @@
   --border-strong: #d9d9d6;
   --ink: #1f1f1e;
   --ink-soft: #5f5e5b;
-  --ink-faint: #73726e;
+  --ink-faint: #6b6a67;
 
   --sidebar: #f7f7f5;
   --sidebar-2: #efefed;
   --sidebar-ink: #1f1f1e;
   --sidebar-ink-soft: #6b6a66;
 
-  --teal: #1f6fd1;
+  --teal: #1e6ac8;
   --teal-strong: #1858a8;
   --teal-soft: #e8f0fc;
   --teal-mist: #c5daf7;
-  --orange: #c2570c;
+  --orange: #af4e0b;
   --orange-strong: #9a4409;
   --orange-soft: #fdf0e6;
   --amber: #1f6fd1;
@@ -91,7 +91,7 @@
   --border-strong: #383c43;
   --ink: #ececea;
   --ink-soft: #a9adb4;
-  --ink-faint: #868a91;
+  --ink-faint: #8f939a;
 
   --sidebar: #1a1c20;
   --sidebar-2: #22252a;
@@ -1857,5 +1857,18 @@ html[data-lang="en"]:not([data-i18n-ready]) body {
 @keyframes hl-box {
   from {
     clip-path: inset(0 100% 0 0);
+  }
+}
+
+@media (max-width: 639px) {
+  header.sticky {
+    transition:
+      translate 200ms var(--ease-out),
+      opacity 200ms var(--ease-out);
+  }
+  html[data-sheet] header.sticky {
+    translate: 0 -100%;
+    opacity: 0;
+    pointer-events: none;
   }
 }

@@ -277,6 +277,15 @@ export function RulesDate({
 
   useEffect(() => {
     if (!open) return;
+    const root = document.documentElement;
+    root.dataset.sheet = "";
+    return () => {
+      delete root.dataset.sheet;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) onOpenChange(false);
     };

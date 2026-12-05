@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { docKind } from "@/lib/documents";
 import type { useVoiceMode, VoicePhase } from "../hooks/use-voice-mode";
 import type { Source, Turn } from "../types";
+import { VoiceSwitch } from "./voice-switch";
 
 type Voice = ReturnType<typeof useVoiceMode>;
 
@@ -218,9 +219,7 @@ export function VoiceMode({
           />
           {STATUS[phase]}
         </span>
-        <span className="ml-auto text-[12.5px] text-ink-faint">
-          Conversa por voz
-        </span>
+        <VoiceSwitch className="ml-auto" />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto px-6 sm:px-10">

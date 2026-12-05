@@ -1536,4 +1536,7 @@ export const EN: Record<string, string> = {
     "{0} · vector + graph, before calibration · {1}",
   "Modelo A: {0}. Trocar": "Model A: {0}. Change",
   "Modelo B: {0}. Trocar": "Model B: {0}. Change",
+  "Voz da Lina": "Lina's voice",
+  "Trocar a voz": "Switch voice",
+  "Voz:": "Voice:",
 };

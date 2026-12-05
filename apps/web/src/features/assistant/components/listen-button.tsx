@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
+import { getVoice, setVoice, useVoice } from "../lib/voice-pref";
 import { waveform } from "../lib/waveform";
 
 const BARS = 32;
@@ -15,11 +16,11 @@ const clock = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-export async function fetchSpeech(interactionId: string) {
+export async function fetchSpeech(interactionId: string, voice = getVoice()) {
+  const query = new URLSearchParams({ interactionId });
+  if (voice !== "isabela") query.set("voz", voice);
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(
-      `/api/speech?interactionId=${encodeURIComponent(interactionId)}`,
-    );
+    const res = await fetch(`/api/speech?${query}`);
     if (res.ok) return res.arrayBuffer();
     if (res.status === 404 && attempt < 3) {
       await new Promise((r) => setTimeout(r, 1000));
@@ -56,6 +57,8 @@ export function ListenButton({
   const frame = useRef(0);
   const speaking = useRef(onSpeaking);
   speaking.current = onSpeaking;
+  const voice = useVoice();
+  const loadedVoice = useRef<string | null>(null);
 
   const tick = () => {
     const a = audio.current;
@@ -93,6 +96,9 @@ export function ListenButton({
     setState("loading");
     try {
       const buffer = await fetchSpeech(interactionId);
+      pause();
+      if (url.current) URL.revokeObjectURL(url.current);
+      loadedVoice.current = getVoice();
       setPeaks(waveform(buffer, BARS));
       url.current = URL.createObjectURL(
         new Blob([buffer], { type: "audio/wav" }),
@@ -121,6 +127,11 @@ export function ListenButton({
     },
     [],
   );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recarrega só quando a voz muda
+  useEffect(() => {
+    if (loadedVoice.current && loadedVoice.current !== voice) load();
+  }, [voice]);
 
   if (state === "idle" || state === "loading" || state === "error") {
     const loading = state === "loading";
@@ -210,6 +221,15 @@ export function ListenButton({
       <span className="w-8 text-right text-[12px] text-ink-faint tabular-nums">
         {clock(playing ? time.total - time.at : time.total)}
       </span>
+      <button
+        type="button"
+        onClick={() => setVoice(voice === "isabela" ? "diego" : "isabela")}
+        title="Trocar a voz"
+        className="-mr-1.5 ml-0.5 inline-flex h-6 items-center rounded-full border border-border px-2 text-[11.5px] text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink"
+      >
+        <span className="sr-only">Voz: </span>
+        {voice === "isabela" ? "Isabela" : "Diego"}
+      </button>
     </span>
   );
 }

@@ -130,6 +130,11 @@ export const compareOptionsSchema = z.array(
     createdAt: z.string(),
     label: z.string(),
     model: z.string(),
+    promptVersion: z.string().nullish(),
+    retrievalMode: z.string().nullish(),
+    graphCalibration: z
+      .enum(["sem grafo", "antes da calibração", "calibrado"])
+      .nullish(),
     pass: ratio,
     questionCount: z.number().nullish(),
   }),

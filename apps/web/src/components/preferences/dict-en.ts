@@ -1524,4 +1524,20 @@ export const EN: Record<string, string> = {
     "Claude Sonnet 5.5 · {0} · vector + calibrated graph · {1}",
   "Gemini 2.5 Flash · {0} · vetor + grafo calibrado · {1}":
     "Gemini 2.5 Flash · {0} · vector + calibrated graph · {1}",
+  "no outro lado":
+    "on the other side",
+  "{0} · vetor + grafo calibrado · {1} · instável no plano gratuito do Google":
+    "{0} · vector + calibrated graph · {1} · unstable on Google's free tier",
+  "{0} · vetor + grafo calibrado · {1}":
+    "{0} · vector + calibrated graph · {1}",
+  "{0} · só busca vetorial · {1}":
+    "{0} · vector search only · {1}",
+  "{0} · vetor + grafo, antes da calibração · {1} · instável no plano gratuito do Google":
+    "{0} · vector + graph, before calibration · {1} · unstable on Google's free tier",
+  "{0} · vetor + grafo, antes da calibração · {1}":
+    "{0} · vector + graph, before calibration · {1}",
+  "Modelo A: {0}. Trocar":
+    "Model A: {0}. Change",
+  "Modelo B: {0}. Trocar":
+    "Model B: {0}. Change",
 };

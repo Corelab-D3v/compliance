@@ -55,7 +55,10 @@ const MODE: Record<NonNullable<ComparedRun["graphCalibration"]>, string> = {
   calibrado: "vetor + grafo calibrado",
 };
 
-export const modeLabel = (r: ComparedRun) =>
+export const modeLabel = (r: {
+  graphCalibration?: ComparedRun["graphCalibration"] | undefined;
+  retrievalMode?: string | null;
+}) =>
   r.graphCalibration
     ? MODE[r.graphCalibration]
     : (r.retrievalMode ?? "busca não registrada");

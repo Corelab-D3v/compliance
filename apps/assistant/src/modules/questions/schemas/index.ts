@@ -95,6 +95,13 @@ export const AskResponseSchema = AnswerSchema.extend({
 	rewrittenQuestion: z.string().nullable(),
 });
 
+export const TeamDecisionSchema = z.enum([
+	"aprovado",
+	"complementacao",
+	"recusado",
+]);
+export type TeamDecision = z.infer<typeof TeamDecisionSchema>;
+
 /** Uma troca anterior da conversa, como a API devolve em GET /conversation/:id/context. */
 export const TurnSchema = z.object({
 	question: z.string(),
@@ -102,6 +109,9 @@ export const TurnSchema = z.object({
 	action: AnswerActionSchema,
 	/** Resposta da equipe ao encaminhamento desta troca: só contexto da reescrita, nunca fonte. */
 	teamReply: z.string().optional(),
+	/** Decisão de cadastro da equipe junto da resposta final; fora do enum é ignorada, nunca derruba o contexto. */
+	teamDecision: TeamDecisionSchema.optional().catch(undefined),
+	teamResolvedAt: z.string().optional().catch(undefined),
 });
 
 /** A mensagem citada, já conferida: o texto do balão escolhido e a pergunta da troca dele. */

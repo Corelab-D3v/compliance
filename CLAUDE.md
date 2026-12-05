@@ -76,12 +76,13 @@ Quatro leituras no assistente, nenhuma chama o modelo de chat nem grava nada. Co
 
 Projeto "Compliance" em https://coolify.apps.spacego.store, build pelos Dockerfiles do repo (contexto na raiz), auto-deploy pela GitHub App da org.
 
+Um ambiente só, o oficial da entrega (o de produção foi removido em 04/12/2026):
+
 | Ambiente | Branch | Web | API |
 |---|---|---|---|
-| development | `dev` | https://compliance-web-dev.apps.spacego.store | https://compliance-api-dev.apps.spacego.store |
-| production | `main` | https://compliance-web.apps.spacego.store | https://compliance-api.apps.spacego.store |
+| development | `main` | https://compliance-web-dev.apps.spacego.store | https://compliance-api-dev.apps.spacego.store |
 
-- **Fluxo:** tudo vai primeiro para `dev`. Produção (`main`) só depois de validado em development e combinado com o time.
+- **Fluxo:** o ambiente acompanha a `main`; todo push em `main` faz o deploy. Rode lint, typecheck e testes antes de subir.
 - A API aplica as migrations do Drizzle ao subir (`src/infra/db/migrate.ts`).
 - GraphRAG do assistente: Postgres **separado** só para o grafo, imagem `apache/age:release_PG17_1.7.0`, ligado pela env `GRAPH_DATABASE_URL` do assistente (sem ela, o grafo fica em memória no processo). Nunca use o banco da API para isso. `GRAPH_RAG=off` desliga. Detalhes e SQL de conferência em `apps/assistant/README.md` (seção Grafo).
 - Login opcional (Firebase Auth): leitura e chat seguem sem login (edital 9.2-A). As ações da equipe exigem ID token com a custom claim `admin` (resolver encaminhamento, anexar, mudar incidente, escrever no corpus); `/me/*` exige login. Contrato do front em `docs/login.md`. As escritas internas continuam exigindo `x-internal-key` (`INTERNAL_API_KEY`): `POST /interaction` (só o assistente grava) e a escrita do corpus oficial (`POST /document`, `PATCH /document/:id`, chave + admin).

@@ -65,7 +65,39 @@ describe("POST /speech", () => {
 		expect(res.statusCode).toBe(200);
 		expect(res.headers["content-type"]).toBe("audio/wav");
 		expect(res.rawPayload.equals(WAV)).toBe(true);
-		expect(speech.synthesize).toHaveBeenCalledWith("A taxa é de US$ 10.");
+		expect(speech.synthesize).toHaveBeenCalledWith(
+			"A taxa é de US$ 10.",
+			undefined,
+		);
+	});
+
+	it("voice diego chega ao SpeechModel com o id do Magpie", async () => {
+		const speech = fakeSpeech();
+		const app = await build(speech);
+		const res = await post(app, { text: "oi", voice: "diego" });
+		expect(res.statusCode).toBe(200);
+		expect(speech.synthesize).toHaveBeenCalledWith(
+			"oi",
+			"Magpie-Multilingual.PT-BR.Diego",
+		);
+		await post(app, { text: "oi", voice: "isabela" });
+		expect(speech.synthesize).toHaveBeenLastCalledWith(
+			"oi",
+			"Magpie-Multilingual.PT-BR.Isabela",
+		);
+	});
+
+	it("voice fora da allowlist (louise, id cru, livre) é 400", async () => {
+		const speech = fakeSpeech();
+		const app = await build(speech);
+		for (const voice of [
+			"louise",
+			"Magpie-Multilingual.PT-BR.Diego",
+			"Diego",
+			"",
+		])
+			expect((await post(app, { text: "oi", voice })).statusCode).toBe(400);
+		expect(speech.synthesize).not.toHaveBeenCalled();
 	});
 
 	it("sem chave interna é 401 e não chama a NVIDIA", async () => {

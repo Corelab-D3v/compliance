@@ -74,11 +74,26 @@ describe("GET /api/speech", () => {
     expect(apiInit?.headers).toMatchObject(signed);
   });
 
+  it("repassa a voz escolhida; sem voz, não manda voice", async () => {
+    await get(`interactionId=${ID}&voz=diego`);
+    expect(JSON.parse(String(assistantCalls()[0][1]?.body))).toEqual({
+      text: "A taxa é de US$ 10.",
+      voice: "diego",
+    });
+    fetchMock.mockClear();
+    await get(`interactionId=${ID}`);
+    expect(JSON.parse(String(assistantCalls()[0][1]?.body))).toEqual({
+      text: "A taxa é de US$ 10.",
+    });
+  });
+
   it("não aceita texto do navegador", async () => {
     for (const query of [
       `interactionId=${ID}&text=frase+falsa`,
       "text=frase+falsa",
       "interactionId=nao-e-uuid",
+      `interactionId=${ID}&voz=louise`,
+      `interactionId=${ID}&voz=Magpie-Multilingual.PT-BR.Diego`,
     ]) {
       expect((await get(query)).status).toBe(400);
     }

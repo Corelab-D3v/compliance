@@ -20,8 +20,8 @@ export interface ChatModel {
 /** Lê em voz alta um texto que o próprio sistema produziu (nunca texto vindo do navegador). */
 export interface SpeechModel {
 	readonly voice: string;
-	/** WAV PCM mono. */
-	synthesize(text: string): Promise<Buffer>;
+	/** WAV PCM mono. `voice` = id do Magpie (já vindo de uma allowlist); sem ele, `this.voice`. */
+	synthesize(text: string, voice?: string): Promise<Buffer>;
 }
 
 export class AIError extends Error {}
@@ -177,11 +177,11 @@ export function nvidiaSpeech(
 ): SpeechModel {
 	return {
 		voice: o.voice,
-		async synthesize(text) {
+		async synthesize(text, voice) {
 			const form = new FormData();
 			form.set("text", text);
 			form.set("language", "pt-BR");
-			form.set("voice", o.voice);
+			form.set("voice", voice ?? o.voice);
 			form.set("encoding", "LINEAR_PCM");
 			form.set("sample_rate_hz", "22050");
 			// Sem content-type: o fetch põe o boundary do multipart

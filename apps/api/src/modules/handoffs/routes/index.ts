@@ -25,6 +25,8 @@ export async function handoffsRoutes(app: FastifyInstance) {
 				tags: ["Handoffs"],
 				summary:
 					"Fila de dúvidas encaminhadas a um humano (mais antigas primeiro)",
+				description:
+					"Filtros status, kind (motivo do encaminhamento), from/to e q. `byKind` conta por motivo com os mesmos filtros, sem o de kind.",
 				querystring: ListHandoffsQuerySchema,
 				response: { 200: PaginatedHandoffsSchema },
 			},
@@ -53,7 +55,7 @@ export async function handoffsRoutes(app: FastifyInstance) {
 				tags: ["Handoffs"],
 				summary: "Atualiza o atendimento (status e resposta dada)",
 				description:
-					"Para status resolved, a resolution é obrigatória; resolvedAt é preenchido automaticamente. Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim.",
+					"Para status resolved, a resolution é obrigatória; resolvedAt é preenchido automaticamente. `decision` (aprovado, complementacao, recusado) é opcional e só vale com status resolved (400 senão); o autor é o resolvedBy. Reabrir limpa a decisão. Exige login de admin (Authorization: Bearer <ID token do Firebase> com a custom claim): 401 sem token válido, 403 sem a claim.",
 				params: HandoffParamsSchema,
 				body: UpdateHandoffBodySchema,
 				response: {

@@ -5,6 +5,7 @@ import type { ClientFile } from "@/modules/extractions/schemas/index.js";
 import type { RecalledMemory } from "@/modules/memory/schemas/index.js";
 import type {
 	Answer,
+	HandoffKind,
 	OnStep,
 	Quote,
 	Turn,
@@ -45,6 +46,8 @@ export type AskConfig = {
 export type AskResult = AnswerWithReason & {
 	/** Pergunta completa usada na busca e na resposta; null quando foi a original. */
 	standaloneQuestion: string | null;
+	/** Só em abster_e_encaminhar: o motivo, decidido no código (vai só para a gravação, não para a pessoa). */
+	handoffKind?: HandoffKind;
 	/** Veio do cache de respostas validadas (só log; não vai para a pessoa nem para a API). */
 	cached?: true;
 	config: AskConfig;

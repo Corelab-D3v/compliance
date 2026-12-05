@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AttachmentExtractionSchema } from "@/modules/attachments/schemas/index.js";
+import { HandoffDecisionSchema } from "@/modules/handoffs/schemas/index.js";
 import {
 	AnswerActionSchema,
 	InteractionSchema,
@@ -47,6 +48,8 @@ export const TeamReplySchema = z.object({
 	interactionId: UuidSchema,
 	status: z.enum(["aguardando_equipe", "respondida"]),
 	text: z.string().nullable(),
+	/** Decisão de cadastro da equipe (só em respondida; null sem decisão). */
+	decision: HandoffDecisionSchema.nullable(),
 	resolvedAt: DateTimeSchema.nullable(),
 	/** Última mudança do encaminhamento; base do `since` em /team-reply. */
 	updatedAt: DateTimeSchema,
@@ -86,6 +89,9 @@ export const ContextTurnSchema = z.object({
 	action: AnswerActionSchema,
 	/** Resposta da equipe a esta troca (encaminhamento resolvido). Contexto, nunca fonte. */
 	teamReply: z.string().optional(),
+	/** Decisão de cadastro da equipe e quando ela resolveu: dito como fato da equipe, nunca regra nem fonte. */
+	teamDecision: HandoffDecisionSchema.optional(),
+	teamResolvedAt: DateTimeSchema.optional(),
 });
 
 export const ConversationContextSchema = z.object({

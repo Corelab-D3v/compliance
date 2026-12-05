@@ -37,6 +37,40 @@ export const EN: Record<string, string> = {
   "A regra muda. A": "The rule changes. The",
   "A resposta da equipe entra aqui.": "The team's answer goes here.",
   Aberto: "Open",
+  // Fila: motivo do encaminhamento e decisão de cadastro
+  "Pronto para aprovação": "Ready for approval",
+  "Prontos para aprovação": "Ready for approval",
+  Divergência: "Mismatch",
+  "Alerta no arquivo": "File alert",
+  "Depende de documento": "Depends on a document",
+  "Cadastro aprovado": "Registration approved",
+  "Complementação pedida": "More documents requested",
+  "Cadastro recusado": "Registration declined",
+  "Aprovar cadastro": "Approve registration",
+  "Pedir complementação": "Request more documents",
+  Recusar: "Decline",
+  "Cadastro aprovado pela equipe": "Registration approved by the team",
+  "A equipe pediu complementação": "The team asked for more documents",
+  "Cadastro não aprovado pela equipe": "Registration not approved by the team",
+  "Por que a Lina encaminhou": "Why Lina forwarded it",
+  "Decisão do cadastro": "Registration decision",
+  "· preenche uma mensagem que você pode editar":
+    "· fills in a message you can edit",
+  "{0}: a decisão vai junto com a resposta.":
+    "{0}: the decision goes with the answer.",
+  "Nada com o motivo “{0}”": "Nothing with the reason “{0}”",
+  "Tire o filtro de motivo para ver a fila inteira.":
+    "Remove the reason filter to see the whole queue.",
+  "Limpar filtros": "Clear filters",
+  "Ver todos": "See all",
+  "Arquivo do cliente para conferência humana":
+    "Client file sent for human review",
+  "Cadastro aprovado. A resposta foi para o chat do cliente.":
+    "Registration approved. The answer went to the client's chat.",
+  "Complementação pedida. A resposta foi para o chat do cliente.":
+    "More documents requested. The answer went to the client's chat.",
+  "Cadastro recusado. A resposta foi para o chat do cliente.":
+    "Registration declined. The answer went to the client's chat.",
   Abertos: "Open",
   "Abertos agora": "Open now",
   "Abrindo a base oficial…": "Opening the official base…",

@@ -1,5 +1,6 @@
 import type {
 	Consensus,
+	HandoffKind,
 	ModelAction,
 } from "@/modules/questions/schemas/index.js";
 
@@ -13,8 +14,13 @@ export type Checked = {
 		item: string;
 		excerpt: string;
 	}[];
-	/** `suspicious_file`: o service trocou a ação por causa de um arquivo suspeito (depois da votação). */
-	reason: "answered" | "model_abstained" | "suspicious_file";
+	/**
+	 * `suspicious_file` / `file_review`: o service trocou a ação por causa de um arquivo (instrução
+	 * suspeita; adulteração ou ilegível de novo), depois da votação.
+	 */
+	reason: "answered" | "model_abstained" | "suspicious_file" | "file_review";
+	/** Motivo que o modelo sugeriu para o encaminhamento (o service decide por cima). */
+	motivo?: HandoffKind;
 };
 
 /** O que cada membro deu: resposta aprovada, reprovada pelas garantias (`reason`) ou exceção. */

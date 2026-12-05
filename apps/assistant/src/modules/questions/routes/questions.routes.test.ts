@@ -246,6 +246,38 @@ describe("POST /question", () => {
 		);
 	});
 
+	it("encaminhamento grava o motivo (handoffKind) só na API, nunca na resposta; responder não grava motivo", async () => {
+		recorder.record.mockClear();
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: { question: "Pergunta rejeitada pelas garantias?" },
+			remoteAddress: "10.0.0.37",
+		});
+		expect(res.statusCode).toBe(200);
+		expect(res.json().action).toBe("abster_e_encaminhar");
+		expect(res.json()).not.toHaveProperty("handoffKind");
+		expect(recorder.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: "abster_e_encaminhar",
+				handoffKind: "sem_regra",
+			}),
+			undefined,
+		);
+		recorder.record.mockClear();
+		await fastify.inject({
+			method: "POST",
+			url: "/question",
+			payload: { question: "Qual a taxa fixa?", referenceDate: "2026-10-28" },
+			remoteAddress: "10.0.0.37",
+		});
+		const [recorded] = recorder.record.mock.calls[0] as unknown as [
+			Record<string, unknown>,
+		];
+		expect(recorded.action).toBe("responder");
+		expect(recorded).not.toHaveProperty("handoffKind");
+	});
+
 	it("conversa social: responde sem modelo e sem fonte, e grava com a razão conversa", async () => {
 		recorder.record.mockClear();
 		const before = chat.calls.length;

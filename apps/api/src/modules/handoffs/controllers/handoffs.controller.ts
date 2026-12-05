@@ -31,8 +31,12 @@ export class HandoffsController {
 		request: FastifyRequest<{ Querystring: ListHandoffsQuery }>,
 		reply: FastifyReply,
 	) => {
-		const { data, meta } = await this.service.list(request.query);
-		return reply.send({ data: data.map((h) => toPublic(h, request)), meta });
+		const { data, meta, byKind } = await this.service.list(request.query);
+		return reply.send({
+			data: data.map((h) => toPublic(h, request)),
+			meta,
+			byKind,
+		});
 	};
 
 	getById = async (

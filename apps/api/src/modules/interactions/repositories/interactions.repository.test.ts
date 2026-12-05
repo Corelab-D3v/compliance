@@ -54,3 +54,53 @@ describe("InteractionsRepository.metrics", () => {
 		);
 	});
 });
+
+describe("InteractionsRepository.create", () => {
+	const body = {
+		question: "Posso aportar?",
+		referenceDate: "2026-12-04",
+		answer: "Vou encaminhar.",
+		sources: [],
+		reason: "model_abstained",
+		promptVersion: "compliance-v19",
+		model: null,
+		latencyMs: 10,
+		userId: null,
+	};
+
+	it("abre o encaminhamento com o motivo do assistente, fora da tabela de interações", async () => {
+		const { db, queries } = fakeDb((sql) =>
+			// uma linha qualquer: só o SQL do insert importa
+			sql.startsWith("insert") ? [Array(40).fill("2026-12-04")] : [],
+		);
+		await new InteractionsRepository({ db }).create(
+			{
+				...body,
+				action: "abster_e_encaminhar",
+				handoffKind: "dossie_completo",
+			},
+			true,
+		);
+		const [interaction, handoff] = queries.filter((q) =>
+			q.text.startsWith("insert"),
+		);
+		expect(interaction.text).not.toContain('"kind"');
+		expect(interaction.values).not.toContain("dossie_completo");
+		expect(handoff.text).toMatch(/insert into "handoffs".*"kind"/);
+		expect(handoff.values).toContain("dossie_completo");
+	});
+
+	it("sem handoffKind o banco usa o padrão (sem_regra)", async () => {
+		const { db, queries } = fakeDb((sql) =>
+			// uma linha qualquer: só o SQL do insert importa
+			sql.startsWith("insert") ? [Array(40).fill("2026-12-04")] : [],
+		);
+		await new InteractionsRepository({ db }).create(
+			{ ...body, action: "abster_e_encaminhar" },
+			true,
+		);
+		const handoff = queries.filter((q) => q.text.startsWith("insert"))[1];
+		// id, interaction_id, status, kind: o kind fica no default da coluna
+		expect(handoff.text).toMatch(/values \(default, \$1, default, default,/);
+	});
+});

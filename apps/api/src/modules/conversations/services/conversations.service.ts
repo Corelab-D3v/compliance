@@ -24,15 +24,27 @@ const toTeamReply = (h: HandoffRow): TeamReply => {
 		interactionId: h.interactionId,
 		status: done ? "respondida" : "aguardando_equipe",
 		text: done ? h.resolution : null,
+		decision: done ? h.decision : null,
 		resolvedAt: done ? h.resolvedAt : null,
 		updatedAt: h.updatedAt,
 	};
 };
 
-const toContextTurn = ({ teamReply, ...t }: ContextTurnRow): ContextTurn => ({
+const toContextTurn = ({
+	teamReply,
+	teamDecision,
+	teamResolvedAt,
+	...t
+}: ContextTurnRow): ContextTurn => ({
 	...t,
 	answer: t.answer.slice(0, CONTEXT_ANSWER_CHARS),
 	...(teamReply && { teamReply: teamReply.slice(0, CONTEXT_ANSWER_CHARS) }),
+	// Decisão só com a resposta final da equipe (reaberto não tem)
+	...(teamReply &&
+		teamDecision && {
+			teamDecision,
+			...(teamResolvedAt && { teamResolvedAt }),
+		}),
 });
 
 export class ConversationsService implements IConversationsService {

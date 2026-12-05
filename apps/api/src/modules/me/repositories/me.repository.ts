@@ -54,6 +54,7 @@ export class MeRepository implements IMeRepository {
 					interactionId: handoffs.interactionId,
 					status: handoffs.status,
 					resolution: handoffs.resolution,
+					decision: handoffs.decision,
 					resolvedAt: handoffs.resolvedAt,
 					createdAt: handoffs.createdAt,
 				})

@@ -97,6 +97,7 @@ export class ConversationsRepository implements IConversationsRepository {
 				interactionId: handoffs.interactionId,
 				status: handoffs.status,
 				resolution: handoffs.resolution,
+				decision: handoffs.decision,
 				resolvedAt: handoffs.resolvedAt,
 				updatedAt: handoffs.updatedAt,
 			})
@@ -171,6 +172,9 @@ export class ConversationsRepository implements IConversationsRepository {
 				teamReply: sql<
 					string | null
 				>`case when ${handoffs.status} = 'resolved' then ${handoffs.resolution} end`,
+				// Reabrir limpa a decisão e o resolved_at (handoffs.repository)
+				teamDecision: handoffs.decision,
+				teamResolvedAt: handoffs.resolvedAt,
 			})
 			.from(interactions)
 			.leftJoin(handoffs, eq(handoffs.interactionId, interactions.id))

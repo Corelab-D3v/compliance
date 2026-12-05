@@ -2,6 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { z } from "zod";
+import { handoffDecisionSchema } from "@/features/assistant/types";
 import {
   ApiError,
   apiFetch,
@@ -9,6 +10,7 @@ import {
   teamActionError,
 } from "@/lib/api-client";
 import { env } from "@/lib/env";
+import { DECISION } from "../lib/decision";
 import { handoffSchema } from "../types";
 
 export type ActionState =
@@ -23,6 +25,10 @@ const updateSchema = z.object({
     (v) => (typeof v === "string" && v.trim() ? v.trim() : undefined),
     z.string().max(5000).optional(),
   ),
+  decision: z.preprocess(
+    (v) => (typeof v === "string" && v ? v : undefined),
+    handoffDecisionSchema.optional(),
+  ),
 });
 
 export async function updateHandoff(
@@ -33,9 +39,15 @@ export async function updateHandoff(
     id: formData.get("id"),
     status: formData.get("status"),
     resolution: formData.get("resolution"),
+    decision: formData.get("decision"),
   });
   if (!parsed.success) return { status: "error", message: "Dados inválidos." };
-  const { id, ...body } = parsed.data;
+  const { id, decision, ...rest } = parsed.data;
+  // A API só aceita a decisão ao resolver ("Assumir" manda o mesmo form)
+  const body = {
+    ...rest,
+    ...(rest.status === "resolved" && decision && { decision }),
+  };
   if (body.status === "resolved" && !body.resolution) {
     return {
       status: "error",
@@ -53,7 +65,9 @@ export async function updateHandoff(
       status: "success",
       message:
         body.status === "resolved"
-          ? "Resolvido. A resposta ficou registrada no protocolo."
+          ? body.decision
+            ? DECISION[body.decision].done
+            : "Resolvido. A resposta ficou registrada no protocolo."
           : "Você assumiu este encaminhamento.",
     };
   } catch (error) {

@@ -34,7 +34,7 @@ export class InteractionsRepository implements IInteractionsRepository {
 	}
 
 	async create(
-		data: CreateInteractionBody & { userId: string | null },
+		{ handoffKind, ...data }: CreateInteractionBody & { userId: string | null },
 		withHandoff: boolean,
 	) {
 		return this.db.transaction(async (tx) => {
@@ -45,7 +45,7 @@ export class InteractionsRepository implements IInteractionsRepository {
 			if (!withHandoff) return { interaction, handoff: null };
 			const [handoff] = await tx
 				.insert(handoffs)
-				.values({ interactionId: interaction.id })
+				.values({ interactionId: interaction.id, kind: handoffKind })
 				.returning();
 			return { interaction, handoff };
 		});

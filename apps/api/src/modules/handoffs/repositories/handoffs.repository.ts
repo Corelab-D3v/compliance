@@ -5,9 +5,12 @@ import type {
 	HandoffWithInteraction,
 	IHandoffsRepository,
 } from "@/modules/handoffs/interfaces/handoffs.repository.interface.js";
-import type {
-	HandoffStatus,
-	UpdateHandoffBody,
+import {
+	type HandoffKind,
+	type HandoffKindCounts,
+	HandoffKindSchema,
+	type HandoffStatus,
+	type UpdateHandoffBody,
 } from "@/modules/handoffs/schemas/index.js";
 import { createdBetween } from "@/shared/date-range.js";
 import { matchTerms } from "@/shared/search.js";
@@ -37,6 +40,7 @@ export class HandoffsRepository implements IHandoffsRepository {
 		page,
 		limit,
 		status,
+		kind,
 		q,
 		from,
 		to,
@@ -44,11 +48,13 @@ export class HandoffsRepository implements IHandoffsRepository {
 		page: number;
 		limit: number;
 		status?: HandoffStatus;
+		kind?: HandoffKind;
 		q?: string;
 		from?: string;
 		to?: string;
 	}) {
-		const where = and(
+		// A contagem por motivo ignora o filtro de kind: o chip de cada motivo mostra quantos há
+		const base = and(
 			status ? eq(handoffs.status, status) : undefined,
 			createdBetween(handoffs.createdAt, { from, to }),
 			matchTerms(q, [
@@ -57,7 +63,8 @@ export class HandoffsRepository implements IHandoffsRepository {
 				handoffs.resolution,
 			]),
 		);
-		const [rows, [{ value: total }]] = await Promise.all([
+		const where = and(base, kind ? eq(handoffs.kind, kind) : undefined);
+		const [rows, [{ value: total }], kinds] = await Promise.all([
 			// Fila: os mais antigos primeiro
 			this.select()
 				.where(where)
@@ -70,8 +77,20 @@ export class HandoffsRepository implements IHandoffsRepository {
 				.from(handoffs)
 				.innerJoin(interactions, eq(handoffs.interactionId, interactions.id))
 				.where(where),
+			this.db
+				.select({ kind: handoffs.kind, value: count() })
+				.from(handoffs)
+				.innerJoin(interactions, eq(handoffs.interactionId, interactions.id))
+				.where(base)
+				.groupBy(handoffs.kind),
 		]);
-		return { rows: rows.map(toDto), total: Number(total) };
+		const byKind = Object.fromEntries(
+			HandoffKindSchema.options.map((k) => [
+				k,
+				Number(kinds.find((r) => r.kind === k)?.value ?? 0),
+			]),
+		) as HandoffKindCounts;
+		return { rows: rows.map(toDto), total: Number(total), byKind };
 	}
 
 	async findById(id: string) {
@@ -81,7 +100,7 @@ export class HandoffsRepository implements IHandoffsRepository {
 
 	async update(
 		id: string,
-		{ status, resolution }: UpdateHandoffBody,
+		{ status, resolution, decision }: UpdateHandoffBody,
 		by: string,
 	) {
 		const resolved = status === "resolved";
@@ -91,6 +110,8 @@ export class HandoffsRepository implements IHandoffsRepository {
 				status,
 				resolution: resolved ? resolution : (resolution ?? null),
 				resolvedAt: resolved ? new Date() : null,
+				// Autor da decisão = resolvedBy; sem decisão (ou reaberto) fica null
+				decision: resolved ? (decision ?? null) : null,
 				resolvedBy: resolved ? by : null,
 				updatedAt: new Date(),
 			})

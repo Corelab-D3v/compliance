@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import type { SessionUser } from "@/lib/session";
 
 const KEY = "lina:admin";
@@ -50,17 +50,28 @@ function subscribe(fn: () => void) {
 }
 
 export function useIsAdmin() {
-  const pathname = usePathname();
-  const admin = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
     () => (current === undefined ? wasAdmin() : current?.admin === true),
     () => false,
   );
+}
+
+function SessionSync() {
+  const pathname = usePathname();
   // biome-ignore lint/correctness/useExhaustiveDependencies: relê a sessão a cada página (login e logout)
   useEffect(() => {
     refreshSession();
   }, [pathname]);
-  return admin;
+  return null;
+}
+
+export function SessionRefresh() {
+  return (
+    <Suspense fallback={null}>
+      <SessionSync />
+    </Suspense>
+  );
 }
 
 export function useUnlockPulse() {

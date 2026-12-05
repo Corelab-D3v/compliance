@@ -15,7 +15,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
 import { AccountMenu } from "@/features/auth/components/account-menu";
 import {
-  useIsAdmin,
+  SessionRefresh,
   useUnlockPulse,
 } from "@/features/auth/hooks/use-session-user";
 import {
@@ -112,7 +112,18 @@ const SITE: { href: string; label: string; icon: IconName; match: string[] }[] =
   ];
 
 function SiteLinks() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<SiteLinksAt pathname="" />}>
+      <ActiveSiteLinks />
+    </Suspense>
+  );
+}
+
+function ActiveSiteLinks() {
+  return <SiteLinksAt pathname={usePathname()} />;
+}
+
+function SiteLinksAt({ pathname }: { pathname: string }) {
   return (
     <fieldset
       aria-label="Site"
@@ -172,10 +183,10 @@ export function TeamHeader() {
       .catch(() => {});
   }, []);
 
-  useIsAdmin();
   const unlock = useUnlockPulse();
   return (
     <header className="sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
+      <SessionRefresh />
       <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-8 lg:h-[60px]">
         <Link
           href="/equipe"

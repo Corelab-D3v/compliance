@@ -15,7 +15,10 @@ import { Wordmark } from "@/components/ui/brand";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
 import { AccountMenu } from "@/features/auth/components/account-menu";
-import { useIsAdmin } from "@/features/auth/hooks/use-session-user";
+import {
+  SessionRefresh,
+  useIsAdmin,
+} from "@/features/auth/hooks/use-session-user";
 import { cn } from "@/lib/cn";
 
 const LINKS: {
@@ -91,6 +94,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   const admin = useIsAdmin();
   return (
     <div className="flex min-h-dvh flex-col">
+      <SessionRefresh />
       {admin ? <TeamHeader /> : <PublicHeader />}
       <main className="min-w-0 flex-1">
         <LinaChatProvider>

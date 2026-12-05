@@ -11,6 +11,11 @@ const COLORS = [
 ];
 
 const short = (m: string) => m.split("/").at(-1) ?? m;
+const hour = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
 
 type Line = {
   model: string;
@@ -48,6 +53,12 @@ export function ModelTimeline({ runs }: { runs: Evaluation[] }) {
     .slice(0, COLORS.length);
   const top = lines.toSorted((a, b) => b.best - a.best)[0];
   const labels = scored.map((r) => dateBR(r.e.createdAt).slice(0, 5));
+  // Várias rodadas no mesmo dia: a dica diz qual (versão do prompt e hora)
+  const hints = scored.map((r) =>
+    [r.e.promptVersion.match(/v\d+/)?.[0], hour.format(new Date(r.e.createdAt))]
+      .filter(Boolean)
+      .join(" · "),
+  );
 
   return (
     <div className="space-y-5">
@@ -59,6 +70,7 @@ export function ModelTimeline({ runs }: { runs: Evaluation[] }) {
       <div className="rounded-[12px] border border-border px-4 pt-3 pb-2">
         <LineChart
           labels={labels}
+          hints={hints}
           series={lines.map((l, i) => ({
             key: l.model,
             label: l.model,

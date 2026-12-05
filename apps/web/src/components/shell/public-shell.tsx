@@ -13,8 +13,9 @@ import { PreferenceToggles } from "@/components/preferences/preference-toggles";
 import { TeamHeader } from "@/components/shell/app-shell";
 import { Wordmark } from "@/components/ui/brand";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { StableLabel } from "@/components/ui/stable-label";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
-import { AccountMenu } from "@/features/auth/components/account-menu";
+import { AccountSlot } from "@/features/auth/components/account-menu";
 import {
   SessionRefresh,
   useIsAdmin,
@@ -24,19 +25,28 @@ import { cn } from "@/lib/cn";
 const LINKS: {
   href: string;
   label: string;
+  en: string;
   icon: IconName;
   match: string[];
 }[] = [
-  { href: "/chat", label: "Perguntar", icon: "chat", match: ["/chat"] },
+  {
+    href: "/chat",
+    label: "Perguntar",
+    en: "Ask",
+    icon: "chat",
+    match: ["/chat"],
+  },
   {
     href: "/documentos",
     label: "Documentos",
+    en: "Documents",
     icon: "docs",
     match: ["/documentos"],
   },
   {
     href: "/avaliacoes",
     label: "Transparência",
+    en: "Transparency",
     icon: "trend",
     match: ["/avaliacoes", "/conformidade", "/busca"],
   },
@@ -64,9 +74,10 @@ function Links({ pathname }: { pathname: string }) {
             data-nav-item={l.href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "press relative isolate inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] max-sm:px-2.5",
+              // Peso fixo: negrito só no ativo mudava a largura a cada troca de página
+              "press relative isolate inline-flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] max-md:px-2.5",
               lit
-                ? "font-medium text-teal"
+                ? "text-teal"
                 : "text-ink-soft hover:bg-surface-3 hover:text-ink",
             )}
           >
@@ -77,8 +88,10 @@ function Links({ pathname }: { pathname: string }) {
                 className="absolute inset-0 -z-10 rounded-[8px] bg-teal-soft group-data-pill-ready/nav:hidden"
               />
             ) : null}
-            <Icon name={l.icon} size={16} className="sm:hidden" />
-            <span className="max-sm:sr-only">{l.label}</span>
+            <Icon name={l.icon} size={16} className="md:hidden" />
+            <StableLabel en={l.en} className="max-md:sr-only">
+              {l.label}
+            </StableLabel>
           </Link>
         );
       })}
@@ -108,7 +121,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
 function PublicHeader() {
   return (
     <header className="public-header sticky top-0 z-30 border-border border-b bg-bg/90 text-ink backdrop-blur-md">
-      <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-4 max-sm:gap-1 sm:px-8 lg:h-[60px]">
+      <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-3 px-3 max-sm:gap-1 sm:px-8 lg:h-[60px]">
         <Link
           href="/"
           transitionTypes={NAV_TAB}
@@ -130,14 +143,16 @@ function PublicHeader() {
             className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] max-sm:ml-0 max-sm:px-2.5 text-ink transition-colors hover:bg-surface-2"
           >
             <Icon name="users" size={16} />
-            <span className="max-sm:sr-only lg:hidden">Equipe</span>
-            <span className="max-lg:hidden">Área da equipe</span>
+            <StableLabel en="Team" className="max-sm:sr-only lg:hidden">
+              Equipe
+            </StableLabel>
+            <StableLabel en="Team area" className="max-lg:hidden">
+              Área da equipe
+            </StableLabel>
           </Link>
           <PreferenceToggles />
           <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
-          <Suspense>
-            <AccountMenu team={false} />
-          </Suspense>
+          <AccountSlot />
         </nav>
       </div>
     </header>

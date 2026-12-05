@@ -54,6 +54,11 @@ export function NavIndicator({
 
     place(true);
     nav.dataset.pillReady = "";
+    // Menu que rola de lado (abas da equipe no celular): traz o alvo para o meio
+    if (link && nav.scrollWidth > nav.clientWidth) {
+      const left = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
+      nav.scrollLeft = left;
+    }
     // Largura muda com a janela, o breakpoint (rótulo vira só ícone), o idioma,
     // a fonte e as contagens. A 1ª chamada do observer pode vir junto com uma
     // dessas mudanças (aba sem renderizar), por isso compara a geometria em

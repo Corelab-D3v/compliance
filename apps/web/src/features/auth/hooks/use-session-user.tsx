@@ -29,6 +29,8 @@ export function refreshSession() {
       try {
         localStorage.setItem(KEY, admin ? "1" : "0");
       } catch {}
+      // Usado pelo CSS antes da hidratação (reserva a altura do topo da equipe)
+      document.documentElement.toggleAttribute("data-admin", admin);
       current = user;
       inflight = null;
       for (const fn of subs) fn();

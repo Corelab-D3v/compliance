@@ -11,7 +11,7 @@ import { PageTransition } from "@/components/motion/page-transition";
 import { NAV_TAB } from "@/components/motion/transition-types";
 import { PreferenceToggles } from "@/components/preferences/preference-toggles";
 import { Wordmark } from "@/components/ui/brand";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { LinaChatProvider } from "@/features/assistant/hooks/use-lina-chat";
 import { AccountMenu } from "@/features/auth/components/account-menu";
 import {
@@ -79,6 +79,40 @@ function Links({ pathname, counts }: { pathname: string; counts: NavCounts }) {
   );
 }
 
+const SITE: { href: string; label: string; icon: IconName }[] = [
+  { href: "/chat", label: "Perguntar", icon: "chat" },
+  { href: "/documentos", label: "Documentos", icon: "docs" },
+  { href: "/avaliacoes", label: "Transparência", icon: "trend" },
+];
+
+function SiteLinks() {
+  return (
+    <fieldset
+      aria-label="Site"
+      className="ml-1 flex min-w-0 shrink-0 items-center gap-0.5 rounded-[10px] border border-border bg-surface-2 p-0.5 max-sm:ml-0.5"
+    >
+      {SITE.map((l) => (
+        <Link
+          key={l.href}
+          href={l.href}
+          prefetch
+          transitionTypes={NAV_TAB}
+          title={l.label}
+          className="group/site press inline-flex h-8 items-center rounded-[8px] px-2 text-[13.5px] text-ink-soft transition-colors hover:bg-surface hover:text-ink focus-visible:bg-surface"
+        >
+          <Icon name={l.icon} size={16} />
+          <span className="grid grid-cols-[0fr] transition-[grid-template-columns] duration-200 ease-out group-hover/site:grid-cols-[1fr] group-focus-visible/site:grid-cols-[1fr] min-[1600px]:grid-cols-[1fr] max-sm:hidden">
+            <span className="overflow-hidden whitespace-nowrap">
+              <span className="pl-1.5">{l.label}</span>
+            </span>
+          </span>
+          <span className="sr-only sm:hidden">{l.label}</span>
+        </Link>
+      ))}
+    </fieldset>
+  );
+}
+
 function ActiveLinks({ counts }: { counts: NavCounts }) {
   return <Links pathname={usePathname()} counts={counts} />;
 }
@@ -123,15 +157,7 @@ export function AppShell({
             <Suspense fallback={<Links pathname="" counts={counts} />}>
               <ActiveLinks counts={counts} />
             </Suspense>
-            <Link
-              href="/"
-              transitionTypes={NAV_TAB}
-              title="Voltar ao site"
-              className="ml-1 inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border border-border-strong bg-surface px-3 text-[14px] text-ink transition-colors hover:bg-surface-2 max-sm:ml-0 max-sm:px-2"
-            >
-              <Icon name="arrowLeft" size={16} />
-              <span className="max-[1440px]:sr-only">Voltar ao site</span>
-            </Link>
+            <SiteLinks />
             <PreferenceToggles />
             <span className="mx-1 h-6 w-px bg-border max-sm:hidden" />
             <Suspense>
